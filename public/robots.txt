@@ -26,13 +26,19 @@ Disallow: /admin
 # Google, además, va directo a lo que de verdad posiciona: las páginas de país
 # y las ofertas. Sin Crawl-delay: no lo respeta, y ponerlo a 0 solo servía para
 # invitar al resto de bots a rastrear sin freno.
+#
+# /app/ y /auth/ NO se cierran a Google (30 nov 2026). Search Console avisó el
+# 26 nov: "Se ha indexado aunque un archivo robots.txt la tenía bloqueada".
+# Cada ficha enlaza a /auth/registro?oferta=… y las páginas de país a
+# /app/buscar?…; Google veía los enlaces, no podía entrar y las indexaba sin
+# leerlas. Las de /auth/ dicen "noindex" y las de /app/ llevan al registro, pero
+# con robots.txt cerrado Google no llegaba a verlo. Google lo pide así: abrir y
+# usar noindex. Los demás bots siguen sin entrar (grupo de arriba).
 User-agent: Googlebot
 Allow: /trabajar-en/
 Allow: /empleo/
 Allow: /empleo/oferta/
 Allow: /cursos/
-Disallow: /app/
-Disallow: /auth/
 Disallow: /api/
 Disallow: /admin
 

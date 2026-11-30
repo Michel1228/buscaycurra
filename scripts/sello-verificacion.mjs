@@ -7202,6 +7202,23 @@ test("las funciones y cifras que anuncia la web coinciden con el código y tiene
   return quedan.length === 0 && cuadra;
 });
 
+// 26 nov 2026, Search Console: "Se ha indexado aunque un archivo robots.txt la
+// tenía bloqueada". Google tiene que poder entrar en /auth/ y /app/ para ver el
+// noindex (y la redirección al registro); /api/ y /admin, cerradas para todos.
+test("Google puede ver el noindex de /auth/ y /app/, y /api/ sigue cerrada", () => {
+  const robots = leerFuente("public/robots.txt").replace(/\r/g, "");
+  const grupo = (ua) => {
+    const i = robots.indexOf(`User-agent: ${ua}\n`);
+    const resto = robots.slice(i + 1);
+    const fin = resto.search(/\nUser-agent:|\nSitemap:/);
+    return i < 0 ? "" : resto.slice(0, fin < 0 ? resto.length : fin).split("\n").filter((l) => !l.startsWith("#")).join("\n");
+  };
+  const google = grupo("Googlebot"), todos = grupo("*");
+  return !/^Disallow: \/(app|auth)\//m.test(google) && /^Disallow: \/api\/$/m.test(google) && /^Disallow: \/admin$/m.test(google)
+    && /^Disallow: \/app\/$/m.test(todos) && /^Disallow: \/auth\/$/m.test(todos) && /^Disallow: \/api\/$/m.test(todos)
+    && /robots:\s*\{[^}]*index:\s*false/.test(leerFuente("app/auth/layout.tsx"));
+});
+
 // El panel de métricas salía como "index, follow" y robots.txt no lo cerraba.
 test("el panel interno no se indexa: noindex y fuera de robots para todos los bots", () => {
   const robots = leerFuente("public/robots.txt");
