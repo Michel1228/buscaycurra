@@ -75,7 +75,11 @@ ANTES=$(cat "$ESTADO" 2>/dev/null || echo bien)
 # 27 nov 2026: el contenedor que se quedó sin responder llevaba 3,7 días en
 # marcha y llegó a 1,7 GB (recién arrancado usa unos 450 MB). Se apunta la
 # memoria en cada vuelta para ver si crece sin parar.
-echo "$(date -u '+%F %H:%M') $CODIGO $(timeout 15 docker stats --no-stream --format '{{.MemUsage}} {{.CPUPerc}}' buscaycurra-nextjs 2>/dev/null)" >> /root/memoria-app.log
+# 30 nov 2026: crece unos 100 MB al día. Se añade lo que dice el propio proceso
+# (montón de JavaScript, memoria nativa, contextos sueltos) para saber qué crece.
+# La clave va por la entrada estándar para que no salga en la lista de procesos.
+NODE_MEM=$(printf 'x-admin-secret: %s' "$(leer ADMIN_SECRET)" | curl -sf --max-time 5 -H @- http://localhost:8892/api/admin/memoria 2>/dev/null)
+echo "$(date -u '+%F %H:%M') $CODIGO $(timeout 15 docker stats --no-stream --format '{{.MemUsage}} {{.CPUPerc}}' buscaycurra-nextjs 2>/dev/null) $NODE_MEM" >> /root/memoria-app.log
 
 if [ "$CODIGO" = "200" ]; then
   if [ "$ANTES" != "bien" ]; then

@@ -3039,6 +3039,7 @@ const RUTAS_SIN_CORREO_VERIFICADO = {
   servidor: [
     "admin/centinela GET", "admin/contador GET", "admin/fix-profiles GET", "admin/health GET", "admin/metricas GET", "admin/resumen-diario POST",
     "admin/setup-notifications GET", "admin/setup-storage GET", "admin/stats GET", "agente/run POST",
+    "admin/memoria GET", // la memoria del proceso, con x-admin-secret, para el vigilante del servidor (30 nov 2026)
     "admin/empresas GET", "admin/empresas POST", // el visto bueno a las empresas: ADMIN_EMAILS con el correo verificado o x-admin-secret
     "auth/bienvenidas-pendientes POST", "auth/recordar-confirmacion POST", "onboarding/recordatorios POST", "email/retention POST", "push/send-alerts GET",
     "cursos/alertas POST", "cursos/carnes/avisos POST", "cursos/plazas/sync POST", "cursos/sugerencias-cv POST",
@@ -8190,6 +8191,18 @@ test("lo caro de contar se guarda, se recalcula una vez a la vez y con margen", 
   const malos = Object.entries(checks).filter(([, ok]) => !ok).map(([k]) => k);
   if (malos.length) console.log(`     ↳ ${malos.join(" · ")}`);
   return malos.length === 0;
+});
+
+// 30 nov 2026: el proceso de la web crece unos 100 MB al día desde el
+// despliegue del 27. Para saber qué crece, el vigilante apunta lo que dice el
+// propio proceso, sin tocar la base; la página solo contesta con la clave.
+test("la memoria del proceso se ve por dentro, solo con la clave, y el vigilante la apunta", () => {
+  const r = leerFuente("app/api/admin/memoria/route.ts");
+  const v = leerFuente("scripts/vps/vigilante-app.sh");
+  return r.includes('if (!secretIguales(req.headers.get("x-admin-secret"), process.env.ADMIN_SECRET))') && r.includes('status: 401')
+    && r.includes("m.heapUsed") && r.includes("number_of_detached_contexts") && !/getPool|query\(/.test(r)
+    && v.includes("curl -sf --max-time 5 -H @- http://localhost:8892/api/admin/memoria") && v.includes('$(leer ADMIN_SECRET)')
+    && /buscaycurra-nextjs 2>\/dev\/null\) \$NODE_MEM" >> \/root\/memoria-app\.log/.test(v);
 });
 
 await Promise.all(pendientes);
