@@ -39,6 +39,16 @@
  * de ciudad y puesto guardadas en 6 horas: unas 3.500 consultas a la hora,
  * casi todas de rastreadores, que vuelven a pasar cada día. Guardado un día, la
  * vuelta siguiente no repite la consulta. Cada una ocupa unos 2 KB.
+ *
+ * UNA FILA POR CIUDAD (30 nov 2026). Aun así se cortaban 1.600-2.000 al día:
+ * en "JobListing" las ofertas de una ciudad están repartidas por toda la tabla
+ * y cada consulta leía del disco miles de páginas sueltas (Christchurch +
+ * "manager": 3.200, 4,4 s en calma). Ahora se busca en ofertas_por_ciudad, que
+ * se rehace cada noche (scripts/vps/ofertas-por-ciudad.sql): cada ciudad es una
+ * fila con sus ofertas vivas, así que leer una ciudad es leer una fila. De
+ * "JobListing" solo se leen, por su clave, las que se enseñan, y se vuelve a
+ * mirar que sigan vivas. La ciudad de esa tabla va sin tildes con el mismo
+ * translate() que el buscador, y "ILIKE '%ciudad%'" encuentra lo mismo que antes.
  */
 import { consultaConMargen } from "@/lib/consulta-guardada";
 import { patronesDelCv, regexDePatrones, palabraPrincipal } from "@/lib/job-search/puestos-del-cv";
@@ -46,7 +56,6 @@ import { ciudadSinAlias } from "@/lib/job-search/ciudad-busqueda";
 import { paisPorNombre } from "@/lib/paises";
 import { get as cacheGet, set as cacheSet } from "@/lib/cache/redis-client";
 
-const CIUDAD_SIN_TILDES = `translate(city, 'áéíóúñüÁÉÍÓÚÑÜàèìòùÀÈÌÒÙ', 'aeiounuAEIOUNUaeiouAEIOU')`;
 const sinTildes = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "");
 
 /** "Gijón, Asturias" → "Gijon"; "la coruna" → "coruna" (la ciudad es "A Coruña"); "cdmx" → "Ciudad de Mexico". */
@@ -172,10 +181,16 @@ export async function ofertasParecidas(
   const delPuesto = patrones.length
     ? await guardado(`parecidas:v2:puesto:${slug(c)}:${patrones.join(",")}`, async () => {
         const rows = await consultaConMargen<OfertaCorta & { n: number }>(
-          `SELECT id, title, company, city, salary, count(*) OVER()::int AS n
-             FROM "JobListing"
-            WHERE ${VIVAS} AND ${CIUDAD_SIN_TILDES} ILIKE $1 AND title ~* $2
-            ORDER BY "scrapedAt" DESC LIMIT 60`,
+          `WITH casan AS (
+             SELECT u.id, u.fecha, count(*) OVER()::int AS n
+               FROM ofertas_por_ciudad o, unnest(o.ids, o.titulos, o.fechas) AS u(id, title, fecha)
+              WHERE o.ciudad ILIKE $1 AND u.title ~* $2
+              ORDER BY u.fecha DESC NULLS LAST LIMIT 60
+           )
+           SELECT j.id, j.title, j.company, j.city, j.salary, c.n
+             FROM casan c JOIN "JobListing" j ON j.id = c.id
+            WHERE ${VIVAS}
+            ORDER BY c.fecha DESC NULLS LAST`,
           [`%${c}%`, regexDePatrones(patrones)],
           tope
         );
@@ -197,12 +212,16 @@ export async function ofertasParecidas(
     : await guardado(`parecidas:v2:ciudad:${slug(c)}`, async () => {
         const rows = await consultaConMargen<{ en_ciudad: number; de_la_ciudad: OfertaCorta[] }>(
           `WITH zona AS MATERIALIZED (
-             SELECT id, title, company, city, salary, "scrapedAt" FROM "JobListing"
-              WHERE ${VIVAS} AND ${CIUDAD_SIN_TILDES} ILIKE $1
+             SELECT ids, fechas, total FROM ofertas_por_ciudad WHERE ciudad ILIKE $1
+           ), ultimas AS (
+             SELECT u.id, u.fecha FROM zona, unnest(zona.ids, zona.fechas) AS u(id, fecha)
+              ORDER BY u.fecha DESC NULLS LAST LIMIT 30
            )
-           SELECT (SELECT count(*) FROM zona)::int AS en_ciudad,
-                  (SELECT coalesce(json_agg(t), '[]'::json) FROM (
-                     SELECT id, title, company, city, salary FROM zona ORDER BY "scrapedAt" DESC LIMIT 30) t) AS de_la_ciudad`,
+           SELECT (SELECT coalesce(sum(total), 0) FROM zona)::int AS en_ciudad,
+                  (SELECT coalesce(json_agg(json_build_object('id', j.id, 'title', j.title, 'company', j.company,
+                                                              'city', j.city, 'salary', j.salary) ORDER BY u.fecha DESC NULLS LAST), '[]'::json)
+                     FROM ultimas u JOIN "JobListing" j ON j.id = u.id
+                    WHERE ${VIVAS}) AS de_la_ciudad`,
           [`%${c}%`],
           tope
         );

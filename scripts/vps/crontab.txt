@@ -1,40 +1,34 @@
 # Extract emails every 2 hours (v15, 100 companies)
-0 1,5,9,13,17,21 * * * bash /root/sync-adzuna-19.sh >> /tmp/sync-adzuna-19-cron.log 2>&1
+0 13 * * * bash /root/sync-adzuna-19.sh >> /tmp/sync-adzuna-19-cron.log 2>&1
 
 # === EXTRACCION BUSCAYCURRA ===
 # Adzuna 10 países paginado — cada 8h (00:40, 08:40, 16:40). Empieza a las 00:40 y no
 # a las 00:00 para dejar paso al barrido, que va el primero (ver abajo).
-40 0,8,16 * * * bash /root/sync-adzuna-loop.sh >> /tmp/sync-adzuna-loop.log 2>&1
+# 7 nov 2026: repetida con sync-adzuna-barrido.sh. # 40 0,8,16 * * * bash /root/sync-adzuna-loop.sh >> /tmp/sync-adzuna-loop.log 2>&1
 # EURES barrido completo — cada 12h (02:00, 14:00)  
 0 2,14 * * * bash /root/sync-eures-loop.sh >> /tmp/sync-eures-loop.log 2>&1
 # USAJobs barrido — cada 6h (03:00, 09:00, 15:00, 21:00)
-0 3,9,15,21 * * * bash /root/sync-usajobs-loop.sh >> /tmp/sync-usajobs-loop.log 2>&1
+0 9 * * * bash /root/sync-usajobs-loop.sh >> /tmp/sync-usajobs-loop.log 2>&1
 # Careerjet 20 países — cada 6h (04:00, 10:00, 16:00, 22:00)  
-0 4,10,16,22 * * * bash /root/sync-europa.sh >> /root/sync-europa.log 2>&1
+# 7 nov 2026: repetida con sync-careerjet-parallel.sh. # 0 4,10,16,22 * * * bash /root/sync-europa.sh >> /root/sync-europa.log 2>&1
 # Adzuna 19 países — cada 4h (offset 1h de careerjet)
 # Extract emails — cada 2h
-0 */2 * * * bash /root/extract-emails-fast.sh 300 >> /tmp/extract-emails-cron.log 2>&1
+0 5,17 * * * bash /root/extract-emails-fast.sh 300 >> /tmp/extract-emails-cron.log 2>&1
 0 */3 * * * bash /root/enviar-alertas.sh >> /tmp/send-alerts.log 2>&1
-0 2,8,14,20 * * * bash /root/sync-careerjet-parallel.sh >> /tmp/sync-careerjet.log 2>&1
-0 6,18 * * * bash /root/sync-arbeitsagentur.sh >> /tmp/sync-arbeitsagentur-cron.log 2>&1
+0 8,20 * * * bash /root/sync-careerjet-parallel.sh >> /tmp/sync-careerjet.log 2>&1
+0 6 * * * bash /root/sync-arbeitsagentur.sh >> /tmp/sync-arbeitsagentur-cron.log 2>&1
 0 4 * * * bash /root/backup-bc.sh >> /root/backup-bc.log 2>&1
-15 1,7,13,19 * * * bash /root/sync-fuentes-recuperadas.sh >> /root/sync-fuentes.log 2>&1
-40 */6 * * * /usr/bin/flock -n /root/.emails.lock bash /root/mantenimiento-emails.sh >> /root/emails.log 2>&1
+15 7 * * * bash /root/sync-fuentes-recuperadas.sh >> /root/sync-fuentes.log 2>&1
+40 3 * * * /usr/bin/flock -n /root/.emails.lock bash /root/mantenimiento-emails.sh >> /root/emails.log 2>&1
 30 5 * * * /usr/bin/flock -n /tmp/limpiar-caducadas.lock nice -n 19 /root/limpiar-caducadas.sh >> /root/limpiar-caducadas.log 2>&1
 # Centinela: 12 comprobaciones contra los datos reales; correo si cambia el resultado (scripts/vps/centinela.sh)
 30 7 * * * /usr/bin/flock -n /tmp/centinela.lock bash /root/centinela.sh >> /root/centinela.log 2>&1
-# Resumen diario para Michel (scripts/vps/resumen-diario.sh): personas, altas y de dónde vienen.
-40 7 * * * /usr/bin/flock -n /tmp/resumen-diario.lock bash /root/resumen-diario.sh >> /root/resumen-diario.log 2>&1
 # Barrido diario de Adzuna: lo publicado en 24 h, paginando sin palabras clave (scripts/vps/sync-adzuna-barrido.sh)
 # A las 00:05 UTC, EL PRIMERO DEL DIA: los contadores de las 12 claves se reinician
 # a las 00:00 UTC. Hasta el 29 sep 2026 iba a las 11:00, despues de que los otros dos
 # sincronizadores de Adzuna gastaran media cuota, y fallo 3 de 7 dias con 0 ofertas.
 # Es el que mas rinde: 39 ofertas nuevas por peticion frente a 7,7 de los otros.
 5 0 * * * /usr/bin/flock -n /tmp/barrido-adzuna.lock bash /root/sync-adzuna-barrido.sh >> /root/sync-adzuna-barrido.log 2>&1
-# Barrido diario de Careerjet para Latinoamérica (scripts/vps/sync-careerjet-barrido.sh):
-# Colombia, Perú, Chile y Argentina, que Adzuna no cubre. A las 23:30 UTC, en un hueco
-# sin otros sincronizadores grandes.
-30 23 * * * /usr/bin/flock -n /tmp/barrido-careerjet.lock bash /root/sync-careerjet-barrido.sh >> /root/sync-careerjet-barrido.log 2>&1
 # Recordatorio del primer dia: UNA vez por persona, a quien se registro y se quedo
 # a medias (scripts/vps/recordatorios-primer-dia.sh). A las 10:00 UTC, que en
 # España son las 11 o las 12: un correo a las tres de la manana no lo abre nadie.
@@ -49,23 +43,23 @@
 # Alertas de cursos (scripts/vps/alertas-cursos.sh): a quien encendio el aviso de un
 # curso, cuando hay ofertas que lo piden. A las 09:00 UTC, despues de las plazas.
 0 9 * * * /usr/bin/flock -n /tmp/alertas-cursos.lock bash /root/alertas-cursos.sh >> /root/alertas-cursos.log 2>&1
-# Cursos segun el CV (scripts/vps/sugerencias-cursos-cv.sh): el curso que le falta a
-# quien tiene CV, cuando hay plaza gratis. Cada 3 horas, a y 40.
-40 */3 * * * /usr/bin/flock -n /tmp/sugerencias-cv.lock bash /root/sugerencias-cursos-cv.sh >> /root/sugerencias-cursos-cv.log 2>&1
-# Caducidad de carnes (scripts/vps/avisos-carnes.sh): 3 meses y 1 mes antes de que
-# caduque el carne que alguien guardo en Mis cursos. De lunes a viernes a las 10:30 de
-# Espana: se llama a las 08:30 y 09:30 UTC y la web solo avisa entre las 10 y las 12 de
-# Madrid, asi vale en horario de verano y de invierno.
-30 8,9 * * 1-5 /usr/bin/flock -n /tmp/avisos-carnes.lock bash /root/avisos-carnes.sh >> /root/avisos-carnes.log 2>&1
-# Te falta confirmar el correo (scripts/vps/recordar-confirmacion.sh): una vez, entre 1 y
-# 30 dias despues del registro, a quien no lo confirmo. Lunes a viernes a las 10:45 de Espana.
-45 8,9 * * 1-5 /usr/bin/flock -n /tmp/recordar-confirmacion.lock bash /root/recordar-confirmacion.sh >> /root/recordar-confirmacion.log 2>&1
-# Bienvenidas atrasadas (scripts/vps/bienvenidas-antiguas.sh): cuentas de antes de la red
-# de seguridad que nunca la recibieron. Como mucho 25 por mañana, de lunes a viernes.
-15 9 * * 1-5 /usr/bin/flock -n /tmp/bienvenidas-antiguas.lock bash /root/bienvenidas-antiguas.sh >> /root/bienvenidas-antiguas.log 2>&1
 # Vigilante de la web desde fuera de la app (scripts/vps/vigilante-app.sh): si el
 # contenedor no existe o esta parado lo levanta, y avisa por correo al caer y al volver.
 */5 * * * * /usr/bin/flock -n /tmp/vigilante-app.lock bash /root/vigilante-app.sh >> /root/vigilante-app.log 2>&1
 # Ofertas de los servicios publicos de empleo (scripts/vps/sync-ofertas-publicas.sh):
 # Lanbide y SEF Murcia. A las 07:15 y 15:15 UTC: las ofertas publicas cierran plazo pronto.
 15 7,15 * * * /usr/bin/flock -n /tmp/ofertas-publicas.lock bash /root/sync-ofertas-publicas.sh >> /root/sync-ofertas-publicas.log 2>&1
+40 */3 * * * /usr/bin/flock -n /tmp/sugerencias-cv.lock bash /root/sugerencias-cursos-cv.sh >> /root/sugerencias-cursos-cv.log 2>&1
+# Caducidad de carnes: lunes a viernes; la web solo avisa entre las 10 y las 12 de Madrid.
+30 8,9 * * 1-5 /usr/bin/flock -n /tmp/avisos-carnes.lock bash /root/avisos-carnes.sh >> /root/avisos-carnes.log 2>&1
+
+# Te falta confirmar tu correo (scripts/vps/recordar-confirmacion.sh): L-V 10:45 de Madrid.
+45 8,9 * * 1-5 /usr/bin/flock -n /tmp/recordar-confirmacion.lock bash /root/recordar-confirmacion.sh >> /root/recordar-confirmacion.log 2>&1
+# Bienvenidas atrasadas (scripts/vps/bienvenidas-antiguas.sh): como mucho 25 por mañana, L-V.
+15 9 * * 1-5 /usr/bin/flock -n /tmp/bienvenidas-antiguas.lock bash /root/bienvenidas-antiguas.sh >> /root/bienvenidas-antiguas.log 2>&1
+# Resumen diario para Michel (scripts/vps/resumen-diario.sh): personas, altas y de donde vienen.
+40 7 * * * /usr/bin/flock -n /tmp/resumen-diario.lock bash /root/resumen-diario.sh >> /root/resumen-diario.log 2>&1
+# Barrido diario de Careerjet para Latinoamerica (scripts/vps/sync-careerjet-barrido.sh): CO, PE, CL, AR. 23:30 UTC.
+30 23 * * * /usr/bin/flock -n /tmp/barrido-careerjet.lock bash /root/sync-careerjet-barrido.sh >> /root/sync-careerjet-barrido.log 2>&1
+# 30 nov 2026: las ofertas vivas, una fila por ciudad, para "ofertas parecidas" (scripts/vps/ofertas-por-ciudad.sql). A la hora mas tranquila.
+30 1 * * * /usr/bin/flock -n /tmp/ofertas-por-ciudad.lock bash /root/ofertas-por-ciudad.sh >> /root/ofertas-por-ciudad.log 2>&1

@@ -1180,8 +1180,10 @@ test("de la ficha de oferta al registro y de vuelta a la oferta, sin perderla", 
     "la ficha no enseña 'Ver en oferta' como sueldo": ficha.includes("sueldoDe(row.salary)"),
     "las páginas de puesto y ciudad no se generan al compilar ni buscan en la descripción":
       !landing.includes("generateStaticParams") && !landing.includes("description ILIKE") && landing.includes("ofertasParecidas("),
-    "la ciudad se busca sin tildes y con el índice": leerFuente("lib/job-search/ofertas-parecidas.ts").includes("translate(city, 'áéíóúñüÁÉÍÓÚÑÜàèìòùÀÈÌÒÙ', 'aeiounuAEIOUNUaeiouAEIOU')`")
-      && leerFuente("lib/job-search/ofertas-parecidas.ts").includes("${CIUDAD_SIN_TILDES} ILIKE $1"),
+    // 30 nov 2026: la ciudad sin tildes está en la tabla de cada noche (una fila por ciudad).
+    "la ciudad se busca sin tildes y en la tabla por ciudad": leerFuente("scripts/vps/ofertas-por-ciudad.sql").includes("SELECT translate(city, 'áéíóúñüÁÉÍÓÚÑÜàèìòùÀÈÌÒÙ', 'aeiounuAEIOUNUaeiouAEIOU') AS ciudad")
+      && leerFuente("lib/job-search/ofertas-parecidas.ts").includes("WHERE o.ciudad ILIKE $1 AND u.title ~* $2")
+      && leerFuente("lib/job-search/ofertas-parecidas.ts").includes("FROM ofertas_por_ciudad WHERE ciudad ILIKE $1"),
     "el registro guarda a qué oferta volver": registro.includes("destinoCuenta = ofertaId ? `/app/ofertas/${ofertaId}`") && registro.includes("/api/ofertas/resumen?id="),
     // Los botones de las páginas públicas que llevan dentro de la app dejaban a
     // la gente nueva en "Bienvenido de vuelta" (el login).
@@ -1898,7 +1900,7 @@ test("las paginas de empleo no se pre-generan sin base de datos", () =>
   !empleoSrc.includes("generateStaticParams") && empleoSrc.includes("export const dynamicParams = true"));
 test("las paginas de empleo cuentan y listan en una sola consulta rapida", () =>
   empleoSrc.includes("ofertasParecidas(") && !empleoSrc.includes("description ILIKE")
-    && /SELECT count\(\*\) FROM zona\)::int AS en_ciudad/.test(leerFuente("lib/job-search/ofertas-parecidas.ts")));
+    && /SELECT coalesce\(sum\(total\), 0\) FROM zona\)::int AS en_ciudad/.test(leerFuente("lib/job-search/ofertas-parecidas.ts")));
 test("las paginas de empleo no se cachean para siempre", () =>
   empleoSrc.includes("export const revalidate"));
 
@@ -4605,7 +4607,8 @@ test("la ciudad se encuentra con y sin tildes: São Paulo, Košice y Málaga", a
       ["Málaga, una forma", m.formasDeCiudad("Málaga").length, 1],
       ["A Coruña, una forma", m.formasDeCiudad("A Coruña").length, 1],
       // La misma expresión que el índice, y el buscador la usa en sus tres consultas.
-      ["la expresion es la del indice", leerFuente("lib/job-search/ofertas-parecidas.ts").includes(indice), true],
+      // Desde el 30 nov las fichas buscan en ofertas_por_ciudad, hecha con la misma expresión.
+      ["la expresion es la del indice", leerFuente("scripts/vps/ofertas-por-ciudad.sql").includes(indice), true],
       ["el buscador usa las formas", (ruta.match(/condicionCiudad\(/g) || []).length, 3],
       ["sin el quitatildes de antes", /function stripAccents/.test(ruta), false],
     ];
@@ -8187,6 +8190,29 @@ test("lo caro de contar se guarda, se recalcula una vez a la vez y con margen", 
     "Guzzi usa la misma cuenta": leerFuente("app/api/gusi/chat/route.ts").includes("await ofertasPorPaisComun()") && !leerFuente("app/api/gusi/chat/route.ts").includes("async function consultaGuardada"),
     "el lote de alertas tiene margen": /consultaConMargen<[^>]*>\(\s*unionQuery,\s*batchParams,\s*45000/.test(leerFuente("app/api/push/send-alerts/route.ts")),
     "el centinela cuenta los países con margen": /consultaConMargen<\{ pais: string; n: number \}>\([\s\S]{0,400}60000/.test(leerFuente("app/api/admin/centinela/route.ts")),
+  };
+  const malos = Object.entries(checks).filter(([, ok]) => !ok).map(([k]) => k);
+  if (malos.length) console.log(`     ↳ ${malos.join(" · ")}`);
+  return malos.length === 0;
+});
+
+// 30 nov 2026: "ofertas parecidas" leía miles de páginas sueltas de JobListing
+// por consulta (1.600-2.000 cortadas al día). Ahora busca en ofertas_por_ciudad,
+// una fila por ciudad, que se rehace cada noche sin dejar nunca la web sin tabla.
+test("ofertas parecidas busca en la tabla por ciudad, que se rehace cada noche sin quedarse sin ella", () => {
+  const sql = leerFuente("scripts/vps/ofertas-por-ciudad.sql");
+  const sh = leerFuente("scripts/vps/ofertas-por-ciudad.sh");
+  const op = leerFuente("lib/job-search/ofertas-parecidas.ts");
+  const checks = {
+    "se calcula en una tabla aparte": sql.includes("DROP TABLE IF EXISTS ofertas_por_ciudad_nueva;") && sql.includes("CREATE TABLE ofertas_por_ciudad_nueva AS")
+      && !/DROP TABLE IF EXISTS ofertas_por_ciudad;/.test(sql),
+    "solo las vivas, en orden de fecha": sql.includes(`WHERE "isActive" AND ("expiresAt" > NOW() OR "expiresAt" IS NULL)`) && sql.includes(`array_agg(id ORDER BY "scrapedAt" DESC NULLS LAST, id) AS ids`),
+    "el cambio es de golpe, con espera corta y reintentos": sh.includes("BEGIN; DROP TABLE IF EXISTS ofertas_por_ciudad; ALTER TABLE ofertas_por_ciudad_nueva RENAME TO ofertas_por_ciudad;")
+      && sh.includes("SET lock_timeout = '5s'") && sh.includes("for intento in 1 2 3 4 5 6") && sh.includes("ON_ERROR_STOP=1"),
+    "si el cálculo falla, no se cambia": /if ! "\$\{P\[@\]\}" < .*ofertas-por-ciudad\.sql"; then[\s\S]{0,120}exit 1/.test(sh),
+    "programado de noche": /^30 1 \* \* \* \/usr\/bin\/flock -n \/tmp\/ofertas-por-ciudad\.lock bash \/root\/ofertas-por-ciudad\.sh/m.test(leerFuente("scripts/vps/crontab.txt")),
+    "las que se enseñan se miran vivas en JobListing": (op.match(/JOIN "JobListing" j ON j\.id = \w\.id\s+WHERE \$\{VIVAS\}/g) || []).length === 2,
+    "ya no recorre JobListing por ciudad": !op.includes("CIUDAD_SIN_TILDES"),
   };
   const malos = Object.entries(checks).filter(([, ok]) => !ok).map(([k]) => k);
   if (malos.length) console.log(`     ↳ ${malos.join(" · ")}`);
