@@ -131,12 +131,18 @@ export async function motivoParaNoEnviar(email: string): Promise<string | null> 
   if (await direccionQueYaLlego(email)) return null;
   // El servidor de correo de la empresa dice que ese buzón no existe (26 nov 2026,
   // lib/cv-sender/buzon-existe.ts). Si no lo dice claro, se manda.
-  if ((await comprobarBuzon(email)) === "no-existe") {
+  const buzon = await comprobarBuzon(email);
+  if (buzon === "no-existe") {
     return `El correo «${email}» no existe: el servidor de la empresa dice que ese buzón no está, así que el CV rebotaría. Busca otro correo en su web o en la oferta. No te ha gastado ningún envío.`;
   }
-  // Rebotes cerca del límite de Resend: se para lo que más rebota (lib/cv-sender/freno-rebotes.ts).
-  if (esDireccionGenerica(email) && await frenoDeRebotesActivo()) {
-    return `No sabemos si «${email}» existe y ahora mismo no enviamos a correos sin confirmar, para que tu CV no se pierda. Busca el correo en la web de la empresa o en la oferta, o vuelve a intentarlo en unos días. No te ha gastado ningún envío.`;
+  // GENÉRICAS (empleo@, rrhh@, info@...), 30 nov 2026, decisión de Michel: solo
+  // si su servidor confirma el buzón (y no es de los que dicen que sí a todo) o
+  // si ya llegó un CV antes. En noviembre rebotaron 30 de 65 y cada rebote acerca
+  // la cuenta de Resend al 4 %, donde puede parar todos los correos. Medido con
+  // las genéricas de noviembre: así rebotan ~8 % en vez de ~37 %. Y con los
+  // rebotes cerca del límite (lib/cv-sender/freno-rebotes.ts), ni siquiera esas.
+  if (esDireccionGenerica(email) && (buzon !== "existe" || await frenoDeRebotesActivo())) {
+    return `No sabemos si «${email}» existe: su servidor no lo confirma, y a estas direcciones genéricas la mitad de los CV rebotaban. Busca el correo en la web de la empresa o en la oferta. No te ha gastado ningún envío.`;
   }
   return null;
 }

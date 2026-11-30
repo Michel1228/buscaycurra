@@ -17,13 +17,22 @@
  * desconocido (5.1.1 y parecidos). Un rechazo por política o lista negra
  * (5.7.x), una espera (4xx), un corte, un servidor solo con IPv4 o cualquier
  * duda es «no se sabe», y con eso se manda: un fallo nuestro no deja a nadie
- * sin enviar. Los servidores que aceptan cualquier dirección dicen 250 y
- * también se manda.
+ * sin enviar.
+ *
+ * LOS QUE DICEN QUE SÍ A TODO (30 nov 2026). Hay servidores que contestan 250
+ * a cualquier dirección y rebotan después: desde el 27 nov, 3 de los 4 CV a
+ * genéricas que rebotaron habían salido con «existe». Medido con las 53
+ * genéricas de noviembre cuyo final se sabe: si el servidor dice que sí a la
+ * real y que no a una inventada, llegaron 12 de 13; si dice que sí a las dos,
+ * rebotaron 9 de 17. Por eso, cuando dice que sí, se pregunta también por una
+ * dirección que no puede existir: si también dice que sí, es "acepta-todo" y
+ * ese sí no vale. Qué se hace con cada respuesta lo decide direccion-segura.ts.
  */
+import { randomBytes } from "node:crypto";
 import { promises as dns } from "node:dns";
 import { get as cacheGet, set as cacheSet } from "@/lib/cache/redis-client";
 
-export type Buzon = "existe" | "no-existe" | "no-se-sabe";
+export type Buzon = "existe" | "no-existe" | "no-se-sabe" | "acepta-todo";
 
 /** Respuesta a RCPT TO que dice que el buzón no existe (no un rechazo por política). */
 export function respuestaDeBuzonInexistente(respuesta: string): boolean {
@@ -64,15 +73,21 @@ export async function comprobarBuzonSinCache(email: string): Promise<Buzon> {
   if (!servidores.length) return "no-se-sabe";
   const r = await preguntarAlComprobador(limpio, servidores);
   if (!r) return "no-se-sabe";
-  if (/^25[01]/.test(r)) return "existe";
+  if (/^25[01]/.test(r)) {
+    const inventada = await preguntarAlComprobador(`zz-no-existe-${randomBytes(5).toString("hex")}@${dominio}`, servidores);
+    if (!inventada) return "no-se-sabe";
+    if (/^25[01]/.test(inventada)) return "acepta-todo";
+    return respuestaDeBuzonInexistente(inventada) ? "existe" : "no-se-sabe";
+  }
   return respuestaDeBuzonInexistente(r) ? "no-existe" : "no-se-sabe";
 }
 
-/** ¿Existe el buzón? Con lo ya preguntado guardado: 14 días lo seguro, 1 día lo dudoso. */
+/** ¿Existe el buzón? Con lo ya preguntado guardado: 14 días lo seguro, 1 día lo dudoso.
+ * v2 desde el 30 nov 2026: los "existe" de antes no miraban si el servidor dice que sí a todo. */
 export async function comprobarBuzon(email: string): Promise<Buzon> {
-  const clave = `buzon:${email.trim().toLowerCase()}`;
+  const clave = `buzon:v2:${email.trim().toLowerCase()}`;
   const guardado = await cacheGet(clave);
-  if (guardado === "existe" || guardado === "no-existe" || guardado === "no-se-sabe") return guardado;
+  if (guardado === "existe" || guardado === "no-existe" || guardado === "no-se-sabe" || guardado === "acepta-todo") return guardado;
   const r = await comprobarBuzonSinCache(email);
   await cacheSet(clave, r, r === "no-se-sabe" ? 86400 : 14 * 86400);
   return r;

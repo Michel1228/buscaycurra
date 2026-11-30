@@ -5468,7 +5468,8 @@ test("con los rebotes altos se frena lo deducido, y la empresa se busca en la ci
       "frena al mismo 3 % en que avisa el centinela": m.UMBRAL_FRENO_REBOTES === 3 && leerFuente("lib/cv-sender/freno-rebotes.ts").includes("UMBRAL_FRENO_REBOTES"),
       "cuenta solo la semana y sin las pruebas de Resend": r.rebotes === 1 && r.total === 2 && r.pct === 50,
       // 26 nov 2026: lo que ya llegó sale antes de preguntar al buzón y antes del freno.
-      "el freno solo mira lo genérico y respeta lo que ya llegó": /if \(await direccionQueYaLlego\(email\)\) return null;[\s\S]*esDireccionGenerica\(email\) && await frenoDeRebotesActivo\(\)/.test(motivo),
+      // 30 nov 2026: las genéricas solo con el buzón confirmado, y con el freno ni eso.
+      "el freno solo mira lo genérico y respeta lo que ya llegó": /if \(await direccionQueYaLlego\(email\)\) return null;[\s\S]*esDireccionGenerica\(email\) && \(buzon !== "existe" \|\| await frenoDeRebotesActivo\(\)\)/.test(motivo),
       "ciudad limpia para buscar": m.ciudadParaBuscarEmpresa("Madrid, Comunidad de Madrid") === "Madrid" && m.ciudadParaBuscarEmpresa("Vitoria-Gasteiz (Álava)") === "Vitoria-Gasteiz",
       "sin ciudad si no es un sitio": m.ciudadParaBuscarEmpresa("España") === undefined && m.ciudadParaBuscarEmpresa("Remoto") === undefined && m.ciudadParaBuscarEmpresa("") === undefined && m.ciudadParaBuscarEmpresa(undefined) === undefined,
       "las pantallas de ofertas pasan la ciudad": ["components/JobCard.tsx", "components/ChatSendPanel.tsx", "components/GusiChat.tsx", "app/app/ofertas/[id]/OfertaDetalleClient.tsx"].every((f) => leerFuente(f).includes("ciudadParaBuscarEmpresa(") && leerFuente(f).includes("deOferta: true")),
@@ -8098,7 +8099,40 @@ test("los CV no se mandan a buzones que no existen y sin oferta la persona se pr
         && !no("250 2.1.5 Recipient OK") && !no("553 5.1.8 <>: Sender address rejected: Domain not found") && !no("554 5.7.1 Relay access denied"),
       "la pregunta va al servicio del VPS (IPv6) y sin él se manda": leerFuente("lib/cv-sender/buzon-existe.ts").includes("COMPROBADOR_BUZON_URL") && leerFuente("lib/cv-sender/buzon-existe.ts").includes('if (!r) return "no-se-sabe";')
         && leerFuente("scripts/vps/comprobador-buzon.py").includes("socket.AF_INET6") && !/sendall\(b"DATA/.test(leerFuente("scripts/vps/comprobador-buzon.py")),
-      "se comprueba antes de mandar y no gasta envío": /comprobarBuzon\(email\)\) === "no-existe"/.test(leerFuente("lib/cv-sender/direccion-segura.ts")),
+      "se comprueba antes de mandar y no gasta envío": /const buzon = await comprobarBuzon\(email\);\s*if \(buzon === "no-existe"\)/.test(leerFuente("lib/cv-sender/direccion-segura.ts")),
+      // 30 nov 2026: servidores que dicen que sí a todo (3 de los 4 rebotes de genéricas desde el 27 nov).
+      "si dice que sí, se pregunta por una inventada; si también, no vale": await (async () => {
+        const dnsMod = await import("node:dns");
+        const mxReal = dnsMod.promises.resolveMx, fetchReal = globalThis.fetch;
+        const entorno = { url: process.env.COMPROBADOR_BUZON_URL, secreto: process.env.ADMIN_SECRET };
+        let respuestas, preguntas;
+        // Las pruebas van en paralelo: lo que no es de esta, pasa tal cual.
+        dnsMod.promises.resolveMx = async (d, ...resto) => (d === "empresa.es" ? [{ exchange: "mx.empresa.es", priority: 10 }] : mxReal(d, ...resto));
+        globalThis.fetch = async (u, ...resto) => {
+          if (!String(u).startsWith("http://comprobador/rcpt?")) return fetchReal(u, ...resto);
+          const email = new URL(String(u)).searchParams.get("email") || "";
+          preguntas.push(email);
+          const r = email.startsWith("zz-no-existe-") ? respuestas.inventada : respuestas.real;
+          return r === undefined ? new Response("", { status: 502 }) : new Response(JSON.stringify({ respuesta: r }), { status: 200 });
+        };
+        process.env.COMPROBADOR_BUZON_URL = "http://comprobador"; process.env.ADMIN_SECRET = "x";
+        const probar = async (real, inventada) => { respuestas = { real, inventada }; preguntas = []; return [await b.comprobarBuzonSinCache("rrhh@empresa.es"), preguntas.length]; };
+        try {
+          const casos = [
+            [await probar("250 2.1.5 OK", "550 5.1.1 User unknown"), ["existe", 2]],
+            [await probar("250 2.1.5 OK", "250 2.1.5 OK"), ["acepta-todo", 2]],
+            [await probar("250 2.1.5 OK", undefined), ["no-se-sabe", 2]],
+            [await probar("250 2.1.5 OK", "450 4.2.0 Greylisted"), ["no-se-sabe", 2]],
+            [await probar("550 5.1.1 User unknown", "250 OK"), ["no-existe", 1]],
+          ];
+          return casos.every(([dio, quiere]) => dio[0] === quiere[0] && dio[1] === quiere[1])
+            && leerFuente("lib/cv-sender/buzon-existe.ts").includes("const clave = `buzon:v2:${email.trim().toLowerCase()}`;");
+        } finally {
+          dnsMod.promises.resolveMx = mxReal; globalThis.fetch = fetchReal;
+          if (entorno.url === undefined) delete process.env.COMPROBADOR_BUZON_URL; else process.env.COMPROBADOR_BUZON_URL = entorno.url;
+          if (entorno.secreto === undefined) delete process.env.ADMIN_SECRET; else process.env.ADMIN_SECRET = entorno.secreto;
+        }
+      })(),
       "sin oferta, el correo dice «Hola, soy …» y que escribe por su cuenta": sin.includes("Hola, soy Ana López") && sin.includes("os escribe por su cuenta") && !sin.includes("Candidatura —"),
       "con oferta, como siempre": con.includes("Candidatura — Bar Pepe") && !con.includes("os escribe por su cuenta"),
       "la presentación no habla de ofertas ni de «candidatura espontánea»": personalizador.includes("NO ha publicado ninguna oferta") && personalizador.includes('EVITA A TODA COSTA: "candidatura espontánea"')
