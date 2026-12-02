@@ -1,5 +1,5 @@
 {
-  "actualizadoEn": "2026-11-03",
+  "actualizadoEn": "2026-12-02",
   "nota": "Salarios mínimos mensuales brutos. Países UE: fuente Eurostat. Resto: agencias oficiales.",
   "paises": {
     "BE": {
@@ -38,6 +38,12 @@
       "periodo": "2026-S2",
       "fuente": "Eurostat earn_mw_cur"
     },
+    "MT": {
+      "salarioMinimo": 994,
+      "moneda": "EUR",
+      "periodo": "2026-S2",
+      "fuente": "Eurostat earn_mw_cur"
+    },
     "NL": {
       "salarioMinimo": 2338,
       "moneda": "EUR",
@@ -56,20 +62,14 @@
       "periodo": "2026-S2",
       "fuente": "Eurostat earn_mw_cur"
     },
-    "MT": {
-      "salarioMinimo": 994,
+    "SI": {
+      "salarioMinimo": 1482,
       "moneda": "EUR",
       "periodo": "2026-S2",
       "fuente": "Eurostat earn_mw_cur"
     },
     "SK": {
       "salarioMinimo": 915,
-      "moneda": "EUR",
-      "periodo": "2026-S2",
-      "fuente": "Eurostat earn_mw_cur"
-    },
-    "SI": {
-      "salarioMinimo": 1482,
       "moneda": "EUR",
       "periodo": "2026-S2",
       "fuente": "Eurostat earn_mw_cur"
@@ -164,76 +164,16 @@
       "nota": "Salário mínimo nacional 2026 (Decreto 12.797/2025). Algunos estados fijan un piso regional más alto.",
       "fuente": "Fuente oficial nacional"
     },
-    "CO": {
-      "salarioMinimo": 1750905,
-      "moneda": "COP",
-      "nota": "Salario mínimo 2026 (Decreto 1469 de 2025; el Decreto 159 de 2026 mantuvo la cifra). Hasta dos mínimos se suman 249.095 $ de auxilio de transporte.",
+    "IN": {
+      "salarioMinimo": 21502,
+      "moneda": "INR",
+      "nota": "India no tiene mínimo nacional: el floor wage del Code on Wages sigue sin cifra. Mínimo del Gobierno central para un no cualificado en zona A (grandes ciudades): 827 ₹ al día desde el 1 abr 2026 × 26 días. Cada estado fija el suyo.",
       "fuente": "Fuente oficial nacional"
     },
-    "PE": {
-      "salarioMinimo": 1230,
-      "moneda": "PEN",
-      "nota": "Remuneración mínima vital desde el 1 oct 2026 (Decreto Supremo 015-2026-TR). Subirá a S/ 1.300 en el primer semestre de 2027.",
-      "fuente": "Fuente oficial nacional"
-    },
-    "CL": {
-      "salarioMinimo": 553553,
-      "moneda": "CLP",
-      "nota": "Ingreso mínimo mensual de 18 a 65 años desde el 1 may 2026 (Ley 21.830). Para menores de 18 y mayores de 65 es más bajo.",
-      "fuente": "Fuente oficial nacional"
-    },
-    "AR": {
-      "salarioMinimo": 398800,
-      "moneda": "ARS",
-      "nota": "Salario mínimo, vital y móvil de noviembre de 2026 (Resolución 4/2026). Sube cada mes: 406.400 $ en diciembre y 437.000 $ en abril de 2027.",
-      "fuente": "Fuente oficial nacional"
-    },
-    "EC": {
-      "salarioMinimo": 482,
-      "moneda": "USD",
-      "nota": "Salario básico unificado 2026 (Acuerdo Ministerial MDT-2025-195). Ecuador usa el dólar.",
-      "fuente": "Fuente oficial nacional"
-    },
-    "GT": {
-      "salarioMinimo": 4002,
-      "moneda": "GTQ",
-      "nota": "Salario mínimo 2026 de actividades no agrícolas en el departamento de Guatemala (Acuerdo Gubernativo 256-2025), más Q250 de bonificación incentivo. En el resto del país, Q3.816,90.",
-      "fuente": "Fuente oficial nacional"
-    },
-    "CR": {
-      "salarioMinimo": 373092,
-      "moneda": "CRC",
-      "nota": "Salario mínimo 2026 del trabajador en ocupación no calificada genérico (Decreto Ejecutivo 45303-MTSS). Cada ocupación tiene el suyo; el doméstico es más bajo.",
-      "fuente": "Fuente oficial nacional"
-    },
-    "UY": {
-      "salarioMinimo": 25383,
-      "moneda": "UYU",
-      "nota": "Salario mínimo nacional desde el 1 jul 2026 (Decreto 64/2025 del MTSS). De enero a junio era de $24.572.",
-      "fuente": "Fuente oficial nacional"
-    },
-    "SV": {
-      "salarioMinimo": 408.8,
-      "moneda": "USD",
-      "nota": "Salario mínimo de industria, comercio y servicios desde el 1 jun 2025 (Decreto Ejecutivo 11); sin decreto nuevo en 2026. Maquila y campo tienen el suyo.",
-      "fuente": "Fuente oficial nacional"
-    },
-    "PA": {
-      "salarioMinimo": 628,
-      "moneda": "PAB",
-      "nota": "En Panamá el mínimo va por hora, actividad y región (Decreto Ejecutivo 13 de 2025, desde el 16 ene 2026). Comercio en gran empresa, región 1: B/.3,02 la hora; unos B/.628 al mes con 48 horas semanales.",
-      "fuente": "Fuente oficial nacional"
-    },
-    "DO": {
-      "salarioMinimo": 29988,
-      "moneda": "DOP",
-      "nota": "Salario mínimo del sector privado no sectorizado en grandes empresas desde el 1 feb 2026 (Resolución CNS-01-2025). Medianas, RD$27.489,60; pequeñas y micro, menos.",
-      "fuente": "Fuente oficial nacional"
-    },
-    "HN": {
-      "salarioMinimo": 14917,
-      "moneda": "HNL",
-      "nota": "Salario mínimo promedio vigente en 2026 (comunicado SAR-19-2026, Acuerdo Ejecutivo SETRASS 233-2026). Cada sector y tamaño de empresa tiene el suyo.",
+    "ZA": {
+      "salarioMinimo": 5895,
+      "moneda": "ZAR",
+      "nota": "National Minimum Wage: R30,23 la hora desde el 1 mar 2026 (GN R.7083) × 45 horas × 4⅓ semanas (BCEA, art. 35). Vale también para el campo y el servicio doméstico.",
       "fuente": "Fuente oficial nacional"
     },
     "VE": {
@@ -248,16 +188,76 @@
       "nota": "Salario mínimo promedio de los nueve sectores, del 1 mar 2026 al 28 feb 2027 (Acta 1 CNSM-05/03/2026, Ley 625), sin zona franca. Cada sector tiene el suyo: de C$6.188,02 en el campo a C$13.848,23 en construcción y finanzas; comercio, restaurantes y hoteles, C$11.350,08.",
       "fuente": "Fuente oficial nacional"
     },
-    "IN": {
-      "salarioMinimo": 21502,
-      "moneda": "INR",
-      "nota": "India no tiene mínimo nacional: el floor wage del Code on Wages sigue sin cifra. Mínimo del Gobierno central para un no cualificado en zona A (grandes ciudades): 827 ₹ al día desde el 1 abr 2026 × 26 días. Cada estado fija el suyo.",
+    "HN": {
+      "salarioMinimo": 14917,
+      "moneda": "HNL",
+      "nota": "Salario mínimo promedio vigente en 2026 (comunicado SAR-19-2026, Acuerdo Ejecutivo SETRASS 233-2026). Cada sector y tamaño de empresa tiene el suyo.",
       "fuente": "Fuente oficial nacional"
     },
-    "ZA": {
-      "salarioMinimo": 5895,
-      "moneda": "ZAR",
-      "nota": "National Minimum Wage: R30,23 la hora desde el 1 mar 2026 (GN R.7083) × 45 horas × 4⅓ semanas (BCEA, art. 35). Vale también para el campo y el servicio doméstico.",
+    "DO": {
+      "salarioMinimo": 29988,
+      "moneda": "DOP",
+      "nota": "Salario mínimo del sector privado no sectorizado en grandes empresas desde el 1 feb 2026 (Resolución CNS-01-2025). Medianas, RD$27.489,60; pequeñas y micro, menos.",
+      "fuente": "Fuente oficial nacional"
+    },
+    "PA": {
+      "salarioMinimo": 628,
+      "moneda": "PAB",
+      "nota": "En Panamá el mínimo va por hora, actividad y región (Decreto Ejecutivo 13 de 2025, desde el 16 ene 2026). Comercio en gran empresa, región 1: B/.3,02 la hora; unos B/.628 al mes con 48 horas semanales.",
+      "fuente": "Fuente oficial nacional"
+    },
+    "SV": {
+      "salarioMinimo": 408.8,
+      "moneda": "USD",
+      "nota": "Salario mínimo de industria, comercio y servicios desde el 1 jun 2025 (Decreto Ejecutivo 11); sin decreto nuevo en 2026. Maquila y campo tienen el suyo.",
+      "fuente": "Fuente oficial nacional"
+    },
+    "UY": {
+      "salarioMinimo": 25383,
+      "moneda": "UYU",
+      "nota": "Salario mínimo nacional desde el 1 jul 2026 (Decreto 64/2025 del MTSS). De enero a junio era de $24.572.",
+      "fuente": "Fuente oficial nacional"
+    },
+    "CR": {
+      "salarioMinimo": 373092,
+      "moneda": "CRC",
+      "nota": "Salario mínimo 2026 del trabajador en ocupación no calificada genérico (Decreto Ejecutivo 45303-MTSS). Cada ocupación tiene el suyo; el doméstico es más bajo.",
+      "fuente": "Fuente oficial nacional"
+    },
+    "GT": {
+      "salarioMinimo": 4002,
+      "moneda": "GTQ",
+      "nota": "Salario mínimo 2026 de actividades no agrícolas en el departamento de Guatemala (Acuerdo Gubernativo 256-2025), más Q250 de bonificación incentivo. En el resto del país, Q3.816,90.",
+      "fuente": "Fuente oficial nacional"
+    },
+    "EC": {
+      "salarioMinimo": 482,
+      "moneda": "USD",
+      "nota": "Salario básico unificado 2026 (Acuerdo Ministerial MDT-2025-195). Ecuador usa el dólar.",
+      "fuente": "Fuente oficial nacional"
+    },
+    "AR": {
+      "salarioMinimo": 398800,
+      "moneda": "ARS",
+      "nota": "Salario mínimo, vital y móvil de noviembre de 2026 (Resolución 4/2026). Sube cada mes: 406.400 $ en diciembre y 437.000 $ en abril de 2027.",
+      "fuente": "Fuente oficial nacional"
+    },
+    "CL": {
+      "salarioMinimo": 553553,
+      "moneda": "CLP",
+      "nota": "Ingreso mínimo mensual de 18 a 65 años desde el 1 may 2026 (Ley 21.830). Para menores de 18 y mayores de 65 es más bajo.",
+      "fuente": "Fuente oficial nacional"
+    },
+    "PE": {
+      "salarioMinimo": 1230,
+      "moneda": "PEN",
+      "nota": "Remuneración mínima vital desde el 1 oct 2026 (Decreto Supremo 015-2026-TR). Subirá a S/ 1.300 en el primer semestre de 2027.",
+      "fuente": "Fuente oficial nacional"
+    },
+    "CO": {
+      "salarioMinimo": 1750905,
+      "moneda": "COP",
+      "nota": "Salario mínimo 2026 (Decreto 1469 de 2025; el Decreto 159 de 2026 mantuvo la cifra). Hasta dos mínimos se suman 249.095 $ de auxilio de transporte.",
       "fuente": "Fuente oficial nacional"
     }
   }
