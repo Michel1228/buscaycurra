@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # centinela.sh — Pregunta cada mañana al centinela si la aplicacion dice la
-# verdad, y AVISA POR CORREO cuando algo cambia.
+# verdad y MANDA UN PARTE POR CORREO todos los dias, vaya bien o mal.
 #
 # POR QUE EXISTE
 #
@@ -20,17 +20,19 @@
 # /tmp/watchdog-alerts.log, que no lee nadie. Un aviso que nadie ve es el mismo
 # fallo silencioso que el centinela intenta cazar.
 #
-# CUANDO AVISA, y cuando NO, a proposito
+# CUANDO AVISA
 #
-#   - Cuando el resultado CAMBIA respecto a la ultima vez: aparece un fallo
-#     nuevo, desaparece uno, o todo vuelve a estar bien.
-#   - Los LUNES, mientras sigan los fallos, como recordatorio.
-#   - NO repite el mismo aviso cada dia. Una alarma que suena a diario se acaba
-#     ignorando, y entonces tampoco se ve la que importa.
+# Todos los dias. Hasta el 4 dic 2026 solo escribia cuando cambiaba el
+# resultado, y del 1 al 4 dic (33 de 33 bien) no mando nada: Michel no sabia si
+# todo iba bien o si el centinela se habia parado. Ahora el ASUNTO dice el
+# estado de un vistazo ("todo bien (33 de 33)" o "N fallos — cual"), para que
+# el correo diario se pueda leer sin abrirlo.
 #
-# El resultado anterior se guarda en /root/.centinela-ultimo-estado.
-# Si el correo no sale, se marca para reintentarlo al dia siguiente en vez de
-# darse por avisado.
+# Lleva tambien las caidas de la web de las ultimas 24 h que apunto el
+# vigilante (/root/vigilante-app.log, cada 5 min).
+#
+# El resultado anterior se guarda en /root/.centinela-ultimo-estado, para decir
+# si algo ha cambiado desde ayer.
 
 set -uo pipefail
 
@@ -83,32 +85,54 @@ anterior = None
 if os.path.exists(estado):
     with open(estado, encoding="utf-8") as fh:
         anterior = fh.read().strip()
-es_lunes = datetime.datetime.now(utc).weekday() == 0
 
 if anterior is None:
-    avisar, motivo = bool(fallos), "primera ejecucion"
+    motivo = "primera ejecucion"
 elif huella != anterior:
-    avisar, motivo = True, "el resultado ha cambiado respecto a la ultima vez"
-elif fallos and es_lunes:
-    avisar, motivo = True, "recordatorio de los lunes: siguen los mismos fallos"
+    motivo = "el resultado ha cambiado desde ayer"
+elif fallos:
+    motivo = "siguen los mismos fallos que ayer"
 else:
-    avisar, motivo = False, "sin cambios"
+    motivo = "parte diario: todo sigue bien"
 
 pasan = len(comprobaciones) - len(fallos)
-print(f"{ahora}  {pasan} pasan, {len(fallos)} fallan  ·  aviso: {'SI' if avisar else 'no'} ({motivo})")
+print(f"{ahora}  {pasan} pasan, {len(fallos)} fallan  ·  parte enviado ({motivo})")
 
 with open(estado, "w", encoding="utf-8") as fh:
     fh.write(huella)
-if not avisar:
-    sys.exit(0)
+
+# Caidas de la web en las ultimas 24 h, segun el vigilante (lineas "AAAA-MM-DD HH:MM UTC  web HTTP ...")
+caidas = []
+try:
+    hace_24h = datetime.datetime.now(utc) - datetime.timedelta(hours=24)
+    with open("/root/vigilante-app.log", encoding="utf-8", errors="replace") as fh:
+        for linea in fh:
+            try:
+                cuando = datetime.datetime.strptime(linea[:16], "%Y-%m-%d %H:%M").replace(tzinfo=utc)
+            except ValueError:
+                continue
+            if cuando >= hace_24h and " web HTTP " in linea:
+                caidas.append(linea.strip())
+except OSError:
+    caidas = None
 
 if fallos:
     plural = "s" if len(fallos) != 1 else ""
     asunto = f"Centinela BuscayCurra: {len(fallos)} fallo{plural} — {fallos[0]}"
+elif anterior and anterior != huella:
+    asunto = f"Centinela BuscayCurra: todo vuelve a estar bien ({pasan} de {pasan})"
 else:
-    asunto = "Centinela BuscayCurra: todo vuelve a estar bien"
+    asunto = f"Centinela BuscayCurra: todo bien ({pasan} de {pasan})"
+if caidas:
+    asunto += f" · la web cayó {len(caidas)} vez" if len(caidas) == 1 else f" · la web cayó {len(caidas)} veces"
 
-lineas = [f"Centinela de BuscayCurra · {ahora}", f"Motivo del aviso: {motivo}.", ""]
+lineas = [f"Centinela de BuscayCurra · {ahora}", f"{motivo[0].upper()}{motivo[1:]}.", ""]
+if caidas is None:
+    lineas += ["Caidas de la web (vigilante): no he podido leer su registro.", ""]
+elif caidas:
+    lineas += ["Caidas de la web en las ultimas 24 h (vigilante):"] + [f"  {c}" for c in caidas] + [""]
+else:
+    lineas += ["Caidas de la web en las ultimas 24 h (vigilante): ninguna.", ""]
 for c in comprobaciones:
     if not c.get("bien"):
         lineas += [
@@ -119,7 +143,7 @@ for c in comprobaciones:
         ]
 lineas.append("Lo que esta bien:")
 lineas += [f"  OK  {c['nombre']}" for c in comprobaciones if c.get("bien")]
-lineas += ["", "Solo recibes este correo cuando cambia algo, y los lunes si siguen los fallos."]
+lineas += ["", "Recibes este parte cada mañana, vaya bien o mal."]
 
 if not clave or not destino:
     print("  ERROR: falta RESEND_API_KEY o ADMIN_EMAILS en .env.local; el aviso NO se ha enviado")
