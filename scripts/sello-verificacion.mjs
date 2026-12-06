@@ -5832,6 +5832,9 @@ test("el contador y el resumen diario cuentan personas reales y piden clave", as
     const casos = [
       [{ conocio: "charla", llego_de: "google" }, "En una charla o un curso"],
       [{ llego_de: "instagram" }, "Instagram"],
+      [{ conocio: "instagram", llego_de: "reels", campana: "2d3d" }, "Reels · 2d3d"],
+      [{ llego_de: "reels" }, "Reels"],
+      [{ llego_de: "directo", campana: "2d3d", plataforma: "web" }, "Directo"],
       [{ llego_de: "directo", origen: "oferta:abc123" }, "Ficha de una oferta"],
       [{ llego_de: "directo", plataforma: "ios" }, "App de iPhone"],
       [{ llego_de: "directo", plataforma: "web" }, "Directo"],

@@ -45,19 +45,23 @@ const NOMBRE_CONOCIO = new Map(COMO_NOS_CONOCIO);
 const NOMBRE_LLEGADA: Record<string, string> = {
   google: "Google", bing: "Bing", duckduckgo: "DuckDuckGo", instagram: "Instagram", facebook: "Facebook",
   tiktok: "TikTok", x: "X (Twitter)", linkedin: "LinkedIn", youtube: "YouTube", whatsapp: "WhatsApp",
-  chatgpt: "ChatGPT", "app store": "App Store", "google play": "Google Play",
+  chatgpt: "ChatGPT", "app store": "App Store", "google play": "Google Play", reels: "Reels",
 };
 
 /**
- * Un solo canal por persona, de lo más fiable a lo menos: lo que contestó en el
- * registro, la web de la que venía, si entró por una ficha de oferta (casi
+ * Un solo canal por persona, de lo más fiable a lo menos: el enlace con campaña
+ * por el que entró (los de los vídeos: ?utm_source=reels&utm_campaign=2d3d,
+ * propios o flow, 6 dic 2026, para saber qué línea trae gente), lo que contestó
+ * en el registro, la web de la que venía, si entró por una ficha de oferta (casi
  * siempre desde Google), si se registró en la app, o "Directo". Lo que no
  * tiene nada es de antes del 23 oct 2026, cuando no se apuntaba.
  */
 export function canalDe(meta: Record<string, unknown>): string {
+  const llegoDe = String(meta.llego_de || "");
+  const campana = String(meta.campana || "");
+  if (campana && llegoDe && llegoDe !== "directo") return `${NOMBRE_LLEGADA[llegoDe] || llegoDe} · ${campana}`;
   const conocio = String(meta.conocio || "");
   if (conocio) return NOMBRE_CONOCIO.get(conocio) || "Otro";
-  const llegoDe = String(meta.llego_de || "");
   if (llegoDe && llegoDe !== "directo") return NOMBRE_LLEGADA[llegoDe] || llegoDe;
   if (String(meta.origen || "").startsWith("oferta:")) return "Ficha de una oferta";
   if (meta.plataforma === "ios") return "App de iPhone";
