@@ -1160,8 +1160,16 @@ test("a las empresas se les vende lo que hay y su oferta se guarda", () => {
 test("la sugerencia de curso no se repite si no se puede leer lo ya enviado", () => {
   const r = leerFuente("app/api/cursos/sugerencias-cv/route.ts");
   return r.includes("const cvsValidos = cvs.filter((c) => UUID.test(c.user_id));")
-    && /if \(errPrevias \|\| !previas\) \{[\s\S]{0,300}?status: 500/.test(r)
+    && /if \(errPrevias \|\| !data\) \{[\s\S]{0,300}?status: 500/.test(r)
     && !r.includes("for (const n of previas || [])");
+});
+// Desde el 3 dic 2026 la lectura de lo ya sugerido daba "fetch failed" cada 3
+// horas: los ids de más de mil personas iban en la URL de Supabase y no cabían
+// (con 400 ya falla). Se leen de 100 en 100.
+test("la sugerencia de curso lee lo ya enviado de 100 en 100", () => {
+  const r = leerFuente("app/api/cursos/sugerencias-cv/route.ts");
+  return r.includes("ids.slice(i * 100, (i + 1) * 100)")
+    && !r.includes('.in("user_id", ids)') && !r.includes('.in("id", ids)');
 });
 // "Recomendar ofertas siempre está bien, pero por el currículum, no al
 // tuntún" (Michel, 17 oct 2026): el buscador enseña ofertas según el CV antes

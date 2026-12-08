@@ -81,13 +81,21 @@ export async function POST(req: NextRequest) {
   const cursosVistos = new Map<string, Set<string>>();
   const ciudadPerfil = new Map<string, string>();
   if (ids.length) {
-    const { data: previas, error: errPrevias } = await sb.from("notificaciones")
-      .select("user_id, created_at, datos").eq("tipo", TIPO).in("user_id", ids);
-    // Sin saber lo que ya se mandó, no se manda nada: un error aquí era
-    // "nunca se le sugirió nada" y se repetía a todos en cada pasada.
-    if (errPrevias || !previas) {
-      console.error("[sugerencias-cv] no se pudo leer lo ya sugerido:", errPrevias?.message);
-      return NextResponse.json({ error: "No se pudo leer lo ya sugerido; no se envía nada", detalle: errPrevias?.message ?? null }, { status: 500 });
+    // DE 100 EN 100 (8 dic 2026). Los identificadores van en la URL de Supabase
+    // y con más de mil personas no cabían: con 400 la petición daba "fetch
+    // failed" y con más, un 400. Desde el 3 dic no se mandaba ninguna sugerencia.
+    const trozos = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, (i + 1) * 100));
+    const previas: Array<{ user_id: string; created_at: string; datos: unknown }> = [];
+    for (const trozo of trozos) {
+      const { data, error: errPrevias } = await sb.from("notificaciones")
+        .select("user_id, created_at, datos").eq("tipo", TIPO).in("user_id", trozo);
+      // Sin saber lo que ya se mandó, no se manda nada: un error aquí era
+      // "nunca se le sugirió nada" y se repetía a todos en cada pasada.
+      if (errPrevias || !data) {
+        console.error("[sugerencias-cv] no se pudo leer lo ya sugerido:", errPrevias?.message);
+        return NextResponse.json({ error: "No se pudo leer lo ya sugerido; no se envía nada", detalle: errPrevias?.message ?? null }, { status: 500 });
+      }
+      previas.push(...data);
     }
     for (const n of previas) {
       const t = new Date(n.created_at).getTime();
@@ -96,8 +104,10 @@ export async function POST(req: NextRequest) {
       if (d.plaza_id) (plazasVistas.get(n.user_id) ?? plazasVistas.set(n.user_id, new Set()).get(n.user_id)!).add(d.plaza_id);
       if (d.curso_slug) (cursosVistos.get(n.user_id) ?? cursosVistos.set(n.user_id, new Set()).get(n.user_id)!).add(d.curso_slug);
     }
-    const { data: perfiles } = await sb.from("profiles").select("id, ciudad, provincia").in("id", ids);
-    for (const p of perfiles || []) ciudadPerfil.set(p.id, [p.ciudad, p.provincia].filter(Boolean).join(" "));
+    for (const trozo of trozos) {
+      const { data: perfiles } = await sb.from("profiles").select("id, ciudad, provincia").in("id", trozo);
+      for (const p of perfiles || []) ciudadPerfil.set(p.id, [p.ciudad, p.provincia].filter(Boolean).join(" "));
+    }
   }
 
   const corte = Date.now() - DIAS_ENTRE_SUGERENCIAS * 86400000;
