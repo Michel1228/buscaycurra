@@ -270,7 +270,16 @@ export function detectIntent(text: string, history: Array<{ role: string; text: 
   if (/(?:env[ií]a|m[aá]nda|t[ií]ra)\s*(?:se\s*(?:lo|la|los|las|me|te|nos)|lo|la|los|las|le|les|me|te|nos)\b/i.test(t)) return "enviar";
   if (/foto|imagen\s+cv|foto.*cv/.test(t)) return "foto";
   if (/(crear|hacer|nuevo).*(cv|curriculum)/.test(t)) return "crear_cv";
-  if (/(info|informacion|datos|busca|conoce|saber|dime).*(sobre\s+)?(la\s+)?empresa\s+\w|(qué|quien)\s+(es|conoces)\s+\w+\s*(empresa)?/.test(t)) return "info_empresa";
+  // "¿Qué es un ERTE?", "¿qué es la vida laboral?" y "¿qué es mejor, fijo
+  // discontinuo o temporal?" son preguntas, no empresas: se buscaba una empresa
+  // con ese nombre y Guzzi contestaba con una pescadería de Madrid y le ofrecía
+  // mandarle el CV (auditoría del 8 dic 2026). Tras "qué es" solo cuenta como
+  // empresa un nombre ("¿qué es Mercadona?"), no un artículo, un comparativo ni
+  // una palabra del trabajo.
+  const queEsUnaPregunta = /\bque\s+es\s+(?:mejor|peor|mas|menos|un|una|unos|unas|el|la|lo|los|las|eso|esto|ese|esa|este|esta|mi|tu|su)\b/.test(tn)
+    || /\bque\s+es\s+(?:erte|ere|paro|finiquito|fijo|contrato|nomina|convenio|autonomo|smi|irpf|cotiza|prestacion|subsidio|baja|indemnizacion|jornada|teletrabajo|despido|vida\s+laboral|seguridad\s+social)/.test(tn);
+  if (/(info|informacion|datos|busca|conoce|saber|dime).*(sobre\s+)?(la\s+)?empresa\s+\w/.test(t)
+    || (!queEsUnaPregunta && /(qué|quien)\s+(es|conoces)\s+\w+\s*(empresa)?/.test(t))) return "info_empresa";
   return "chat";
 }
 

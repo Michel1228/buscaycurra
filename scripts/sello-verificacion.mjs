@@ -580,6 +580,14 @@ test("detectIntent CLASIFICA BIEN frases reales (no solo existe el texto)", asyn
       // "Alemania de enfermera".
       ["¿Qué necesito para trabajar en Alemania de enfermera?", "papeles_pais"],
       ["¿Qué necesito para trabajar de camarero en Pamplona?", "buscar"],
+      // 8 dic 2026: "¿qué es…?" buscaba una empresa con ese nombre y contestaba
+      // con una pescadería o una ETT de Madrid. Son preguntas para la IA.
+      ["¿Qué es un ERTE?", "chat"],
+      ["¿Qué es la vida laboral?", "chat"],
+      ["¿Qué es mejor, un contrato fijo discontinuo o uno temporal?", "chat"],
+      ["¿Qué es finiquito?", "chat"],
+      // Y la de verdad por una empresa sigue siéndolo.
+      ["¿Qué es Mercadona?", "info_empresa"],
     ];
     const fallos = casos.filter(([frase, esperado]) => detectIntent(frase) !== esperado);
     if (fallos.length) {
