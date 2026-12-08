@@ -281,6 +281,8 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
     window.history.replaceState(window.history.state, "", window.location.pathname);
   }, []);
   const [cargando, setCargando] = useState(false);
+  // Guzzi ya está escribiendo la respuesta en pantalla: fuera los puntitos.
+  const [enDirecto, setEnDirecto] = useState(false);
   const [mostrarSugerencias, setMostrarSugerencias] = useState(true);
   const [modoEntrevista, setModoEntrevista] = useState(false);
   const [pulso, setPulso] = useState(true);
@@ -371,8 +373,60 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
           userId: userId || undefined,
           // Dónde está la persona: sin esto Guzzi buscaba siempre en España.
           pais: dondeEstoy() || undefined,
+          // Las respuestas de la IA llegan según se escriben (8 dic 2026).
+          stream: true,
         }),
       });
+
+      // EN DIRECTO: una línea JSON por trozo ({"d"}) y al final {"fin", "reply"}
+      // con la respuesta pulida, que sustituye a lo escrito. Las búsquedas,
+      // envíos y demás siguen llegando en un JSON normal, más abajo.
+      if (res.ok && res.headers.get("content-type")?.includes("ndjson")) {
+        let escrito = "";
+        let final = "";
+        let pintado = false;
+        const pintar = (texto: string) => {
+          if (!pintado) {
+            pintado = true;
+            setEnDirecto(true);
+            setMensajes(prev => [...prev, { role: "gusi", text: texto }]);
+          } else {
+            setMensajes(prev => [...prev.slice(0, -1), { ...prev[prev.length - 1], text: texto }]);
+          }
+        };
+        const leerLinea = (linea: string) => {
+          if (!linea.trim()) return;
+          try {
+            const ev = JSON.parse(linea) as { d?: string; fin?: boolean; reply?: string };
+            if (ev.d) { escrito += ev.d; pintar(escrito); }
+            if (ev.fin && ev.reply) final = ev.reply;
+          } catch { /* línea cortada: no pasa */ }
+        };
+        if (res.body) {
+          const lector = res.body.getReader();
+          const dec = new TextDecoder();
+          let resto = "";
+          for (;;) {
+            const { done, value } = await lector.read();
+            if (done) break;
+            resto += dec.decode(value, { stream: true });
+            let i: number;
+            while ((i = resto.indexOf("\n")) >= 0) {
+              leerLinea(resto.slice(0, i));
+              resto = resto.slice(i + 1);
+            }
+          }
+          leerLinea(resto);
+        } else {
+          (await res.text()).split("\n").forEach(leerLinea);
+        }
+        const queda = final || escrito || "¡Ups! No entendí la respuesta. ¿Pruebas de nuevo?";
+        if (pintado) pintar(queda);
+        else addMsg("gusi", queda);
+        setEnDirecto(false);
+        setCargando(false);
+        return;
+      }
 
       const data = await res.json().catch(() => null);
       if (!data) {
@@ -387,6 +441,7 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
     } catch {
       addMsg("gusi", "Sin conexión. Comprueba tu internet o recarga la página.");
     }
+    setEnDirecto(false);
     setCargando(false);
   };
 
@@ -1000,7 +1055,7 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
               </div>
             ))}
             {/* Typing indicator */}
-            {cargando && (
+            {cargando && !enDirecto && (
               <div className="flex justify-start gap-2.5">
                 <GuzziAvatar size={28} />
                 <div className="px-4 py-3 rounded-[4px_18px_18px_18px]"

@@ -1078,6 +1078,9 @@ export async function POST(req: NextRequest) {
   if (sinVerificar) return sinVerificar;
   const inicio = Date.now();
   const res = await responder(req);
+  // En directo, el registro lo escribe el propio flujo al acabar: leer aquí una
+  // copia haría esperar a que termine y la persona no vería nada hasta el final.
+  if (res.headers.get("content-type")?.includes("ndjson")) return res;
   try {
     const d = await res.clone().json() as { action?: string; error?: string };
     console.log(`[Guzzi] ${Date.now() - inicio} ms · ${d.action || (d.error ? "error" : "chat")}`);
@@ -1086,6 +1089,7 @@ export async function POST(req: NextRequest) {
 }
 
 async function responder(req: NextRequest): Promise<NextResponse> {
+  const inicioPeticion = Date.now();
   // (El correo verificado se comprueba en POST, antes de llegar aquí.)
   // Rate limiting: por IP o userId
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
@@ -1111,6 +1115,7 @@ async function responder(req: NextRequest): Promise<NextResponse> {
     const {
       message, history = [], mode = "chat",
       cvData: cvDataFromClient, empresa, puesto, userId: bodyUserId, pais: paisDelChat,
+      stream: enDirecto,
     } = body as {
       message: string;
       history?: Array<{ role: string; text: string }>;
@@ -1120,6 +1125,8 @@ async function responder(req: NextRequest): Promise<NextResponse> {
       puesto?: string;
       userId?: string;
       pais?: string;
+      /** El chat sabe leer la respuesta según se escribe (ver respuestaEnDirecto). */
+      stream?: boolean;
     };
     // Dónde está la persona. Solo se acepta un código de dos letras: va al
     // prompt y a la búsqueda.
@@ -2291,7 +2298,9 @@ ${cartaIA}
       }));
     while (recientes.length > 2 && recientes.reduce((n, m) => n + m.content.length, 0) > 8000) recientes.shift();
     const messages = [
-      { role: "system" as const, content: systemPrompt },
+      // La fecha, para que sepa en qué día vive ("¿llego a pedir el paro?").
+      // Va al final de las instrucciones: lo fijo, delante, se reutiliza.
+      { role: "system" as const, content: systemPrompt + `\n\nHoy es ${new Date().toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Madrid" })}.` },
       ...recientes,
       { role: "user" as const, content: message },
     ];
@@ -2300,8 +2309,7 @@ ${cartaIA}
     // OpenAI primero para todos; si no responde, Groq; y si tampoco, otra vez
     // OpenAI con un modelo más barato. DeepSeek se retiró el 23 oct 2026
     // (decisión de Michel): que ningún dato de los usuarios salga a China.
-    let rawReply = "";
-
+    //
     // Intento 0: OpenAI gpt-5.6-luna, para TODOS (16 oct 2026). Se pasaron las
     // mismas 8 preguntas, con estas instrucciones, por seis modelos y fue el
     // único que no se inventó nada: Groq gratis mandaba a convalidar el título
@@ -2309,12 +2317,48 @@ ${cartaIA}
     // tablas que el chat no pinta. Aguanta 5.000 mensajes y 2 millones de
     // tokens por minuto (Groq gratis: 8.000). Unos 0,08 céntimos por mensaje.
     // Si falla o se acaba el saldo, sigue la cadena de siempre.
+    //
+    // AJUSTES MEDIDOS (8 dic 2026), desde el servidor y con estas instrucciones:
+    // - Sin razonar ("none") empieza a escribir en 0,6 s y acertó igual que con
+    //   "low" en paro, entrevistas y emigrar; "low" tardaba 2,5 s en empezar y
+    //   una vez coló una palabra en ruso al final. Solo razona cuando pegan algo
+    //   largo (una oferta entera para ver si encaja).
+    // - verbosity "low": respuestas de 900-1.800 caracteres en vez de 1.600-2.700,
+    //   con el mismo contenido; en el móvil se leen mejor. Creando el CV, normal.
+    // - prompt_cache_key: en la familia 5.6 el caché solo encaja bien con clave.
+    //   Las instrucciones fijas van primero y se reutilizan entre personas.
+    const cuerpoLuna = {
+      model: "gpt-5.6-luna",
+      messages,
+      reasoning_effort: message.length > 400 ? "low" : "none",
+      verbosity: mode === "entrevista" ? "medium" : "low",
+      max_completion_tokens: 2500,
+      prompt_cache_key: "guzzi-chat",
+    };
+
+    if (enDirecto && process.env.OPENAI_API_KEY) {
+      return respuestaEnDirecto(cuerpoLuna, async (texto) => {
+        let crudo = texto;
+        if (!crudo) {
+          contarFalloGuzzi("luna-fallo");
+          crudo = await respaldoDeLuna(messages, groqKey);
+        }
+        if (!crudo) {
+          console.error("[Guzzi] AI call failed — OpenAI y Groq sin respuesta. Falling back to localReply.");
+          contarFalloGuzzi("sin-ia");
+          return localReply(intent, cvParsed);
+        }
+        return pulirRespuesta(crudo, message) || localReply(intent, cvParsed);
+      }, inicioPeticion);
+    }
+
+    let rawReply = "";
     if (process.env.OPENAI_API_KEY) {
       try {
         const res = await fetch("https://api.openai.com/v1/chat/completions", {
           method: "POST",
           headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ model: "gpt-5.6-luna", messages, reasoning_effort: "low", max_completion_tokens: 2500 }),
+          body: JSON.stringify(cuerpoLuna),
           signal: AbortSignal.timeout(25000),
         });
         if (res.ok) {
@@ -2326,6 +2370,32 @@ ${cartaIA}
       } catch (e) { console.error("[Guzzi] gpt-5.6-luna error:", (e as Error).message); }
       if (!rawReply) contarFalloGuzzi("luna-fallo");
     }
+
+    if (!rawReply) rawReply = await respaldoDeLuna(messages, groqKey);
+
+    if (!rawReply) {
+      console.error("[Guzzi] AI call failed — OpenAI y Groq sin respuesta. Falling back to localReply.");
+      contarFalloGuzzi("sin-ia");
+      return NextResponse.json({ reply: localReply(intent, cvParsed) });
+    }
+    const reply = pulirRespuesta(rawReply, message) || localReply(intent, cvParsed);
+    return NextResponse.json({ reply });
+
+  } catch (err) {
+    console.error("[Guzzi] FATAL catch:", (err as Error).message, (err as Error).stack?.split("\n").slice(0,3).join(" | "));
+    return NextResponse.json({ reply: "¡Ups! Algo falló. Inténtalo de nuevo " });
+  }
+}
+
+/**
+ * Cuando gpt-5.6-luna no contesta: Groq y, si tampoco, OpenAI con un modelo
+ * más barato. "" si no responde ninguno.
+ */
+async function respaldoDeLuna(
+  messages: Array<{ role: "system" | "user" | "assistant"; content: string }>,
+  groqKey: string | undefined,
+): Promise<string> {
+    let rawReply = "";
 
     // Intento 2: Groq.
     // El prefijo "/no_think" que llevaba antes era un truco para qwen3, el
@@ -2392,13 +2462,23 @@ ${cartaIA}
       } catch (e) { console.error("[Guzzi] OpenAI error:", (e as Error).message); }
     }
 
-    if (!rawReply) {
-      console.error("[Guzzi] AI call failed — OpenAI y Groq sin respuesta. Falling back to localReply.");
-      contarFalloGuzzi("sin-ia");
-      return NextResponse.json({ reply: localReply(intent, cvParsed) });
-    }
+    return rawReply;
+}
+
+/**
+ * Lo que se le hace a la respuesta de la IA antes de que se quede en el chat,
+ * vaya en directo o no. "" si no queda nada.
+ */
+function pulirRespuesta(rawReply: string, mensaje: string): string {
     // sinVoseo: el modelo gratuito a veces contesta "¿Y vos?", "tenés", "decime".
-    let reply = sinVoseo(rawReply.replace(/<think>[\s\S]*?<\/think>/gi, "").trim()) || localReply(intent, cvParsed);
+    let reply = sinVoseo(rawReply.replace(/<think>[\s\S]*?<\/think>/gi, "").trim());
+
+    // Palabras sueltas en otro alfabeto: una respuesta en español acabó en
+    // "Германия" (8 dic 2026). Si la persona no escribe en ese alfabeto, fuera.
+    const otroAlfabeto = /[Ѐ-ӿ぀-ヿ一-鿿]+/g;
+    if (!/[Ѐ-ӿ぀-ヿ一-鿿]/.test(mensaje)) {
+      reply = reply.replace(otroAlfabeto, "").replace(/[ \t]{2,}/g, " ").trim();
+    }
 
     // Si aun así promete una búsqueda ("voy a buscar…, un momento"), la persona
     // se queda esperando algo que no llega: se le dice cómo pedirla.
@@ -2414,12 +2494,84 @@ ${cartaIA}
       reply = "📧 Para enviar tu CV, usa el botón **Enviar CV** en cada oferta. Yo no puedo inventar emails ni hacer envíos masivos automáticos.\n\nSi quieres, dime el nombre de UNA empresa concreta y te busco su contacto real.";
     }
 
-    return NextResponse.json({ reply });
+    return reply;
+}
 
-  } catch (err) {
-    console.error("[Guzzi] FATAL catch:", (err as Error).message, (err as Error).stack?.split("\n").slice(0,3).join(" | "));
-    return NextResponse.json({ reply: "¡Ups! Algo falló. Inténtalo de nuevo " });
-  }
+/**
+ * GUZZI ESCRIBE EN DIRECTO (8 dic 2026).
+ *
+ * Antes la persona miraba los tres puntitos hasta tener la respuesta entera:
+ * 4,8 s de media la última semana. Ahora le llegan las palabras según salen,
+ * la primera en menos de un segundo.
+ *
+ * Va una línea JSON por trozo, {"d": "..."}, y al final {"fin": true,
+ * "reply": "..."} con la respuesta ya pulida (sin voseo, sin correos
+ * inventados...), que es la que se queda en el chat. Si gpt-5.6-luna no
+ * contesta, `rematar` sigue con la cadena de respaldo y solo va el final.
+ */
+function respuestaEnDirecto(cuerpo: object, rematar: (texto: string) => Promise<string>, inicio: number): NextResponse {
+  // Lo que se tarda en llegar aquí (sesión, plan, CV...) se apunta aparte: es
+  // espera que la persona ve con los puntitos y que la IA no tiene culpa.
+  const antesDeLaIA = Date.now() - inicio;
+  const cod = new TextEncoder();
+  const flujo = new ReadableStream<Uint8Array>({
+    async start(ctrl) {
+      // Si la persona cierra el chat a mitad, escribir falla: da igual.
+      const enviar = (o: object) => { try { ctrl.enqueue(cod.encode(JSON.stringify(o) + "\n")); } catch { /* se fue */ } };
+      let texto = "";
+      let primera = 0;
+      try {
+        const res = await fetch("https://api.openai.com/v1/chat/completions", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ ...cuerpo, stream: true }),
+          signal: AbortSignal.timeout(25000),
+        });
+        if (res.ok && res.body) {
+          const lector = res.body.getReader();
+          const dec = new TextDecoder();
+          let resto = "";
+          for (;;) {
+            const { done, value } = await lector.read();
+            if (done) break;
+            resto += dec.decode(value, { stream: true });
+            let i: number;
+            while ((i = resto.indexOf("\n")) >= 0) {
+              const linea = resto.slice(0, i).trim();
+              resto = resto.slice(i + 1);
+              if (!linea.startsWith("data:")) continue;
+              const dato = linea.slice(5).trim();
+              if (!dato || dato === "[DONE]") continue;
+              try {
+                const d = (JSON.parse(dato) as { choices?: Array<{ delta?: { content?: string } }> }).choices?.[0]?.delta?.content;
+                if (d) {
+                  if (!texto) primera = Date.now() - inicio;
+                  texto += d;
+                  enviar({ d });
+                }
+              } catch { /* una línea que no es JSON: se salta */ }
+            }
+          }
+        } else {
+          console.error("[Guzzi] gpt-5.6-luna HTTP", res.status, (await res.text().catch(() => "")).slice(0, 200));
+        }
+      } catch (e) { console.error("[Guzzi] gpt-5.6-luna error:", (e as Error).message); }
+
+      let reply: string;
+      try { reply = await rematar(texto); } catch { reply = "¡Ups! Algo falló. Inténtalo de nuevo "; }
+      enviar({ fin: true, reply });
+      console.log(`[Guzzi] ${Date.now() - inicio} ms · chat-directo · IA desde ${antesDeLaIA} ms · primera palabra ${primera} ms`);
+      try { ctrl.close(); } catch { /* ya cerrado */ }
+    },
+  });
+  // no-transform: que la compresión no se guarde los trozos hasta el final.
+  return new NextResponse(flujo, {
+    headers: {
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      "X-Accel-Buffering": "no",
+    },
+  });
 }
 
 
