@@ -82,7 +82,7 @@ export const TEMAS: Record<string, { cuando: RegExp; texto: string }> = {
 - SMI 2026: 1.221 € al mes brutos en 14 pagas (17.094 € al año).
 - Finiquito: días de preaviso no dados, vacaciones no disfrutadas y parte proporcional de las pagas extra.
 - Despido improcedente: 33 días por año trabajado (máximo 24 mensualidades).
-- Paro (prestación): pedirlo en los 15 días hábiles siguientes al despido, en sepe.es o en la oficina; hace falta DNI/NIE, IBAN, certificado de empresa y vida laboral. Requisito: 360 días cotizados en los últimos 6 años. Cobra el 70 % de la base reguladora los primeros 6 meses y el 50 % después. Dura de 4 meses (con 1 año cotizado) a 2 años (con 6 o más).
+- Paro (prestación): pedirlo en los 15 días hábiles siguientes al despido, en sepe.es o en la oficina; hace falta DNI/NIE, IBAN, certificado de empresa y vida laboral. Requisito: 360 días cotizados en los últimos 6 años. Cobra el 70 % de la base reguladora los primeros 180 días y el 60 % desde el día 181 (art. 270 de la Ley General de la Seguridad Social; el 50 % de antes ya no rige). Dura de 4 meses (con 1 año cotizado) a 2 años (con 6 o más).
 - Subsidio: si no llega a la prestación, puede pedir el subsidio (unos 570 € al mes los primeros meses).
 - Autónomo: se puede compatibilizar el paro con el alta de autónomo hasta 9 meses; que lo confirme en el SEPE.
 - ERTE: la empresa reduce o suspende la jornada y el SEPE paga el 70 % de la base reguladora.

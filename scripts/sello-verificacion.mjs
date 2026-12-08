@@ -1166,6 +1166,14 @@ test("la sugerencia de curso no se repite si no se puede leer lo ya enviado", ()
 // Desde el 3 dic 2026 la lectura de lo ya sugerido daba "fetch failed" cada 3
 // horas: los ids de más de mil personas iban en la URL de Supabase y no cabían
 // (con 400 ya falla). Se leen de 100 en 100.
+// 8 dic 2026: las instrucciones de Guzzi decían que el paro baja al 50 % tras
+// 180 días. El art. 270.2 de la LGSS vigente (BOE, consolidado del 25/11/2026)
+// dice 70 % los primeros 180 días y 60 % desde el día 181.
+test("Guzzi da el porcentaje del paro vigente (70 % y luego 60 %)", () => {
+  const p = leerFuente("lib/guzzi/prompts.ts");
+  return p.includes("el 70 % de la base reguladora los primeros 180 días y el 60 % desde el día 181")
+    && !p.includes("y el 50 % después");
+});
 test("la sugerencia de curso lee lo ya enviado de 100 en 100", () => {
   const r = leerFuente("app/api/cursos/sugerencias-cv/route.ts");
   return r.includes("ids.slice(i * 100, (i + 1) * 100)")
