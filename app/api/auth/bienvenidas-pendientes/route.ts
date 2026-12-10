@@ -33,6 +33,7 @@ import { darBienvenida } from "@/lib/onboarding/dar-bienvenida";
 import { enHorarioDeAviso } from "@/lib/cursos/carnes";
 import { quedaSitioParaLoQuePuedeEsperar } from "@/lib/email/presupuesto-diario";
 import { correoVerificadoEn } from "@/lib/auth/correo-verificado";
+import { todosLosUsuarios } from "@/lib/auth/todos-los-usuarios";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -49,8 +50,13 @@ export async function POST(req: NextRequest) {
   const antiguas = req.nextUrl.searchParams.get("antiguas") === "1";
   if (antiguas && !probar && !enHorarioDeAviso()) return NextResponse.json({ fueraDeHorario: true });
   const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
-  const { data, error } = await admin.auth.admin.listUsers({ perPage: 1000 });
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  // todas las páginas (10 dic 2026: ya hay más de 1.000 cuentas y las antiguas quedaban fuera)
+  let data: { users: Awaited<ReturnType<typeof todosLosUsuarios>> };
+  try {
+    data = { users: await todosLosUsuarios(admin) };
+  } catch (e) {
+    return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+  }
 
   const ahora = Date.now();
   let pendientes = data.users.filter((u) =>

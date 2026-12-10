@@ -46,7 +46,8 @@ export interface OfertaPublica {
 
 const FUENTES: Record<FuenteOfertas, { url: string; sourceName: string; minimo: number }> = {
   lanbide: {
-    url: "https://apps.lanbide.euskadi.net/apps/OF_OFERTAS_ODE_JSON",
+    // 10 dic 2026: apps.lanbide.euskadi.net dejó de contestar el 3 dic; el mismo servicio sigue aquí
+    url: "https://web.lanbide.eus/apps/OF_OFERTAS_ODE_JSON",
     sourceName: "LANBIDE",
     minimo: 100,
   },

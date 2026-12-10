@@ -204,7 +204,9 @@ async function guardarOfertas(ofertas: RawJob[]): Promise<number> {
       await pool.query(
         `INSERT INTO "JobListing" (id, title, company, city, salary, description, "sourceUrl", "scrapedAt", "isActive", "sourceName", "sector", "country", "createdAt")
          VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), true, $8, $9, $10, $11)
-         ON CONFLICT (id) DO UPDATE SET "isActive" = true, "scrapedAt" = NOW()`,
+         ON CONFLICT (id) DO UPDATE SET "isActive" = true, "scrapedAt" = NOW(),
+           -- DevITjobs: las guardadas con la fecha mal leída (ver fechaNoFutura) se corrigen solas al refrescarlas
+           "createdAt" = CASE WHEN "JobListing"."sourceName" = 'DEVITJOBS' THEN EXCLUDED."createdAt" ELSE "JobListing"."createdAt" END`,
         [
           id, o.titulo, o.empresa, o.ubicacion || "Remoto",
           o.salario || "Ver en oferta",
@@ -489,7 +491,15 @@ function parseXMLJobs(xml: string): RawJob[] {
 export function fechaNoFutura(valor?: string): string {
   const ahora = new Date();
   if (!valor) return ahora.toISOString();
-  const fecha = new Date(valor);
+  // DevITjobs pone «09.12.2026» (día.mes.año). new Date() lo lee al estilo
+  // americano: del 1 al 12 de cada mes salía otro mes (el 9 de diciembre, el 12
+  // de septiembre) y del 13 en adelante, ilegible. Desde el 1 dic 2026 todas sus
+  // ofertas nuevas se guardaban como de enero a septiembre y el centinela la daba
+  // por callada (10 dic 2026).
+  const europea = /^\s*(\d{1,2})\.(\d{1,2})\.(\d{4})\s*$/.exec(valor);
+  const fecha = europea
+    ? new Date(Date.UTC(Number(europea[3]), Number(europea[2]) - 1, Number(europea[1]), 12))
+    : new Date(valor);
   if (isNaN(fecha.getTime()) || fecha.getTime() > ahora.getTime()) return ahora.toISOString();
   return fecha.toISOString();
 }

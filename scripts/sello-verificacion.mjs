@@ -1174,6 +1174,31 @@ test("Guzzi da el porcentaje del paro vigente (70 % y luego 60 %)", () => {
   return p.includes("el 70 % de la base reguladora los primeros 180 días y el 60 % desde el día 181")
     && !p.includes("y el 50 % después");
 });
+// 10 dic 2026: con 1.157 cuentas, listUsers({ perPage: 1000 }) sin recorrer
+// páginas dejaba fuera la cuenta del centinela (que se saltó el recorrido de
+// usuario entero) y a las 157 cuentas más antiguas en la retención.
+test("nadie lee solo la primera página de cuentas de Supabase", () => {
+  const sitios = ["lib/centinela/recorrido.ts", "app/api/auth/bienvenidas-pendientes/route.ts", "app/api/email/retention/route.ts"];
+  const ayuda = leerFuente("lib/auth/todos-los-usuarios.ts");
+  return ayuda.includes("for (let page = 1;") && ayuda.includes("if (data.users.length < 1000) break;")
+    && sitios.every((s) => { const r = leerFuente(s); return r.includes("todosLosUsuarios(") && !/listUsers\(\{\s*perPage/.test(r); });
+});
+// 10 dic 2026: DevITjobs fecha «09.12.2026» y se leía como 12 de septiembre:
+// desde el 1 dic sus ofertas nuevas salían viejas y el centinela la daba por callada.
+test("las fechas día.mes.año de DevITjobs se leen bien y se corrigen al refrescar", () => {
+  const r = leerFuente("lib/job-search/free-global-apis.ts");
+  return r.includes("const europea = /^\\s*(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4})\\s*$/.exec(valor);")
+    && r.includes("Number(europea[2]) - 1, Number(europea[1])")
+    && r.includes(`"createdAt" = CASE WHEN "JobListing"."sourceName" = 'DEVITJOBS' THEN EXCLUDED."createdAt"`);
+});
+// 10 dic 2026: apps.lanbide.euskadi.net dejó de contestar el 3 dic y Lanbide se quedó sin plazas ni ofertas
+test("Lanbide se lee del dominio que contesta (web.lanbide.eus)", () => {
+  const plazas = leerFuente("lib/cursos/plazas/fuentes.ts");
+  const ofertas = leerFuente("lib/job-search/ofertas-publicas.ts");
+  return plazas.includes('url: "https://web.lanbide.eus/apps/FR_CURSOS_ODE_JSON?jsonCallBack=nombre"')
+    && ofertas.includes('url: "https://web.lanbide.eus/apps/OF_OFERTAS_ODE_JSON"')
+    && !/url: "https:\/\/apps\.lanbide\.euskadi\.net/.test(plazas + ofertas);
+});
 test("la sugerencia de curso lee lo ya enviado de 100 en 100", () => {
   const r = leerFuente("app/api/cursos/sugerencias-cv/route.ts");
   return r.includes("ids.slice(i * 100, (i + 1) * 100)")

@@ -24,6 +24,7 @@ import { getPool } from "@/lib/db";
 import { htmlDelCV } from "@/lib/cv-generator/html-guardado";
 import { TABLAS_VPS, TABLAS_SUPABASE } from "@/lib/cuenta/borrar-datos";
 import { correoVerificado, correoVerificadoEn } from "@/lib/auth/correo-verificado";
+import { todosLosUsuarios } from "@/lib/auth/todos-los-usuarios";
 
 type Anota = (nombre: string, bien: boolean, detalle: string, nacioDe: string) => void;
 
@@ -43,8 +44,8 @@ const CV_PRUEBA = {
 
 /** La cuenta de comprobación existe, con su ficha y su CV, y devuelve una sesión. */
 async function prepararCuenta(admin: SupabaseClient): Promise<{ token: string; userId: string }> {
-  const { data: lista } = await admin.auth.admin.listUsers({ perPage: 1000 });
-  let usuario = lista.users.find((u) => u.email === CUENTA);
+  // todas las páginas: desde el 10 dic 2026 hay más de 1.000 cuentas y esta quedó en la segunda
+  let usuario = (await todosLosUsuarios(admin)).find((u) => u.email === CUENTA);
   if (!usuario) {
     const { data, error } = await admin.auth.admin.createUser({
       email: CUENTA, password: randomBytes(24).toString("base64url"), email_confirm: true,
@@ -174,7 +175,7 @@ export async function recorridoDeUsuario(anota: Anota): Promise<void> {
 
   // ── R6. Quien confirma su cuenta recibe la bienvenida (ficha, ciudad, alerta, correo) ──
   try {
-    const { data } = await admin.auth.admin.listUsers({ perPage: 1000 });
+    const data = { users: await todosLosUsuarios(admin) };
     const haceUnaSemana = Date.now() - 7 * 86400000;
     // Solo cuentas confirmadas hace más de una hora (da tiempo a que llegue) y de la última semana.
     // Confirmadas = con el correo verificado: desde el 7 nov 2026 se entra sin

@@ -282,10 +282,14 @@ export async function GET(req: NextRequest) {
     // ocupada sincronizando, y un control que no puede mirar es un fallo mas.
     // Para saber si el porcentaje ronda el 75% o se ha desplomado por debajo del
     // 50%, con unas 47.000 filas sobra.
-    const { rows } = await pool.query(
+    // Con margen (consultaLarga): el 10 dic 2026, a las 07:32 y con las
+    // sincronizaciones de las 07:15 en marcha, ni la muestra cabía en los 15 s del pool.
+    const { rows } = await consultaLarga(
       `SELECT round(100.0 * count(*) FILTER (WHERE "contactEmail" IS NOT NULL)
                     / greatest(count(*), 1), 1)::float AS pct
-         FROM "JobListing" TABLESAMPLE SYSTEM (2) WHERE "isActive"`
+         FROM "JobListing" TABLESAMPLE SYSTEM (2) WHERE "isActive"`,
+      undefined,
+      120000
     );
     const pct = rows[0]?.pct ?? 0;
     anota(
@@ -522,9 +526,12 @@ export async function GET(req: NextRequest) {
   // y se quedo ahi mientras la realidad cambiaba. Lo recibia cada persona que se
   // registraba. Ahora la cifra vive en lib/promesas.ts y esto la comprueba.
   try {
-    const { rows } = await getPool().query<{ n: string }>(
+    // Con margen: contar las de España recorre la tabla y a las 07:32 (10 dic 2026) no cabía en los 15 s del pool
+    const { rows } = await consultaLarga(
       `SELECT count(*)::text AS n FROM "JobListing"
-        WHERE "isActive" = true AND lower(country) = 'es'`
+        WHERE "isActive" = true AND lower(country) = 'es'`,
+      undefined,
+      180000
     );
     const reales = parseInt(rows[0]?.n || "0", 10);
     anota(

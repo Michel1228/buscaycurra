@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getPool } from "@/lib/db";
 import { empresaVisible } from "@/lib/job-search/empresa-visible";
+import { todosLosUsuarios } from "@/lib/auth/todos-los-usuarios";
 
 export const dynamic = "force-dynamic";
 
@@ -110,9 +111,9 @@ export async function POST(request: NextRequest) {
     }
 
     // 2. Mapa de emails via auth admin
-    const { data: authData } = await supabase.auth.admin.listUsers({ perPage: 1000 });
+    // todas las páginas: con más de 1.000 cuentas (10 dic 2026) las 157 más antiguas se quedaban sin correo
     const emailMap = new Map(
-      (authData?.users || []).map(u => [u.id, u.email as string])
+      (await todosLosUsuarios(supabase)).map(u => [u.id, u.email as string])
     );
 
     const pool = getPool();

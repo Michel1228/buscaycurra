@@ -77,7 +77,9 @@ export const FUENTES: Record<FuentePlaza, InfoFuente> = {
     nombre: "Lanbide",
     comunidad: "Euskadi",
     atribucion: "Lanbide — Servicio Vasco de Empleo (datos abiertos)",
-    url: "https://apps.lanbide.euskadi.net/apps/FR_CURSOS_ODE_JSON?jsonCallBack=nombre",
+    // 10 dic 2026: apps.lanbide.euskadi.net dejó de contestar el 3 dic («fetch failed», respuesta vacía);
+    // el mismo servicio sigue en el dominio nuevo de Lanbide
+    url: "https://web.lanbide.eus/apps/FR_CURSOS_ODE_JSON?jsonCallBack=nombre",
     buscador: "https://web.lanbide.eus/apps/FR_BUSQUEDA_CURSOS?LG=C&ML=FORMEN1",
   },
   "sef-murcia": {
