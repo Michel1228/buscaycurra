@@ -1,5 +1,8 @@
 # Contexto del proyecto — Marketing de BuscayCurra
 
+> 📣 **Lo que ofrecemos HOY (10 dic 2026) está en [PARA-MARKETING.md](./PARA-MARKETING.md).** Este archivo es de
+> agosto: sus cifras de negocio y algunos datos de producto están viejos. Si chocan, manda PARA-MARKETING.md.
+
 > **Si acabas de abrir esta sesión: lee este archivo entero antes de responder nada.**
 > Aquí está todo lo que necesitas saber para trabajar sin preguntar lo básico.
 
@@ -38,9 +41,8 @@ Limitarla solo a España sería un error."*
 
 - **Web:** https://buscaycurra.es
 - **iOS:** publicada en App Store desde el 27 jul 2026, en 175 países
-- **Android:** en pruebas cerradas de Google Play (bloqueada por el requisito de
-  12 testers × 14 días de uso real)
-- **26 países** de ofertas · **~1,6 millones de ofertas vivas**
+- **Android:** publicada en Google Play (`es.buscaycurra.app`)
+- **48 países** de ofertas · **más de 1,5 millones de ofertas** (cifra que la app comprueba cada día)
 
 ---
 

@@ -51,7 +51,8 @@ const PLANES = [
   },
   {
     id: "esencial", nombre: "Esencial", precio: "2,99€", periodo: "/mes", PlanIcon: Sprout,
-    desc: "Menos que un café al mes",
+    // 10 dic 2026: decía «Menos que un café al mes», y es falso (un café cuesta más de 1,50 €; dos ya pasan de 2,99 €)
+    desc: "Unos 10 céntimos al día",
     items: [
       { t: `${LIMITS.esencial.camaraMaxUsos} búsquedas/mes por cámara`, ok: true, highlight: false },
       { t: "30 consultas/día a Guzzi", ok: true, highlight: true },

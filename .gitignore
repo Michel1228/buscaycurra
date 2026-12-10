@@ -83,3 +83,6 @@ android/.kotlin/
 /*.pdf
 # Ficheros con el nombre roto por una redirección mal escapada ("C:Users…").
 /C*Users*
+
+# Configuración local de Codex: lleva un token de GitHub (10 dic 2026). Nunca al repositorio.
+.codex/

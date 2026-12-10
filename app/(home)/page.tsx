@@ -164,7 +164,7 @@ export default async function LandingPage() {
     },
     { 
       nombre: "Esencial", precio: "2,99", periodo: "/mes", 
-      desc: "Menos que un café al mes", 
+      desc: "Unos 10 céntimos al día", 
       items: [
         `📸 ${LIMITS.esencial.camaraMaxUsos} búsquedas/mes por cámara`,
         "🧠 30 consultas/día a Guzzi",

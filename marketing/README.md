@@ -5,6 +5,10 @@ Michel Batista.
 
 Creado el 13 de agosto de 2026.
 
+> 📣 **Lo actualizado (10 dic 2026): [PARA-MARKETING.md](./PARA-MARKETING.md)** — todo lo que ofrecemos, a
+> candidatos y a empresas, comprobado contra el código. Para pasarlo en un mensaje:
+> [PROMPT-PARA-COPIAR.md](./PROMPT-PARA-COPIAR.md). Si algo de esta carpeta choca con esos dos, mandan ellos.
+
 ---
 
 ## Por dónde empezar

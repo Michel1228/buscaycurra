@@ -249,6 +249,8 @@ antes de responder**.
 
 | Archivo | Qué contiene |
 |---|---|
+| [marketing/PARA-MARKETING.md](./marketing/PARA-MARKETING.md) | **LO QUE OFRECEMOS HOY** (10 dic 2026): planes, empresas, ventajas, lo que no se puede decir. Comprobado contra el código |
+| [marketing/PROMPT-PARA-COPIAR.md](./marketing/PROMPT-PARA-COPIAR.md) | Lo mismo en un solo mensaje para pegar en WhatsApp o en una IA |
 | [marketing/README.md](./marketing/README.md) | Resumen en 30 segundos y por dónde empezar |
 | [marketing/CLAUDE.md](./marketing/CLAUDE.md) | Contexto completo: quién es Michel, estado real del negocio |
 | [marketing/02-MARKETING/plan-de-marketing.md](./marketing/02-MARKETING/plan-de-marketing.md) | **EL PLAN**: canales, los 10 primeros vídeos, calendario 90 días |

@@ -75,6 +75,7 @@ export const GANCHOS = [
     numero: DATOS.precioDesde,
     titulo: "al mes",
     // Aquí se comparaba con un precio de InfoJobs Premium sin fuente localizable.
-    frase: "Menos que un café al mes. Y el CV lo manda Guzzi por ti.",
+    // 10 dic 2026: decía «Menos que un café al mes», que es falso (un café cuesta más de 1,50 €)
+    frase: "Unos 10 céntimos al día. Y el CV lo manda Guzzi por ti.",
   },
 ] as const;

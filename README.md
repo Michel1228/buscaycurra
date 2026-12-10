@@ -3,6 +3,10 @@
 App de búsqueda de empleo y mejora de CV con IA  
 🌐 https://buscaycurra.es/app
 
+> 📣 **¿Vienes a llevar el marketing?** Todo lo que ofrecemos (planes, empresas, ventajas, lo que no se puede
+> decir) está en **[marketing/PARA-MARKETING.md](./marketing/PARA-MARKETING.md)**, comprobado contra el código.
+> En un solo mensaje para pegar en WhatsApp o en tu IA: **[marketing/PROMPT-PARA-COPIAR.md](./marketing/PROMPT-PARA-COPIAR.md)**.
+
 ---
 
 ## 🚀 Sistema de Caché con Redis
