@@ -49,6 +49,12 @@ candidatos.
   Guzzi sin límite). **No da acceso a candidatos**: eso es gratis para las empresas verificadas. No lo anuncies
   como «el plan para empresas».
 - Ganchos de precio que funcionan: «unos diez céntimos al día»; «de 3 envíos al día a 15»; «de 7 a la semana a 100».
+- **Desde el 13 dic 2026, en todos los vídeos que venden Esencial se dice «por unos diez céntimos al día»** (decisión
+  de Michel). Otras cuentas que valen: menos de medio céntimo la hora; unos 70 céntimos a la semana; si mandas los 100
+  de la semana, menos de un céntimo por currículum.
+- **Lo que cuesta buscar a pie:** un día repartiendo 15 currículums (copias, autobús de ida y vuelta y menú del día de
+  14,70 €) sale por unos 18–19 €, más de medio año de Esencial. Siempre contado como historia, sin hablar mal de ir en
+  persona y sin decir que es «lo mismo»: Esencial manda 15 currículums al día por email.
   **Nunca «menos que un café»**: en España un café cuesta más de 1,50 € y dos ya pasan de 2,99 €.
 
 ### Lo que hace la app (22 funciones, las mismas que en buscaycurra.es/funciones)
