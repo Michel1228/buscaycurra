@@ -259,11 +259,16 @@ export async function invitacionesDeCandidato(userId: string): Promise<Invitacio
   return rows;
 }
 
-/** El candidato manda sus respuestas. Se borran las marcas de antes: hay que volver a leerlas. */
+/**
+ * El candidato manda sus respuestas, UNA sola vez. La condición `enviada_en IS NULL`
+ * va en la propia consulta (17 dic 2026): con un doble clic llegaban dos peticiones
+ * a la vez, las dos veían la invitación sin mandar y las dos escribían. Devuelve
+ * false si ya estaba mandada.
+ */
 export async function mandarRespuestas(id: string, userId: string, respuestas: string[]): Promise<boolean> {
   const { rowCount } = await getPool().query(
     `UPDATE entrevista_invitacion SET respuestas = $3, enviada_en = now(), marcas = NULL, nota = NULL
-      WHERE id = $1 AND user_id = $2`,
+      WHERE id = $1 AND user_id = $2 AND enviada_en IS NULL`,
     [id, userId, JSON.stringify(respuestas)]
   );
   return (rowCount ?? 0) > 0;

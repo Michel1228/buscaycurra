@@ -30,7 +30,10 @@ export async function POST(req: NextRequest) {
     if (respuestas.length !== inv.preguntas.length || respuestas.some((r) => r.length < 2)) {
       return NextResponse.json({ error: "Contesta todas las preguntas antes de mandarlas." }, { status: 400 });
     }
-    await mandarRespuestas(inv.id, userId, respuestas);
+    // Si otra petición (doble clic) la mandó un instante antes, esta no avisa otra vez a la empresa.
+    if (!(await mandarRespuestas(inv.id, userId, respuestas))) {
+      return NextResponse.json({ error: "Esta entrevista ya la mandaste." }, { status: 409 });
+    }
 
     const { rows } = await getPool().query(
       "SELECT form_data->>'nombre' AS nombre FROM user_cvs WHERE user_id::text = $1 ORDER BY updated_at DESC LIMIT 1", [userId]

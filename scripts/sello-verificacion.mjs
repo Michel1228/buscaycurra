@@ -5715,6 +5715,9 @@ test("la entrevista de cada empresa: de verdad, sin IA, y la nota la pone una pe
         && !candidato.includes("/comprobar") && !/groq|openai/i.test(enviar + lib),
       "el candidato no ve lo que la empresa espera oír": lista.includes("preguntas: i.preguntas.map((p) => ({ texto: p.texto }))") && !/\.puntos/.test(candidato),
       "se manda una vez, sin nota": enviar.includes("if (inv.enviada_en) return") && !/cubiertos|nota/.test(enviar.split("export async function POST")[1] || "x"),
+      // 17 dic 2026: con un doble clic, dos peticiones a la vez pasaban la comprobación de arriba.
+      "ni con un doble clic se manda dos veces": /WHERE id = \$1 AND user_id = \$2 AND enviada_en IS NULL/.test(lib)
+        && enviar.includes("if (!(await mandarRespuestas(inv.id, userId, respuestas)))"),
       "el candidato sabe que la valora una persona": candidato.includes("La lee y la valora una persona de la empresa"),
       "la empresa pone la nota ella": leerFuente("app/api/empresas/entrevistas/marcar/route.ts").includes("notaDeMarcas(inv.preguntas, body.marcas)")
         && empresa.includes("La nota la pones tú"),
