@@ -14,6 +14,7 @@
 import { useEffect, useState } from "react";
 import { Sparkles, Eye } from "lucide-react";
 import VoiceRecorder from "@/components/VoiceInterview/VoiceRecorder";
+import GuzziVoz from "@/components/empresas/GuzziVoz";
 import { BORRADOR_VACIO, borradorDe, camposDelFormulario, type BorradorOferta } from "@/lib/empresas/borrador-oferta";
 
 const CLAVE = "guzzi-oferta-borrador";
@@ -77,6 +78,14 @@ export default function GuzziOferta({ alAplicar }: { alAplicar: (campos: Campos)
     } finally { setPensando(false); }
   };
 
+  // Lo que cambia hablando con Guzzi (GuzziVoz, fase 0) pasa por el mismo sitio que lo escrito.
+  const deVoz = (b: BorradorOferta, p: string[]) => {
+    setBorrador(b);
+    setPreguntas(p);
+    alAplicar(camposDelFormulario(b));
+    try { localStorage.setItem(CLAVE, JSON.stringify(b)); } catch { /* sin almacenamiento: sigue en pantalla */ }
+  };
+
   const sinIndicar = <span style={{ color: "#64748b" }}>sin indicar</span>;
   const hayFicha = JSON.stringify(borrador) !== JSON.stringify(BORRADOR_VACIO);
 
@@ -90,6 +99,8 @@ export default function GuzziOferta({ alAplicar }: { alAplicar: (campos: Campos)
           Escribe o dicta qué persona necesitas, como se lo dirías a alguien. Guzzi rellena la oferta de abajo y te pregunta lo que falte. No se manda nada hasta que pulses el botón.
         </p>
       </div>
+
+      <GuzziVoz borrador={borrador} alCambiar={deVoz} />
 
       {mensajes.length > 0 && (
         <ol className="space-y-2" aria-live="polite">

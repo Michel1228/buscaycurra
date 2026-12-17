@@ -1190,6 +1190,34 @@ test("Guzzi redacta la oferta: piloto con interruptor, sin guardar nada y sin re
 // sentido, «Mi plan» Empresa sin candidatos, el plan elegido que se perdía al
 // registrarse) y lo que dice la voz grabada de Guzzi, que tiene que cuadrar
 // con los límites de verdad: si cambian, el audio miente y hay que regrabarlo.
+// GUZZI EMPRESAS POR VOZ (fase 0, 17 dic 2026). Apagado salvo dos interruptores y
+// la clave propia; la clave no sale del servidor (el navegador recibe un pase de
+// un uso con la configuración fijada); al modelo no le llega nada de candidatos;
+// la herramienta usa la misma lógica que el redactor escrito (quita lo que
+// discrimina) y la voz no pasa por nuestro servidor.
+test("Guzzi por voz: apagado sin interruptores, sin la clave en el navegador y sin datos de candidatos", () => {
+  const ruta = leerFuente("app/api/empresas/voz/sesion/route.ts");
+  const voz = leerFuente("lib/empresas/voz.ts");
+  const cliente = leerFuente("components/empresas/GuzziVoz.tsx");
+  const sinComentarios = (s) => s.replace(/^\s*(\/\/|\*|\/\*\*).*$/gm, "");
+  const checks = {
+    "sin GUZZI_EMPRESAS_MVP=1, GUZZI_EMPRESAS_VOZ=1 y la clave, no hay voz": ruta.includes('if (process.env.GUZZI_EMPRESAS_MVP !== "1" || process.env.GUZZI_EMPRESAS_VOZ !== "1" || !process.env.GEMINI_API_KEY_VOZ) return false;')
+      && /if \(!vozActiva\(u\)\) return NextResponse\.json\(\{ error: "No disponible" \}, \{ status: 404 \}\)/.test(ruta),
+    "el pase pide correo verificado, sesión y tiene tope": ruta.includes("await correoSinVerificar(req)") && ruta.includes("status: 401") && ruta.includes('checkUserRateLimit("voz-empresa"'),
+    "el pase es de un uso y lleva la configuración fijada": ruta.includes("uses: 1") && ruta.includes("bidiGenerateContentSetup: configuracionVoz()"),
+    "la clave solo en el servidor": !/GEMINI_API_KEY/.test(sinComentarios(cliente)) && !/process\.env/.test(sinComentarios(voz)) && !/NEXT_PUBLIC_GEMINI/.test(ruta + voz + cliente),
+    // No lee datos: ni la base ni más llamadas que el pase. Lo único que va al modelo es la ficha.
+    "al modelo no le llega nada de candidatos": !/getPool|user_cvs|supabase|fetch\(/i.test(sinComentarios(voz))
+      && (cliente.match(/fetch\("([^"]+)"/g) || []).every((f) => f === 'fetch("/api/empresas/voz/sesion"') && !/getPool|user_cvs|supabase/i.test(sinComentarios(cliente)),
+    "la herramienta usa la lógica del redactor (quita lo que discrimina)": voz.includes("aplicarCambios(actual, cambios)") && voz.includes("preguntasQueFaltan(borrador)"),
+    "solo existe redactar_oferta": (voz.match(/name: "/g) || []).length === 1 && cliente.includes('if (fc.name !== "redactar_oferta")'),
+    "la web deja conectar con la voz y con nada más nuevo": /connect-src [^;]*wss:\/\/generativelanguage\.googleapis\.com;/.test(leerFuente("next.config.ts")),
+    "en pantalla dice que es una IA y que no se guarda el audio": cliente.includes("Estás hablando con Guzzi, un asistente con IA. No se guarda el audio"),
+  };
+  const malos = Object.entries(checks).filter(([, ok]) => !ok).map(([k]) => k);
+  if (malos.length) console.log(`     ↳ ${malos.join(" · ")}`);
+  return malos.length === 0;
+});
 test("Lo que se promete cuadra: carta del gratis, fichas, plan Empresa, plan elegido y voz de Guzzi", async () => {
   const { execFileSync } = await import("node:child_process");
   const { unlinkSync, writeFileSync, existsSync } = await import("node:fs");
@@ -3174,6 +3202,7 @@ const RUTAS_SIN_CORREO_VERIFICADO = {
     "cv/pdf-template GET", // baja el PDF ya hecho por su id; hacerlo (POST) es acción
     "empresas/alta GET", "perfil/puntuacion GET", // cómo va el alta de su empresa y su propia puntuación (21 nov 2026)
     "empresas/oferta-guzzi GET", // solo dice si le sale el redactor de ofertas del piloto; redactar (POST) sí lo exige (17 dic 2026)
+    "empresas/voz/sesion GET", // solo dice si le sale hablar con Guzzi; el pase (POST) sí lo exige (17 dic 2026)
     "cv-sender/envio GET", // ver uno de sus envíos, con la carta y el CV (21 nov 2026)
     "dashboard GET", "empresas/zona GET", "empresas/zona POST", "entrevistas/empresa GET", "entrevistas/sector GET", "ett/search POST",
     "gusi/conversations/[id] GET", "gusi/conversations GET", "gusi/cv GET",
