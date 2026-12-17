@@ -816,7 +816,8 @@ const testimonios: { nombre: string; ciudad: string; puesto: string; texto: stri
                     ))}
                   </ul>
                   <Link
-                    href="/auth/registro"
+                    // El plan viaja con el alta y se vuelve a /precios con él marcado (17 dic 2026).
+                    href={plan.nombre === "Gratis" ? "/auth/registro" : `/auth/registro?destino=${encodeURIComponent(`/precios?plan=${plan.nombre.toLowerCase()}`)}`}
                     className="block text-center text-xs font-semibold py-2.5 rounded-lg transition hover:opacity-90"
                     style={
                       plan.destacado

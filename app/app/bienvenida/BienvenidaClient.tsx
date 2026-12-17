@@ -145,7 +145,13 @@ export default function BienvenidaClient() {
             .order("created_at", { ascending: false })
             .limit(4),
         ]);
-        const nombre = perfil?.full_name?.split(" ")[0] || session.user.email?.split("@")[0] || "";
+        // EL NOMBRE, NUNCA EL CORREO (17 dic 2026, contraste del informe de
+        // ChatGPT): con la confirmación automática se llega aquí antes de que
+        // exista la fila de profiles, y salía «¡Hola, rocio.saludo!». Ahora:
+        // el de profiles; si no, el que escribió al registrarse; si no, «¡Hola!».
+        const meta = session.user.user_metadata as { full_name?: unknown } | undefined;
+        const escrito = typeof meta?.full_name === "string" ? meta.full_name : "";
+        const nombre = (perfil?.full_name || escrito).trim().split(/\s+/)[0] || "";
         setUserName(nombre);
         setMovimientos((ultimos as Movimiento[] | null) || []);
 

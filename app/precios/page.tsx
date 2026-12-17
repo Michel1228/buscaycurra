@@ -6,6 +6,7 @@ import { getSupabaseBrowser } from "@/lib/supabase-browser";
 import Link from "next/link";
 import LogoGusano from "@/components/LogoGusano";
 import { isNativeIOS } from "@/lib/utils/platform";
+import { COOKIE_CUENTA } from "@/lib/auth/destino";
 // LOS NUMEROS SALEN DE AQUI, NO SE ESCRIBEN A MANO.
 //
 // Esta pagina tenia sus propias cifras y se habian separado del codigo: decia
@@ -118,12 +119,29 @@ export default function PreciosPage() {
 
   useEffect(() => { setIosNativo(isNativeIOS()); }, []);
 
+  // EL PLAN QUE SE ELIGIÓ ANTES DE TENER CUENTA (17 dic 2026, contraste del
+  // informe de ChatGPT). Sin sesión, «Elegir Esencial» llevaba al login a
+  // secas y el plan se perdía. Ahora va al alta con destino /precios?plan=…;
+  // al volver, el plan sale marcado con «Continuar con…». No se cobra nada
+  // sin que la persona lo pulse.
+  const [planMarcado, setPlanMarcado] = useState<string | null>(null);
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search).get("plan");
+    if (p === "esencial" || p === "pro" || p === "empresa") setPlanMarcado(p);
+  }, []);
+  const irAlAlta = (planId: string) => {
+    const destino = encodeURIComponent(`/precios?plan=${planId}`);
+    // En este dispositivo ya hubo una cuenta: a entrar, no a registrarse.
+    const yaTuvoCuenta = typeof document !== "undefined" && document.cookie.includes(`${COOKIE_CUENTA}=1`);
+    router.push(yaTuvoCuenta ? `/auth/login?redirect=${destino}` : `/auth/registro?destino=${destino}`);
+  };
+
   // Compra vía Apple In-App Purchase (RevenueCat) en la app nativa de iOS.
   const handlePlanIAP = async (plan: typeof PLANES[0]) => {
     setError("");
     if (plan.accion === "registro") { router.push("/auth/registro"); return; }
     const { data: { session } } = await getSupabaseBrowser().auth.getSession();
-    if (!session) { router.push("/auth/login"); return; }
+    if (!session) { irAlAlta(plan.id); return; }
     // Evitar doble suscripción si ya hay un plan activo (p. ej. comprado en web con Stripe).
     const { data: perfil } = await getSupabaseBrowser().from("profiles")
       .select("plan").eq("id", session.user.id).single();
@@ -142,7 +160,7 @@ export default function PreciosPage() {
     setCargando(plan.id);
     try {
       const { data: { session } } = await getSupabaseBrowser().auth.getSession();
-      if (!session) { router.push("/auth/login"); return; }
+      if (!session) { irAlAlta(plan.id); return; }
       const res = await fetch("/api/stripe/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
@@ -195,6 +213,24 @@ export default function PreciosPage() {
             {error}
           </div>
         )}
+
+        {planMarcado && (() => {
+          const elegido = PLANES.find((p) => p.id === planMarcado);
+          if (!elegido) return null;
+          return (
+            <div className="max-w-md mx-auto mb-8 rounded-xl p-5 text-center"
+              style={{ background: "rgba(163,230,53,0.08)", border: "1px solid rgba(163,230,53,0.35)" }}>
+              <p className="font-semibold text-sm mb-3" style={{ color: "#f1f5f9" }}>
+                Te habías quedado en el plan {elegido.nombre}
+              </p>
+              <button onClick={() => iosNativo ? handlePlanIAP(elegido) : handlePlan(elegido)}
+                disabled={iosNativo ? comprandoIAP !== null : cargando === elegido.id}
+                className="btn-game px-5 py-2.5 text-sm disabled:opacity-60">
+                {cargando === elegido.id ? "Abriendo…" : `Continuar con ${elegido.nombre}`}
+              </button>
+            </div>
+          );
+        })()}
 
         {/* Grid de planes */}
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5 items-start">

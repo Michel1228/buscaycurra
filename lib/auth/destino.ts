@@ -6,13 +6,24 @@
  * de vuelta" (el login) y se iba (18 oct 2026). Ahora va al registro con el
  * destino, que se guarda en la cuenta y se respeta al confirmar el correo.
  *
- * Solo rutas de la app: "/app/..." sin "//" ni barras invertidas, para que
+ * Solo rutas nuestras: "/app/...", los cursos ("/cursos/...") y Planes
+ * ("/precios", con el plan elegido), sin "//" ni barras invertidas, para que
  * nadie use estos enlaces para mandar a la gente a otra web.
+ *
+ * 17 dic 2026 (contraste del informe de ChatGPT): los botones de plan y los
+ * cursos perdían lo que la persona iba a hacer al darse de alta.
  */
 export function destinoSeguro(v: unknown): string | null {
   if (typeof v !== "string" || v.length > 300) return null;
-  if (!v.startsWith("/app/") || v.includes("//") || v.includes("\\") || /[\r\n]/.test(v)) return null;
+  const nuestra = v.startsWith("/app/") || v.startsWith("/cursos/") || v === "/precios" || v.startsWith("/precios?");
+  if (!nuestra || v.includes("//") || v.includes("\\") || /[\r\n]/.test(v)) return null;
   return v;
+}
+
+/** El plan que se eligió antes de tener cuenta: «/precios?plan=esencial» → "esencial". */
+export function planDelDestino(v: string | null | undefined): "esencial" | "pro" | "empresa" | null {
+  const m = /^\/precios\?plan=(esencial|pro|empresa)$/.exec(v || "");
+  return m ? (m[1] as "esencial" | "pro" | "empresa") : null;
 }
 
 /** Cookie que dice "en este dispositivo ya ha habido una cuenta": login, no registro. */

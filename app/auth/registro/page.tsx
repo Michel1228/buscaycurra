@@ -10,7 +10,7 @@ import FondoOleaje from "@/components/FondoOleaje";
 import { GuzziBrillo } from "@/components/neon/Neon";
 import { Globe, Target, Clock, Mail } from "lucide-react";
 import { palabraPrincipal } from "@/lib/job-search/puestos-del-cv";
-import { destinoSeguro, marcarQueTieneCuenta } from "@/lib/auth/destino";
+import { destinoSeguro, marcarQueTieneCuenta, planDelDestino } from "@/lib/auth/destino";
 import { sugerenciaCorreo } from "@/lib/auth/sugerencia-correo";
 import { llegadaDeEstaVisita, COMO_NOS_CONOCIO } from "@/lib/origen/llegada";
 import { dondeEstoy } from "@/lib/origen/donde-estoy";
@@ -52,7 +52,9 @@ function RegistroPageInner() {
   }, [searchParams]);
   // Viene de un botón de la web que lleva dentro de la app ("Buscar ofertas en
   // Suecia"): el middleware le manda aquí con el destino, y vuelve a él.
-  const destinoParam = useMemo(() => destinoSeguro(searchParams.get("destino")), [searchParams]);
+  // ?redirect= vale igual que ?destino= (los cursos mandan aquí con redirect, 17 dic 2026).
+  const destinoParam = useMemo(() => destinoSeguro(searchParams.get("destino") ?? searchParams.get("redirect")), [searchParams]);
+  const planElegido = planDelDestino(destinoParam);
   const destinoCuenta = ofertaId ? `/app/ofertas/${ofertaId}` : destinoParam;
   const [oferta, setOferta] = useState<{ titulo: string; empresa: string | null; ciudad: string | null } | null>(null);
 
@@ -278,7 +280,7 @@ function RegistroPageInner() {
           <div className="text-center mb-8">
             <div className="flex justify-center mb-4"><GuzziBrillo size={72} decorativo /></div>
             <h1 className="text-2xl font-extrabold tracking-tight" style={{ color: "#f8fafc" }}>{registrado ? "Te falta un paso" : ofertaId ? "Un paso y mandas tu CV" : "Crea tu cuenta"}</h1>
-            <p className="text-xs mt-1" style={{ color: "#a7b3c6" }}>{registrado ? "Sin confirmar tu correo no puedes entrar" : ofertaId ? "Gratis. Se tarda un minuto." : destinoParam ? "Gratis. Al terminar te llevamos a lo que estabas viendo." : "Empieza a buscar trabajo con Guzzi"}</p>
+            <p className="text-xs mt-1" style={{ color: "#a7b3c6" }}>{registrado ? "Sin confirmar tu correo no puedes entrar" : ofertaId ? "Gratis. Se tarda un minuto." : planElegido ? `Primero tu cuenta, gratis. Al terminar vuelves a Planes con ${planElegido === "esencial" ? "Esencial" : planElegido === "pro" ? "Pro" : "Empresa"} marcado.` : destinoParam ? "Gratis. Al terminar te llevamos a lo que estabas viendo." : "Empieza a buscar trabajo con Guzzi"}</p>
           </div>
 
           {/* Quien ya tiene cuenta y llega aquí desde otro móvil: entrar está arriba. */}
