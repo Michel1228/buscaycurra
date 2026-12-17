@@ -32,7 +32,13 @@ export function numeroDeOferta(mensaje: string, cuantas: number): number | null 
  * la carta antes de que salga. Las ofertas vienen en el historial que manda el
  * chat (cada mensaje de Guzzi lleva sus `jobs`).
  */
-export function respuestaOfertasMostradas(mensaje: string, history: Mensaje[], tieneCV: boolean): { reply: string; action: string; jobs?: Oferta[] } {
+export function respuestaOfertasMostradas(mensaje: string, history: Mensaje[], tieneCV: boolean, veCarta = true): { reply: string; action: string; jobs?: Oferta[] } {
+  // LA CARTA SOLO SE VE EN LOS PLANES DE PAGO (17 dic 2026, contraste del
+  // informe de ChatGPT). En el gratis la escribe la IA al enviar y sale sin
+  // enseñarse: decir «la ves antes de que salga» era prometer lo que no pasa.
+  const laCarta = veCarta
+    ? "la ves antes de que salga"
+    : "sale con tu CV (verla y cambiarla antes de enviarla es de los planes de pago)";
   if (!tieneCV) {
     return {
       reply: "Para mandar tu CV primero tengo que tenerlo: súbelo con el clip 📎 de abajo (en PDF) o créalo en [Mi CV](/app/curriculum). En cuanto lo tenga, pulsas **Enviar CV** en la oferta que quieras.",
@@ -43,7 +49,7 @@ export function respuestaOfertasMostradas(mensaje: string, history: Mensaje[], t
   const ofertas = ((conOfertas?.jobs || []) as Oferta[]).filter((o) => o && typeof o === "object").slice(0, 10);
   if (ofertas.length === 0) {
     return {
-      reply: "Cada oferta que te enseño lleva su botón **Enviar CV**: con él te preparo una carta para esa empresa y la ves antes de que salga. Si ya no ves las ofertas, dime otra vez el puesto y la ciudad (por ejemplo, \"camarero en Tudela\") y te las saco.",
+      reply: `Cada oferta que te enseño lleva su botón **Enviar CV**: con él te preparo una carta para esa empresa y ${laCarta}. Si ya no ves las ofertas, dime otra vez el puesto y la ciudad (por ejemplo, "camarero en Tudela") y te las saco.`,
       action: "send_cv_flow",
     };
   }
@@ -51,13 +57,13 @@ export function respuestaOfertasMostradas(mensaje: string, history: Mensaje[], t
   if (n) {
     const o = ofertas[n - 1];
     return {
-      reply: `📧 Vale, te dejo aquí abajo la oferta ${n}: **${o.titulo || "sin título"}**${o.empresa ? ` (${o.empresa})` : ""}. Pulsa **Enviar CV**: te preparo la carta para esa empresa y la ves antes de que salga.`,
+      reply: `📧 Vale, te dejo aquí abajo la oferta ${n}: **${o.titulo || "sin título"}**${o.empresa ? ` (${o.empresa})` : ""}. Pulsa **Enviar CV**: te preparo la carta para esa empresa y ${laCarta}.`,
       jobs: [o],
       action: "search_results",
     };
   }
   return {
-    reply: "📧 Te las dejo aquí abajo otra vez. Pulsa **Enviar CV** en cada una que quieras: para cada empresa te preparo una carta distinta y la ves antes de que salga. No las mando todas de golpe porque cada envío sale con tu nombre, y prefiero que veas lo que se manda.",
+    reply: `📧 Te las dejo aquí abajo otra vez. Pulsa **Enviar CV** en cada una que quieras: para cada empresa te preparo una carta distinta y ${laCarta}. No las mando todas de golpe porque cada envío sale con tu nombre${veCarta ? ", y prefiero que veas lo que se manda" : ""}.`,
     jobs: ofertas,
     action: "search_results",
   };

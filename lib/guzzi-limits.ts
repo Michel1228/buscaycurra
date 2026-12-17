@@ -26,6 +26,10 @@ interface GuzziCheckResult {
   guzziModel: string;
   remaining: number;
   errorMessage?: string;
+  /** Tope del plan gratis: el chat enseña las ventajas de Esencial (17 dic 2026). */
+  ventajas?: "guzzi";
+  /** Frase corta que va encima de esas ventajas. */
+  aviso?: string;
 }
 
 /**
@@ -76,6 +80,8 @@ export async function checkGuzziAccess(userId: string): Promise<GuzziCheckResult
         planName: limits.name,
         guzziModel: limits.guzziModel,
         remaining: 0,
+        ventajas: "guzzi",
+        aviso: `🐛 ¡Has usado tus ${limits.guzziMaxConsultasDia} consultas gratis de hoy! Mañana se recargan y seguimos.`,
         errorMessage: `🐛 ¡Has usado tus ${limits.guzziMaxConsultasDia} consultas gratis de hoy!\n\nMañana se recargan y seguimos. Y si quieres a Guzzi sin freno, con el plan Esencial (2,99€/mes) tienes:\n\n✅ ${LIMITS.esencial.guzziMaxConsultasDia} consultas/día\n✅ ${LIMITS.esencial.enviosCVDia} envíos de CV/día\n✅ Carta escrita con IA para cada empresa\n✅ ${LIMITS.esencial.cvConIAGratis} CVs mejorados con IA\n\n👉 Ve a /app/perfil para activarlo.`,
       };
     }

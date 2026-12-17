@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import { confirmarEnvioADireccion } from "@/lib/confirmar-direccion";
 import { ciudadParaBuscarEmpresa } from "@/lib/job-search/ciudad-oferta";
 import { esOfertaDePortal, AVISO_PORTAL } from "@/lib/job-search/portales-empleo";
+import VentajasEsencial from "@/components/guzzi/VentajasEsencial";
 
 interface SendTarget {
   empresa: string;
@@ -28,6 +29,12 @@ export default function ChatSendPanel({ target, userId, sessionToken, onClose, o
   const [carta, setCarta] = useState("");
   const [cartaEditada, setCartaEditada] = useState("");
   const [generando, setGenerando] = useState(true);
+  // PLAN GRATIS (17 dic 2026, contraste del informe de ChatGPT). La vista
+  // previa da 402: la carta la escribe la IA en cada envío, pero verla y
+  // editarla es de pago. Antes salía una caja vacía «(editable)» sin decir por
+  // qué; ahora se dice, con lo que cambia en Esencial.
+  const [sinVistaPrevia, setSinVistaPrevia] = useState(false);
+  const [topeGratis, setTopeGratis] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [strategy, setStrategy] = useState<Strategy>("optimo");
   const [fechaPersonalizada, setFechaPersonalizada] = useState("");
@@ -54,6 +61,8 @@ export default function ChatSendPanel({ target, userId, sessionToken, onClose, o
           const texto = data.carta || "";
           setCarta(texto);
           setCartaEditada(texto);
+        } else if (res.status === 402) {
+          setSinVistaPrevia(true);
         }
       } catch { /* sin preview, se envía igual */ }
       setGenerando(false);
@@ -144,7 +153,13 @@ export default function ChatSendPanel({ target, userId, sessionToken, onClose, o
         onClose();
       } else {
         const err = await res.json().catch(() => ({})) as { error?: string };
-        setError(err.error || "Error al enviar. Verifica que tengas un CV subido.");
+        if (res.status === 429 && sinVistaPrevia) {
+          // Tope del plan gratis: lo que cambia con Esencial, no un error rojo.
+          setTopeGratis(true);
+          setError("");
+        } else {
+          setError(err.error || "Error al enviar. Verifica que tengas un CV subido.");
+        }
       }
     } catch {
       setError("Error de conexión al enviar el CV.");
@@ -184,9 +199,11 @@ export default function ChatSendPanel({ target, userId, sessionToken, onClose, o
         <div className="p-5 space-y-4">
           {/* Carta de presentación */}
           <div>
-            <label className="block text-xs font-medium mb-2" style={{ color: "#94a3b8" }}>Carta de presentación {generando ? "(generando...)" : "(editable)"}
+            <label className="block text-xs font-medium mb-2" style={{ color: "#94a3b8" }}>Carta de presentación {generando ? "(generando...)" : sinVistaPrevia ? "" : "(editable)"}
             </label>
-            {generando ? (
+            {sinVistaPrevia ? (
+              <VentajasEsencial motivo="carta" compacto />
+            ) : generando ? (
               <div className="h-32 rounded-xl flex items-center justify-center" style={{ background: "#1e212b" }}>
                 <span className="inline-flex gap-1" style={{ color: "#64748b" }}>
                   <span className="animate-bounce" style={{ fontSize: "18px" }}>·</span>
@@ -243,6 +260,8 @@ export default function ChatSendPanel({ target, userId, sessionToken, onClose, o
               />
             )}
           </div>
+
+          {topeGratis && <VentajasEsencial motivo="envios" />}
 
           {error && (
             <div className="rounded-lg p-3" style={{ background: "rgba(239,68,68,0.06)", border: "1px solid rgba(239,68,68,0.15)" }}>

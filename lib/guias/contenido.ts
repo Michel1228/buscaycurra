@@ -64,9 +64,10 @@ export const GUIAS: Guia[] = [
           "Cada ficha dice de dónde sale el correo. «Verificado» es un correo que aparece en la web de la empresa; «probable» es una dirección del tipo rrhh@ que existe en su dominio. Si ves uno mejor en su web, puedes escribirlo tú.",
       },
       {
-        titulo: "Lee la carta antes de que salga",
+        titulo: "La carta, escrita para esa empresa",
         detalle:
-          "Se genera una carta de presentación para esa empresa y ese puesto, y se te enseña antes de enviar nada. Puedes cancelar si no te convence. Nada sale sin que le des a confirmar.",
+          // 17 dic 2026: en el plan gratis la carta no se enseña antes (402 en la vista previa).
+          "Se genera una carta de presentación para esa empresa y ese puesto. En los planes de pago la lees y la cambias antes de enviar; en el gratis la escribe la IA en el envío. Nada sale sin que le des a confirmar.",
       },
       {
         titulo: "Se envía en hora de oficina, no de madrugada",

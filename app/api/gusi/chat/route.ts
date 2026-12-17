@@ -1154,11 +1154,21 @@ async function responder(req: NextRequest): Promise<NextResponse> {
             plan: access.plan,
             planName: access.planName,
             upgradeUrl: "/app/perfil",
+            ventajas: access.ventajas,
+            aviso: access.aviso,
           },
           { status: 402 }
         );
       }
     }
+
+    // TOPE DE ENVÍOS EN EL PLAN GRATIS (17 dic 2026, Michel): en vez de «Ver
+    // planes», el chat enseña lo que cambia con Esencial (components/guzzi/
+    // VentajasEsencial). Con otros planes se queda el enlace de siempre.
+    const esPlanGratis = (accesoGuzzi?.plan ?? "free") === "free";
+    const topeEnvios = (texto: string, accionSinTope: string) => esPlanGratis
+      ? { reply: texto, action: "ventajas_esencial:envios" }
+      : { reply: `${texto}\n\n👉 [Ver planes](/app/perfil?tab=plan)`, action: accionSinTope };
 
     // Si hay userId, leer el CV fresco desde la BD (ignora el cvData del cliente)
     let cvData = cvDataFromClient;
@@ -1330,7 +1340,7 @@ El candidato tiene mucha experiencia.
     // Antes "quiero mandar el curriculum a todas" se tomaba por el nombre de
     // una empresa ("Todas") y se buscaba en Google. Ver lib/guzzi/entender.ts.
     if (!enModoCV && !/^(send_cv_local_confirm|enviar_correo)/.test(preIntent) && refiereAOfertasMostradas(message, history)) {
-      return NextResponse.json(respuestaOfertasMostradas(message, history, !!cvData));
+      return NextResponse.json(respuestaOfertasMostradas(message, history, !!cvData, !esPlanGratis));
     }
 
     // -- Atajos del chat con respuesta fija (lib/guzzi/respuestas-fijas.ts) ----
@@ -1397,9 +1407,11 @@ El candidato tiene mucha experiencia.
         });
         const d = await sendRes.json().catch(() => ({})) as { success?: boolean; error?: string };
         if (!sendRes.ok || !d.success) {
+          if (sendRes.status === 429) {
+            return NextResponse.json(topeEnvios(`No lo he podido enviar: ${d.error || "has llegado al límite de envíos de tu plan."}`, "enviar_correo"));
+          }
           return NextResponse.json({
-            reply: `No lo he podido enviar: ${d.error || "ha fallado el envío. Inténtalo otra vez en un momento."}`
-              + (sendRes.status === 429 ? "\n\n👉 [Ver planes](/app/perfil?tab=plan)" : ""),
+            reply: `No lo he podido enviar: ${d.error || "ha fallado el envío. Inténtalo otra vez en un momento."}`,
             action: "enviar_correo",
           });
         }
@@ -1757,7 +1769,7 @@ El candidato tiene mucha experiencia.
       ? await entenderMensaje(message, history)
       : null;
     if (entendido?.accion === "enviar_a_ofertas_mostradas" && refiereAOfertasMostradas(message, history)) {
-      return NextResponse.json(respuestaOfertasMostradas(message, history, !!cvData));
+      return NextResponse.json(respuestaOfertasMostradas(message, history, !!cvData, !esPlanGratis));
     }
     if (entendido?.accion === "buscar_ofertas" || entendido?.accion === "contar_ofertas") intent = "buscar";
     // Las reglas veían una búsqueda pero el puesto era basura y el modelo dice
@@ -2161,11 +2173,12 @@ ${cartaIA}
           }
         }
         const enviados = lineas.filter((l) => l.startsWith("📤")).length;
+        const conTope = !!tope && esPlanGratis;
         return NextResponse.json({
           reply: `📬 ${enviados ? `Hecho: ${enviados === 1 ? "1 CV va de camino" : `${enviados} CV van de camino`}.` : "No he podido mandar ninguno."}\n\n${lineas.join("\n")}`
-            + (tope ? `\n\n⛔ ${tope} Los demás no se han mandado.\n👉 [Ver planes](/app/perfil?tab=plan)` : "")
+            + (tope ? `\n\n⛔ ${tope} Los demás no se han mandado.${conTope ? "" : "\n👉 [Ver planes](/app/perfil?tab=plan)"}` : "")
             + (enviados ? "\n\nLos verás en [tus envíos](/app/envios)." : ""),
-          action: enviados ? "cv_sent_local" : "send_cv_flow",
+          action: conTope ? "ventajas_esencial:envios" : enviados ? "cv_sent_local" : "send_cv_flow",
         });
       }
 
@@ -2192,9 +2205,12 @@ ${cartaIA}
         });
         const sendData = await sendRes.json().catch(() => ({}));
 
-        if (sendRes.status === 429 || sendRes.status === 409) {
+        if (sendRes.status === 429) {
+          return NextResponse.json(topeEnvios(sendData.error || "Has llegado al límite de envíos de tu plan.", "send_cv_flow"));
+        }
+        if (sendRes.status === 409) {
           return NextResponse.json({
-            reply: `${sendData.error || "Has llegado al límite de envíos de tu plan."}\n\n👉 [Ver planes](/app/perfil?tab=plan)`,
+            reply: sendData.error || "A esa empresa ya le mandaste tu CV hace menos de 15 días.",
             action: "send_cv_flow",
           });
         }

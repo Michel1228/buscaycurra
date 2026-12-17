@@ -16,6 +16,9 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabaseBrowser } from "@/lib/supabase-browser";
 import GuzziAvatar from "@/components/GuzziAvatar";
+import GuzziCabeza from "@/components/guzzi/GuzziCabeza";
+import EscenarioGuzzi, { escenarioPlegadoGuardado } from "@/components/guzzi/EscenarioGuzzi";
+import VentajasEsencial, { type MotivoLimite } from "@/components/guzzi/VentajasEsencial";
 import ChatSendPanel from "@/components/ChatSendPanel";
 import { confirmarEnvioADireccion } from "@/lib/confirmar-direccion";
 import { ciudadParaBuscarEmpresa } from "@/lib/job-search/ciudad-oferta";
@@ -176,6 +179,22 @@ export default function GusiChat({ modoIncrustado }: { modoIncrustado?: boolean 
     });
   }
   const [authLoading, setAuthLoading] = useState(true);
+  // GUZZI FLOTANDO ARRIBA (17 dic 2026): la cabeza que habla, con la
+  // presentación grabada para los planes de pago y el saludo para el gratis.
+  const [plan, setPlan] = useState<string | null>(null);
+  const [verEscenario, setVerEscenario] = useState(false);
+  useEffect(() => {
+    if (!modoIncrustado || !logueado) return;
+    setVerEscenario(!escenarioPlegadoGuardado());
+    (async () => {
+      try {
+        const { data: { session } } = await getSupabaseBrowser().auth.getSession();
+        if (!session) return;
+        const r = await fetch("/api/usage", { headers: { Authorization: `Bearer ${session.access_token}` } });
+        if (r.ok) setPlan(((await r.json()) as { plan?: string }).plan || "free");
+      } catch { /* sin plan: se queda el saludo */ }
+    })();
+  }, [modoIncrustado, logueado]);
 
   const inicializadoRef = useRef(false);
 
@@ -349,6 +368,8 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
     }
 
     setMostrarSugerencias(false);
+    // Se habla: Guzzi deja sitio a la conversación (se vuelve a abrir arriba).
+    setVerEscenario(false);
     const nuevosMensajes = [...mensajes, { role: "user" as const, text: texto }];
     setMensajes(nuevosMensajes);
     setInput("");
@@ -431,6 +452,9 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
       const data = await res.json().catch(() => null);
       if (!data) {
         addMsg("gusi", res.ok ? "¡Ups! Respuesta inesperada. Inténtalo de nuevo." : `Error del servidor (${res.status}). Recarga la página o inténtalo más tarde.`);
+      } else if (data.error && data.ventajas) {
+        // Tope del plan gratis: las ventajas de Esencial, no solo «ve a planes».
+        addMsg("gusi", data.aviso || data.error, `ventajas_esencial:${data.ventajas}`);
       } else if (data.error) {
         addMsg("gusi", data.error);
       } else if (data.reply) {
@@ -863,7 +887,8 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
           <div className="px-4 py-3 flex items-center justify-between shrink-0"
             style={{ background: "#111827", borderBottom: "1px solid #1e212b" }}>
             <div className="flex items-center gap-2.5">
-              <GuzziAvatar size={34} />
+              {/* Mueve la boca mientras escribe la respuesta */}
+              <GuzziCabeza size={40} hablando={enDirecto} />
               <div>
                 <div className="flex items-center gap-2">
                   <span className="font-semibold text-sm" style={{ color: "#f1f5f9" }}>Guzzi</span>
@@ -881,6 +906,14 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
               </div>
             </div>
             <div className="flex items-center gap-1">
+              {modoIncrustado && logueado && !verEscenario && (
+                <button onClick={() => setVerEscenario(true)} title="Ver a Guzzi"
+                  aria-label={plan && plan !== "free" ? "Escuchar la presentación de Guzzi" : "Escuchar a Guzzi"}
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-medium transition hover:opacity-80"
+                  style={{ background: "rgba(163,230,53,0.08)", color: "#a3e635", border: "1px solid rgba(163,230,53,0.25)" }}>
+                  🔊 Guzzi
+                </button>
+              )}
               <button onClick={limpiar} title="Nueva conversación"
                 className="px-2.5 py-1 rounded-lg text-[11px] font-medium transition hover:opacity-80"
                 style={{ background: "#1e212b", color: "#64748b", border: "1px solid #2d3142" }}>
@@ -895,6 +928,10 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
               )}
             </div>
           </div>
+
+          {modoIncrustado && logueado && verEscenario && (
+            <EscenarioGuzzi dePago={!!plan && plan !== "free"} alPlegar={() => setVerEscenario(false)} />
+          )}
 
           {/* ── Área de mensajes ── */}
           <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-4"
@@ -927,6 +964,10 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
                     }}
                     dangerouslySetInnerHTML={{ __html: sanitizeGusiHtml(formatGusiText(m.text)) }}
                   />
+                  {/* Tope del plan gratis: lo que gana con Esencial */}
+                  {m.action?.startsWith("ventajas_esencial:") && i === mensajes.length - 1 && (
+                    <VentajasEsencial motivo={m.action.split(":")[1] as MotivoLimite} />
+                  )}
                   {/* Acción: CV completo */}
                   {m.action === "cv_complete" && (
                     <button onClick={() => router.push("/app/curriculum")}

@@ -1185,6 +1185,77 @@ test("Guzzi redacta la oferta: piloto con interruptor, sin guardar nada y sin re
   if (malos.length) console.log(`     ↳ ${malos.join(" · ")}`);
   return malos.length === 0;
 });
+// CONTRASTE DEL INFORME DE CHATGPT + CABEZA DE GUZZI (17 dic 2026). Lo que se
+// prometía y no pasaba (ver la carta en el plan gratis, sueldos de Adzuna sin
+// sentido, «Mi plan» Empresa sin candidatos, el plan elegido que se perdía al
+// registrarse) y lo que dice la voz grabada de Guzzi, que tiene que cuadrar
+// con los límites de verdad: si cambian, el audio miente y hay que regrabarlo.
+test("Lo que se promete cuadra: carta del gratis, fichas, plan Empresa, plan elegido y voz de Guzzi", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { unlinkSync, writeFileSync, existsSync } = await import("node:fs");
+  const entrada = ".sello-promesas-entrada.ts", salida = ".sello-promesas.cjs";
+  const fallos = [];
+  try {
+    writeFileSync(entrada, 'export * from "./lib/guzzi/respuestas-fijas";\nexport * from "./lib/ficha-oferta";\nexport { destinoSeguro, planDelDestino } from "./lib/auth/destino";\nexport { LIMITS, RESUMEN_PLAN_EMPRESA, VER_CANDIDATOS_EMPRESA } from "./lib/plan-limits";\n');
+    execFileSync("npx", ["esbuild", entrada, "--bundle", "--format=cjs", "--platform=node", "--external:ioredis",
+      `--outfile=${salida}`, "--log-level=error"], { stdio: "pipe", shell: true });
+    const g = await import(`../${salida}?${Date.now()}`);
+    // 1. La carta: en el gratis no se ve antes de salir, y Guzzi no puede decir que sí.
+    const conOfertas = [{ role: "gusi", text: "🔍 **2 ofertas**", jobs: [{ id: "db-1", titulo: "Soldador TIG", empresa: "Uno" }, { id: "db-2", titulo: "Soldador MIG", empresa: "Dos" }] }];
+    const gratis = g.respuestaOfertasMostradas("a todas", conOfertas, true, false)?.reply || "";
+    const pago = g.respuestaOfertasMostradas("a todas", conOfertas, true, true)?.reply || "";
+    if (/la ves antes|veas lo que se manda/.test(gratis) || !/planes de pago/.test(gratis)) fallos.push("en el gratis Guzzi promete que la carta se ve antes de salir");
+    if (!/la ves antes de que salga/.test(pago)) fallos.push("en los de pago Guzzi ya no dice que la carta se ve");
+    const chat = leerFuente("app/api/gusi/chat/route.ts");
+    if ((chat.match(/respuestaOfertasMostradas\([^)]*!esPlanGratis\)/g) || []).length < 2) fallos.push("el chat no le pasa a Guzzi si el plan ve la carta");
+    const guia = leerFuente("lib/guias/contenido.ts");
+    if (/la ves antes de que salga|revisas la carta antes/i.test(guia.match(/La carta, escrita para esa empresa[\s\S]{0,600}/)?.[0] || "x")) fallos.push("la guía promete ver la carta sin decir que es de pago");
+    // 2. Fichas: sueldos de Adzuna imposibles y descripciones de otro puesto.
+    for (const [s, f, esperado] of [["93600", "ADZUNA_ES", true], ["72000 - 100800", "ADZUNA_ES", true], ["138240", "ADZUNA_ES", true],
+      ["10200", "ADZUNA_ES", false], ["93600", "JOOBLE", false], ["Ver en oferta", "ADZUNA_ES", false]]) {
+      if (g.sueldoDudoso(s, f) !== esperado) fallos.push(`sueldoDudoso(${s}, ${f}) debería ser ${esperado}`);
+    }
+    const relleno = " Ofrecemos contrato estable, buen ambiente de trabajo y posibilidades reales de crecer dentro de la empresa.";
+    if (!g.descripcionDeOtroPuesto("Camarero/a de sala", "Buscamos programador Java con experiencia en Spring y microservicios." + relleno + relleno)) fallos.push("no avisa de una descripción de otro puesto");
+    if (g.descripcionDeOtroPuesto("Camarero/a de sala", "Buscamos camareros para nuestro restaurante, turno de tarde." + relleno + relleno)) fallos.push("avisa en una descripción que sí es del puesto");
+    if (g.descripcionDeOtroPuesto("Camarero", "Corta.")) fallos.push("avisa en descripciones demasiado cortas para juzgar");
+    for (const p of ["app/empleo/oferta/[id]/page.tsx", "app/app/ofertas/[id]/OfertaDetalleClient.tsx"]) {
+      const t = leerFuente(p);
+      if (!t.includes("TEXTO_SUELDO_DUDOSO") || !t.includes("{AVISO_DESCRIPCION}")) fallos.push(`${p} no usa los avisos de la ficha`);
+    }
+    // 3. El Plan Empresa dice lo mismo en todas partes, y habla de candidatos.
+    if (!/candidatos/.test(g.RESUMEN_PLAN_EMPRESA) || !g.RESUMEN_PLAN_EMPRESA.startsWith(g.VER_CANDIDATOS_EMPRESA)) fallos.push("RESUMEN_PLAN_EMPRESA no habla de candidatos");
+    const perfil = leerFuente("app/app/perfil/page.tsx");
+    if ((perfil.match(/RESUMEN_PLAN_EMPRESA/g) || []).length < 3 || /desc: "200 CVs/.test(perfil)) fallos.push("«Mi plan» no usa la frase común del Plan Empresa");
+    if (!/\[VER_CANDIDATOS_EMPRESA,/.test(leerFuente("app/app/pago-exitoso/page.tsx"))) fallos.push("el pago correcto del Plan Empresa no dice lo de los candidatos");
+    // 4. El plan elegido sobrevive al registro, y el destino no abre la puerta a otra web.
+    if (g.destinoSeguro("/precios?plan=esencial") !== "/precios?plan=esencial" || g.planDelDestino("/precios?plan=esencial") !== "esencial") fallos.push("se pierde el plan elegido al registrarse");
+    for (const malo of ["//malo.example.com", "/\\malo.example.com", "https://malo.example.com", "/precios\n//x", "/auth/login"]) {
+      if (g.destinoSeguro(malo) !== null) fallos.push(`destinoSeguro deja pasar ${JSON.stringify(malo)}`);
+    }
+    if (g.planDelDestino("/precios?plan=gratis&x=1") !== null) fallos.push("planDelDestino acepta un plan que no existe");
+    // 5. Ventajas al llegar al tope y voz grabada: los números son los de LIMITS, y en iPhone sin precio.
+    const F = g.LIMITS.free, E = g.LIMITS.esencial;
+    const voz = JSON.parse(leerFuente("lib/guzzi/voz-grabada.json") || "{}");
+    const numeros = { tres: 3, quince: 15 };
+    if (F.enviosCVDia !== numeros.tres || E.enviosCVDia !== numeros.quince || E.guzziMaxConsultasDia !== 2 * F.guzziMaxConsultasDia || E.entrevistasSemana !== null)
+      fallos.push("los límites cambiaron: la voz grabada de «ventajas» dice 15 envíos en vez de 3, el doble de Guzzi y entrevistas sin límite. Regrabarla");
+    if (!/diez céntimos/.test(voz.ventajas || "")) fallos.push("la voz de ventajas no dice «por unos diez céntimos al día»");
+    if (/€|euro|céntimo|precio|2,99/i.test(voz["ventajas-ios"] || "x")) fallos.push("la voz de iPhone habla de precio");
+    for (const id of Object.keys(voz)) if (!existsSync(`public/voz/guzzi/${id}.mp3`)) fallos.push(`falta public/voz/guzzi/${id}.mp3`);
+    for (const f of ["cerrada", "a1", "a2", "a3", "parpadeo"]) if (!existsSync(`public/guzzi/avatar/${f}.webp`)) fallos.push(`falta public/guzzi/avatar/${f}.webp`);
+    const ventajas = leerFuente("components/guzzi/VentajasEsencial.tsx");
+    if (!/ios \? "Ver el plan Esencial" : "Activar Esencial · 2,99 €\/mes"/.test(ventajas) || !/\{!ios && \(/.test(ventajas) || !ventajas.includes('router.push("/app/perfil?tab=plan")'))
+      fallos.push("la tarjeta de ventajas enseña precio o pago con Stripe en iPhone");
+    if (!/ventajas: "guzzi"/.test(leerFuente("lib/guzzi-limits.ts")) || !/action: "ventajas_esencial:envios"/.test(chat)) fallos.push("al llegar al tope del gratis no salen las ventajas de Esencial");
+  } catch (e) {
+    fallos.push(`no se pudo probar: ${e.message?.slice(0, 80)}`);
+  } finally {
+    for (const f of [entrada, salida]) { try { unlinkSync(f); } catch {} }
+  }
+  fallos.forEach((f) => console.log(`     ↳ ${f}`));
+  return fallos.length === 0;
+});
 // Del 12 al 17 oct 2026 la sugerencia de curso se repetía cada 3 horas a las
 // mismas personas (42 veces): una fila de user_cvs con user_id "test" hacía
 // fallar la lectura de lo ya sugerido y el error se tomaba por "nada".
@@ -1270,7 +1341,11 @@ test("de la ficha de oferta al registro y de vuelta a la oferta, sin perderla", 
     "sin cuenta en el dispositivo, al registro con el destino": leerFuente("middleware.ts").includes("if (!request.cookies.get(COOKIE_CUENTA))")
       && leerFuente("middleware.ts").includes('registroUrl.searchParams.set("destino", destino)'),
     "el login ofrece crear cuenta a quien viene de un botón": leerFuente("app/auth/login/page.tsx").includes("¿Primera vez en BuscayCurra?"),
-    "el destino solo puede ser de la app": /startsWith\("\/app\/"\) \|\| v\.includes\("\/\/"\)/.test(leerFuente("lib/auth/destino.ts")),
+    // 17 dic 2026: también los cursos y Planes con el plan elegido; la regla es la
+    // misma (solo rutas nuestras, sin «//» ni «\»). Lo prueba de verdad, con
+    // direcciones malas, «Lo que se promete cuadra…».
+    "el destino solo puede ser nuestro": /const nuestra = v\.startsWith\("\/app\/"\) \|\| v\.startsWith\("\/cursos\/"\) \|\| v === "\/precios" \|\| v\.startsWith\("\/precios\?"\);/.test(leerFuente("lib/auth/destino.ts"))
+      && /if \(!nuestra \|\| v\.includes\("\/\/"\) \|\| v\.includes\("\\\\"\)/.test(leerFuente("lib/auth/destino.ts")),
     "al confirmar el correo se vuelve a la oferta": leerFuente("app/auth/callback/page.tsx").includes("sesion?.user?.user_metadata?.destino"),
     "al entrar sin redirect se vuelve a la oferta": leerFuente("app/auth/login/page.tsx").includes("entrada.user?.user_metadata?.destino"),
     "con sesión, el registro de una oferta lleva a la oferta": leerFuente("middleware.ts").includes("NextResponse.redirect(new URL(`/app/ofertas/${oferta}`"),
