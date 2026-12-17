@@ -135,6 +135,16 @@ export const LIMITES_EMPRESA = {
   invitacionesMes: 60,
 };
 
+/**
+ * El Plan Empresa en una línea, igual en todas las pantallas (17 dic 2026).
+ * «Mi plan» decía «200 CVs/día · Guzzi sin límite» y /precios «ver candidatos
+ * cuando verificamos tu empresa»: quien paga leía dos planes distintos. El
+ * sello comprueba que Mi plan y la pantalla del pago usan esta frase.
+ */
+export const RESUMEN_PLAN_EMPRESA =
+  `Ver candidatos de tu sector, con tu empresa verificada · ${LIMITS.empresa.enviosCVDia} CVs/día · Guzzi sin límite`;
+export const VER_CANDIDATOS_EMPRESA = "Ver candidatos de tu sector, con tu empresa verificada";
+
 /** Obtiene los límites para un plan. Si no se reconoce, devuelve free. */
 export function getPlanLimits(plan?: string | null): PlanLimits {
   if (!plan) return LIMITS.free;

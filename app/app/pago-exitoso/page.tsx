@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useRef, Suspense } from "react";
 import { getSupabaseBrowser } from "@/lib/supabase-browser";
 import { PartyPopper, Check } from "lucide-react";
+import { VER_CANDIDATOS_EMPRESA } from "@/lib/plan-limits";
 
 const planNames: Record<string, string> = {
   empresa: "Empresa",
@@ -59,7 +60,7 @@ function PagoExitosoContenido() {
     planActivo === "Empresa"
       // Solo lo que existe de verdad: ni API, ni buscador avanzado, ni "IA
       // avanzada" (auditoría del 3 oct 2026).
-      ? ["200 CVs enviados por día", "1.500 CVs por semana", "Guzzi sin límite", "Ver candidatos"]
+      ? [VER_CANDIDATOS_EMPRESA, "200 CVs enviados por día", "1.500 CVs por semana", "Guzzi sin límite"]
       : planActivo === "Esencial"
       ? ["15 CVs enviados por día", "100 CVs por semana", "Mejora CV con IA", "Carta IA personalizada"]
       : planActivo === "Básico"
