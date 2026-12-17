@@ -204,7 +204,7 @@ export default async function LandingPage() {
       // Lo mismo que /precios (17 oct 2026): lo que compra una empresa es ver a
       // los candidatos, y "Soporte 24/7" no existía.
       items: [
-        "👥 Ver candidatos con nombre, email y teléfono",
+        "👥 Ver candidatos de tu sector, con tu empresa verificada",
         `📄 Contacto y CV completo de hasta ${LIMITES_EMPRESA.candidatosMes} candidatos al mes`,
         `Hasta ${LIMITES_EMPRESA.usuarios} personas de tu empresa, cada una con su cuenta`,
         "🔍 Buscar candidatos por ciudad y perfil",

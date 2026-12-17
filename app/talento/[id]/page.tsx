@@ -17,7 +17,7 @@ import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { MapPin, Wrench, Briefcase, GraduationCap, Globe, Mail, Phone, BadgeCheck, Gauge, UserRound, FileText, ArrowLeft } from "lucide-react";
 import { enlaceCarta, referenciasVerificadas } from "@/lib/referencias/referencias";
-import { abrirCandidato, cuentaEmpresa } from "@/lib/empresas/cuenta";
+import { abrirCandidato, cuentaEmpresa, verificadaSinPago } from "@/lib/empresas/cuenta";
 import { candidatoVisible } from "@/lib/empresas/candidatos";
 import { NIVELES, puedeVer } from "@/lib/empresas/reglas";
 import { correoVerificado } from "@/lib/auth/correo-verificado";
@@ -83,10 +83,15 @@ export default async function TalentoPage({ params }: Props) {
   // La empresa se mira antes que el CV: a quien no es empresa verificada no se
   // le dice ni si ese candidato existe. Vale la suya o la de la empresa que le
   // ha dado acceso (lib/empresas/cuenta.ts). Pagar el Plan Empresa no basta
-  // desde el 21 nov 2026.
+  // desde el 21 nov 2026, y desde el 17 dic hacen falta las dos cosas.
   const cuenta = esElMismo ? null : await cuentaEmpresa(quien).catch(() => null);
   if (!esElMismo && !cuenta) {
-    return <Aviso titulo="CV solo para empresas verificadas" mensaje="Los CV de los candidatos los ven las empresas, ETT y agencias de colocación que hemos verificado. Da de alta la tuya: es gratis."
+    // Sin enlace a pagar: esta página también se abre en la app de iPhone (normas de Apple).
+    if (await verificadaSinPago(quien).catch(() => false)) {
+      return <Aviso titulo="Te falta el Plan Empresa" mensaje="Tu empresa está verificada. Los CV completos, con el contacto, se ven con el Plan Empresa."
+        enlace="/empresas/candidatos" boton="← Ver candidatos" />;
+    }
+    return <Aviso titulo="CV solo para empresas verificadas" mensaje="Los CV de los candidatos los ven las empresas, ETT y agencias de colocación que hemos verificado, con el Plan Empresa. Da de alta la tuya: verificarla no cuesta nada."
       enlace="/empresas/alta" boton="Dar de alta mi empresa →" />;
   }
 

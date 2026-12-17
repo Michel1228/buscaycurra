@@ -113,12 +113,12 @@ export function paraLaEmpresa(s: Solicitud | null) {
 }
 
 /** El alcance de una empresa activa (tipo y sectores), o null si no lo es. */
-export async function alcanceDe(empresaId: string): Promise<(Alcance & { razonSocial: string }) | null> {
+export async function alcanceDe(empresaId: string): Promise<(Alcance & { razonSocial: string; activadaEn: string | null }) | null> {
   await asegurarTablaVerificacion();
-  const { rows: [s] } = await getPool().query<{ tipo: TipoEntidad; sectores: SectorEmpresa[]; razon_social: string }>(
-    "SELECT tipo, sectores, razon_social FROM empresa_verificacion WHERE user_id = $1 AND estado = 'activa'", [empresaId]
+  const { rows: [s] } = await getPool().query<{ tipo: TipoEntidad; sectores: SectorEmpresa[]; razon_social: string; activada_en: string | null }>(
+    "SELECT tipo, sectores, razon_social, activada_en FROM empresa_verificacion WHERE user_id = $1 AND estado = 'activa'", [empresaId]
   );
-  return s ? { tipo: s.tipo, sectores: s.sectores, razonSocial: s.razon_social } : null;
+  return s ? { tipo: s.tipo, sectores: s.sectores, razonSocial: s.razon_social, activadaEn: s.activada_en } : null;
 }
 
 // ── 1. El alta ────────────────────────────────────────────────────────────

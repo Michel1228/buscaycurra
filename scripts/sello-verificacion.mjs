@@ -917,7 +917,7 @@ test("las empresas ven a los candidatos visibles y solo ellas saben quién es ca
     "el portal lee la visibilidad de user_cvs": lib.includes("uc.visible_empresas = true") && api.includes("candidatosVisibles(") && !api.includes('.from("profiles")'),
     // 17 dic 2026: quien no es empresa verificada ya no ve fichas reales sin nombre, sino ejemplos inventados.
     "quien no es empresa solo recibe fichas de ejemplo, sin consultar candidatos reales":
-      /if \(!cuenta\) \{[\s\S]{0,200}candidatos: EJEMPLOS/.test(api) && api.indexOf("candidatos: EJEMPLOS") < api.indexOf("candidatosVisibles("),
+      /if \(!cuenta\) \{[^}]{0,400}candidatos: EJEMPLOS/.test(api) && api.indexOf("candidatos: EJEMPLOS") < api.indexOf("candidatosVisibles("),
     "buscar por correo o teléfono no delata a nadie": lib.includes("(uc.form_data - 'email' - 'telefono'"),
     "el CV completo sale de user_cvs": talento.includes("candidatoVisible(id)") && lib.includes("FROM user_cvs") && !talento.includes('.from("cvs")'),
     // Desde el 4 nov 2026 el Plan Empresa se mira con cuentaEmpresa (el propio
@@ -1016,7 +1016,11 @@ test("solo las empresas verificadas ven candidatos, y cada una los de su alcance
   const privacidad = leerFuente("app/privacidad/page.tsx");
   const borrar = leerFuente("lib/cuenta/borrar-datos.ts");
   const checks = {
-    "pagar el Plan Empresa ya no abre candidatos": !cuenta.includes("getUserPlan") && cuenta.includes("await alcanceDe(u.id)") && cuenta.includes("await alcanceDe(m.empresa_id)"),
+    // 17 dic 2026: hacen falta las dos cosas, la verificación y el Plan Empresa; pagar solo no abre nada.
+    "pagar solo no abre candidatos: hace falta la empresa verificada": /const propia = await alcanceDe\(u\.id\);\s*if \(propia\) \{\s*if \(!\(await alCorriente\(/.test(cuenta)
+      && /const suya = await alcanceDe\(m\.empresa_id\);\s*if \(!suya \|\| !\(await alCorriente\(m\.empresa_id/.test(cuenta)
+      && (cuenta.match(/getUserPlan\(/g) || []).length === 1
+      && /async function alCorriente[^{]*\{\s*if \(activadaEn && new Date\(activadaEn\) < COBRO_DESDE\) return true;\s*return \(await getUserPlan\(titularId\)[^;]*\) === "empresa";\s*\}/.test(cuenta),
     "solo cuenta una empresa activa (con el código metido)": /WHERE user_id = \$1 AND estado = 'activa'/.test(verif),
     "del código solo se guarda la huella, caduca y tiene intentos": verif.includes("codigo_hash") && !/\bcodigo\s+TEXT\b/.test(verif)
       && verif.includes("timingSafeEqual") && verif.includes("INTENTOS_CODIGO") && verif.includes("codigo_caduca < now()"),
@@ -1031,7 +1035,7 @@ test("solo las empresas verificadas ven candidatos, y cada una los de su alcance
     "las preguntas discriminatorias no se guardan": entrevistas.includes("preguntaDiscriminatoria"),
     "aprobar es solo de ADMIN_EMAILS con el correo verificado, y el código no vuelve en la respuesta":
       !admin.includes("RESUMEN_DIARIO_EMAILS") && admin.includes("u?.confirmado") && !/NextResponse\.json\(\{[^}]*codigo/.test(admin),
-    "el Plan Empresa ya no se vende como ver candidatos": !precios.includes("Ver candidatos con nombre") && precios.includes("no va con este plan"),
+    "el Plan Empresa vende candidatos solo con la empresa verificada": !precios.includes("Ver candidatos con nombre") && precios.includes("cuando verificamos tu empresa"),
     "la privacidad dice quién ve el CV y cómo se puntúa": privacidad.includes("Pagar un plan no da acceso a los candidatos") && privacidad.includes("No la calcula ninguna IA"),
     "borrar la cuenta borra el alta de la empresa": borrar.includes("empresa_verificacion"),
   };
@@ -1145,9 +1149,9 @@ test("a las empresas se les vende lo que hay y su oferta se guarda", () => {
   const checks = {
     "sin promesas que no existen en /empresas": !/369|Alertas de nuevos candidatos|API de acceso|24\/7|Exporta contactos|optimizado por IA|Guzzi la incluye/.test(empresas),
     "los testimonios solo si los hay": empresas.includes("{TESTIMONIOS.length > 0 && ("),
-    // 21 nov 2026: ver candidatos ya no se vende con el Plan Empresa; es gratis para empresas verificadas.
-    "precios no vende candidatos con el plan, ni soporte 24/7": !precios.includes("Ver candidatos con nombre, email y teléfono")
-      && precios.includes("es gratis para empresas, ETT y agencias verificadas") && !empresas.includes("49,99") && !/Soporte 24\/7/.test(precios + portada),
+    // 17 dic 2026: ver candidatos va con el Plan Empresa y la empresa verificada (del 21 nov al 17 dic fue gratis para las verificadas).
+    "precios no vende candidatos sin verificar, ni soporte 24/7": !precios.includes("Ver candidatos con nombre, email y teléfono")
+      && precios.includes("cuando verificamos tu empresa") && !/candidatos gratis|Ver los perfiles es gratis|>0€<|num: "0€"/.test(empresas) && !/Soporte 24\/7/.test(precios + portada),
     "la oferta se guarda en nuestra base y avisa al equipo": ruta.includes("INSERT INTO oferta_empresa") && ruta.includes("sendOfertaEmpresaAvisoEmail(")
       && !ruta.includes('from("ofertas_empresas")'),
     "no promete publicarla en minutos": !leerFuente("app/empresas/publicar/page.tsx").includes("publicada en minutos"),
@@ -5788,7 +5792,7 @@ test("el Plan Empresa va por personas y el cupo del mes es de la empresa", () =>
     // 21 nov 2026: la titular es una empresa verificada y activa, no quien paga el plan.
     "del equipo, solo con el correo confirmado y mientras la empresa siga verificada": cuenta.indexOf("if (!u.confirmado) return null;") > 0
       && cuenta.indexOf("if (!u.confirmado) return null;") < cuenta.indexOf("FROM empresa_miembro WHERE email")
-      && /const suya = await alcanceDe\(m\.empresa_id\);\s*if \(!suya\) return null;/.test(cuenta),
+      && /const suya = await alcanceDe\(m\.empresa_id\);\s*if \(!suya \|\| /.test(cuenta),
     "no se pasa de las personas del plan": cuenta.includes("1 + ya.length >= LIMITES_EMPRESA.usuarios"),
     "solo quien paga añade o quita personas": (equipo.match(/if \(!q\.cuenta\.titular\) return error/g) || []).length === 2,
     "la lista no da el contacto de quien no se ha abierto": api.includes("email: abierto ?") && api.includes("telefono: abierto ?") && !/email: esEmpresa \?/.test(api),

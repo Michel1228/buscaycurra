@@ -22,14 +22,29 @@
  * Plan Empresa siendo un usuario normal se queda con lo suyo (envíos y Guzzi
  * sin límite), pero no ve candidatos. La titular es ahora la cuenta de una
  * empresa verificada y activa (lib/empresas/verificacion.ts), y su equipo entra
- * mientras ella lo siga estando. De momento es gratis: el cupo del mes queda
- * solo como freno contra quien quiera copiar la base.
+ * mientras ella lo siga estando.
+ *
+ * VERIFICADA Y CON EL PLAN EMPRESA PAGADO (17 dic 2026, Michel: 49,99 €/mes +
+ * verificación). Pagar, por sí solo, sigue sin abrir candidatos; ahora estar
+ * verificada tampoco: hacen falta las dos cosas, y la que paga es la titular.
+ * Las empresas que ya estaban activas antes de COBRO_DESDE siguen sin pagar
+ * hasta que Michel decida qué hacer con ellas.
  */
 import { getPool } from "@/lib/db";
 import { LIMITES_EMPRESA } from "@/lib/plan-limits";
 import { INICIO_DEL_MES, invitacionesDelMes } from "@/lib/entrevistas/empresa";
 import { alcanceDe } from "@/lib/empresas/verificacion";
+import { getUserPlan } from "@/lib/cv-sender/rate-limiter";
 import type { Alcance } from "@/lib/empresas/reglas";
+
+/** Las empresas activadas antes de esta fecha no pagan (eran gratis cuando se dieron de alta). */
+export const COBRO_DESDE = new Date("2026-12-18T00:00:00Z");
+
+/** Si la titular tiene el Plan Empresa en vigor, o se activó cuando aún era gratis. */
+async function alCorriente(titularId: string, activadaEn: string | null): Promise<boolean> {
+  if (activadaEn && new Date(activadaEn) < COBRO_DESDE) return true;
+  return (await getUserPlan(titularId).catch(() => "free")) === "empresa";
+}
 
 export interface CuentaEmpresa {
   /** La cuenta de la empresa verificada: todo lo de la empresa (entrevistas, cupo) va a su nombre. */
@@ -77,7 +92,10 @@ export async function cuentaEmpresa(u: { id: string; email?: string; confirmado?
   // invitar, el equipo) es hacer, no mirar.
   if (!u.confirmado) return null;
   const propia = await alcanceDe(u.id);
-  if (propia) return { empresaId: u.id, titular: true, alcance: { tipo: propia.tipo, sectores: propia.sectores }, razonSocial: propia.razonSocial };
+  if (propia) {
+    if (!(await alCorriente(u.id, propia.activadaEn))) return null;
+    return { empresaId: u.id, titular: true, alcance: { tipo: propia.tipo, sectores: propia.sectores }, razonSocial: propia.razonSocial };
+  }
   if (!u.email) return null;
   await asegurarTablasEmpresa();
   const { rows: [m] } = await getPool().query<{ empresa_id: string }>(
@@ -85,8 +103,15 @@ export async function cuentaEmpresa(u: { id: string; email?: string; confirmado?
   );
   if (!m || m.empresa_id === u.id) return null;
   const suya = await alcanceDe(m.empresa_id);
-  if (!suya) return null;
+  if (!suya || !(await alCorriente(m.empresa_id, suya.activadaEn))) return null;
   return { empresaId: m.empresa_id, titular: false, alcance: { tipo: suya.tipo, sectores: suya.sectores }, razonSocial: suya.razonSocial };
+}
+
+/** Empresa verificada y activa cuya titular aún no paga: para decirle qué le falta. */
+export async function verificadaSinPago(u: { id: string; confirmado?: boolean } | null): Promise<boolean> {
+  if (!u?.id || !u.confirmado) return false;
+  const propia = await alcanceDe(u.id);
+  return !!propia && !(await alCorriente(u.id, propia.activadaEn));
 }
 
 // ── El equipo ─────────────────────────────────────────────────────────────

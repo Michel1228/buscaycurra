@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
   title: "Alta de empresa — BuscayCurra",
-  description: "Da de alta tu empresa, ETT o agencia de colocación para ver a los candidatos de BuscayCurra. Gratis, con verificación del NIF.",
+  description: "Da de alta tu empresa, ETT o agencia de colocación para ver a los candidatos de BuscayCurra. Con verificación del NIF y el Plan Empresa.",
   robots: "noindex",
 };
 

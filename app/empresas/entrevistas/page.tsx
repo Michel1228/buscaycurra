@@ -199,7 +199,7 @@ export default function EntrevistasEmpresaPage() {
 
   if (estado === "cargando") return <AvisoContratacion titulo="Cargando tus entrevistas…" />;
   if (estado === "entrar") return <AvisoContratacion titulo="Entra con tu cuenta de empresa" enlace="/auth/login?redirect=%2Fempresas%2Fentrevistas" boton="Entrar" />;
-  if (estado === "plan") return <AvisoContratacion titulo="Para empresas verificadas" texto="Es gratis: comprobamos vuestro NIF y os mandamos un código." enlace="/empresas/alta" boton="Dar de alta mi empresa" />;
+  if (estado === "plan") return <AvisoContratacion titulo="Para empresas verificadas" texto="Con el Plan Empresa: comprobamos vuestro NIF y os mandamos un código." enlace="/empresas/alta" boton="Dar de alta mi empresa" />;
 
   const porValorar = invitaciones.filter((i) => i.respuestas && i.nota === null);
   const ordenadas = [...porValorar, ...invitaciones.filter((i) => !i.respuestas), ...invitaciones.filter((i) => i.respuestas && i.nota !== null)];

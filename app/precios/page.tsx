@@ -88,16 +88,16 @@ const PLANES = [
     // trabajo ("200 envíos de CV al día") y sin decir lo que una empresa compra:
     // ver a los candidatos. Y "Soporte 24/7" con el tick puesto, cuando no hay
     // nadie de guardia ni un correo que reciba (el dominio no tiene MX).
-    // 21 nov 2026 (Michel): ver candidatos ya no va con este plan. Es gratis
-    // para empresas, ETT y agencias que verificamos (/empresas/alta); quien
-    // paga el plan se queda con los envíos y Guzzi sin límite.
+    // 21 nov 2026 (Michel): ver candidatos dejó de ir con este plan (gratis
+    // para las verificadas). 17 dic 2026 (Michel): vuelve a ir con él, pero
+    // solo con la empresa verificada (/empresas/alta); pagar solo no abre nada.
     desc: "Envíos de CV y Guzzi sin límite",
     items: [
       { t: `${LIMITS.empresa.enviosCVDia} envíos de CV al día`, ok: true, highlight: true },
       { t: "Guzzi IA ilimitado", ok: true, highlight: false },
       { t: `${LIMITS.empresa.camaraMaxUsos} búsquedas/mes por cámara`, ok: true, highlight: false },
       { t: "Todo lo del plan Pro, con más envíos de CV", ok: true, highlight: false },
-      { t: "Ver candidatos: no va con este plan; es gratis para empresas, ETT y agencias verificadas", ok: false, highlight: false },
+      { t: "Ver candidatos de tu sector (nombre, contacto y CV) cuando verificamos tu empresa", ok: true, highlight: true },
       // NO SE VENDE LO QUE NO EXISTE. Esto salia con el tick puesto en un plan
       // de 49,99 EUR, y no hay ninguna API para clientes: ni ruta, ni claves,
       // ni forma de darla de alta. Comprobado con grep en todo el proyecto —

@@ -519,7 +519,7 @@ export default function AppNavWrapper() {
                         <FilaMenu href="/empresas/candidatos" label="Ver candidatos" title="Para empresas, ETT y agencias de colocación" icon="candidatos" tono={g.tono} activo={false} onClick={() => setMobileOpen(false)} />
                         <FilaMenu href="/empresas/alta" icon="empresa" tono={g.tono} activo={false} onClick={() => setMobileOpen(false)}
                           label={empresa === "aprobada" ? "Meter mi código" : empresa === "pendiente" ? "Alta en revisión" : "Alta de empresa"}
-                          title="Las empresas verificadas ven a los candidatos gratis" />
+                          title="Las empresas verificadas con el Plan Empresa ven a los candidatos" />
                       </>
                     )
                   )}

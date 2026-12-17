@@ -4,7 +4,8 @@
  * /empresas/alta — Dar de alta la empresa para ver candidatos, y meter el código.
  *
  * 21 nov 2026 (Michel): los candidatos solo los ven empresas, ETT y agencias de
- * colocación verificadas, y de momento gratis. Aquí se manda el alta, se ve cómo
+ * colocación verificadas (17 dic 2026: y con el Plan Empresa pagado; verificarse
+ * no cuesta nada). Aquí se manda el alta, se ve cómo
  * va (pendiente, aprobada, activa, rechazada) y se mete el código que llega al
  * correo de la empresa cuando Michel la aprueba (lib/empresas/verificacion.ts).
  */
@@ -128,7 +129,8 @@ export default function AltaEmpresaPage() {
       empresa={solicitud?.razonSocial} pestanas={estado === "activa"}>
       {!estado && (
         <div className="flex flex-wrap gap-2">
-          <Etiqueta tono="verde"><Check size={12} aria-hidden="true" />Gratis</Etiqueta>
+          <Etiqueta tono="verde"><Check size={12} aria-hidden="true" />Verificar no cuesta nada</Etiqueta>
+          <Etiqueta tono="cian"><Users size={12} aria-hidden="true" />Ver candidatos: con el Plan Empresa</Etiqueta>
           <Etiqueta tono="cian"><FileCheck2 size={12} aria-hidden="true" />Comprobamos el NIF</Etiqueta>
           <Etiqueta tono="cian"><Mail size={12} aria-hidden="true" />Código al correo de la empresa</Etiqueta>
         </div>
@@ -137,7 +139,7 @@ export default function AltaEmpresaPage() {
       {estado === "activa" && (
         <Estado tono="verde" Icono={BadgeCheck} titulo={`${solicitud!.razonSocial} está verificada`}>
           <p className="text-[13.5px]" style={{ color: "#a7b3c6" }}>
-            {solicitud!.tipo === "empresa" ? "Veis a los candidatos de vuestros sectores." : "Como ETT o agencia de colocación, veis todos los sectores."}
+            {solicitud!.tipo === "empresa" ? "Con el Plan Empresa, veis a los candidatos de vuestros sectores." : "Como ETT o agencia de colocación, con el Plan Empresa veis todos los sectores."}
           </p>
           <div className="grid sm:grid-cols-3 gap-2.5 pt-1">
             <Link href="/empresas/candidatos" className="boton-neon">Ver candidatos</Link>

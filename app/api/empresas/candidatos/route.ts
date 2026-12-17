@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getUsuario, correoSinVerificar } from "@/lib/auth-server";
-import { cuentaEmpresa, cupoDelMes, yaAbiertos } from "@/lib/empresas/cuenta";
+import { cuentaEmpresa, cupoDelMes, verificadaSinPago, yaAbiertos } from "@/lib/empresas/cuenta";
 import { candidatosVisibles, ordenarParaEmpresa, type FichaCandidato } from "@/lib/empresas/candidatos";
 import { NIVELES } from "@/lib/empresas/reglas";
 
@@ -57,8 +57,9 @@ export async function GET(req: NextRequest) {
   // Pagar el Plan Empresa ya no basta (21 nov 2026).
   const cuenta = await cuentaEmpresa(usuario).catch(() => null);
   if (!cuenta) {
-    // Ni se consulta la base: quien no es empresa verificada solo ve ejemplos.
-    return NextResponse.json({ candidatos: EJEMPLOS, ejemplos: true, esEmpresa: false, titular: false, cupo: null, pagina: 1, total: EJEMPLOS.length, alcance: null });
+    // Ni se consulta la base: quien no es empresa verificada (o lo es y aún no paga) solo ve ejemplos.
+    const pendientePago = await verificadaSinPago(usuario).catch(() => false);
+    return NextResponse.json({ candidatos: EJEMPLOS, ejemplos: true, pendientePago, esEmpresa: false, titular: false, cupo: null, pagina: 1, total: EJEMPLOS.length, alcance: null });
   }
 
   // LA VISIBILIDAD SE LEE DE user_cvs, QUE ES DONDE LA GUARDA EL CV.

@@ -89,7 +89,7 @@ export default function EquipoEmpresaPage() {
 
   if (fase === "cargando") return <AvisoContratacion titulo="Cargando tu equipo…" />;
   if (fase === "entrar") return <AvisoContratacion titulo="Entra con tu cuenta de empresa" enlace="/auth/login?redirect=%2Fempresas%2Fcandidatos" boton="Entrar" />;
-  if (fase === "plan") return <AvisoContratacion titulo="Para empresas verificadas" texto="Es gratis: comprobamos vuestro NIF y os mandamos un código." enlace="/empresas/alta" boton="Dar de alta mi empresa" />;
+  if (fase === "plan") return <AvisoContratacion titulo="Para empresas verificadas" texto="Con el Plan Empresa: comprobamos vuestro NIF y os mandamos un código." enlace="/empresas/alta" boton="Dar de alta mi empresa" />;
   if (!datos) return <AvisoContratacion titulo="No se pudo cargar tu equipo" texto="Prueba otra vez en un momento." />;
 
   const lleno = datos.usuarios.usados !== null && datos.usuarios.usados >= datos.usuarios.maximo;

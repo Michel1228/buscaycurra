@@ -8,10 +8,11 @@ import FondoOleaje from "@/components/FondoOleaje";
 // Cuánto incluye (4 nov 2026): cupo de candidatos al mes y personas con
 // acceso. Sale de lib/plan-limits.ts, lo mismo que aplica el servidor.
 //
-// GRATIS PARA EMPRESAS VERIFICADAS (21 nov 2026, Michel). Ver candidatos ya no
-// se paga con el Plan Empresa: es para empresas, ETT y agencias de colocación
-// que verificamos con su NIF (/empresas/alta). El cupo del mes queda como freno
-// contra quien quiera copiar la base, no como precio.
+// PLAN EMPRESA + VERIFICACIÓN (17 dic 2026, Michel). Ver candidatos es para
+// empresas, ETT y agencias de colocación que verificamos con su NIF
+// (/empresas/alta) y que tienen el Plan Empresa (49,99 €/mes); pagar, por sí
+// solo, no da acceso. Antes (21 nov) era gratis para las verificadas. El cupo
+// del mes queda como freno contra quien quiera copiar la base.
 const CANDIDATOS_MES = LIMITES_EMPRESA.candidatosMes;
 const PERSONAS = LIMITES_EMPRESA.usuarios;
 
@@ -23,11 +24,11 @@ export const revalidate = 3600;
 export const metadata: Metadata = {
   title: "Para Empresas — BuscayCurra | Accede a talento activo",
   description:
-    "Encuentra a gente que busca trabajo y ha pedido que las empresas la encuentren: nombre, contacto y CV completo. Gratis para empresas, ETT y agencias de colocación verificadas.",
+    "Encuentra a gente que busca trabajo y ha pedido que las empresas la encuentren: nombre, contacto y CV completo. Para empresas, ETT y agencias de colocación verificadas, con el Plan Empresa.",
   openGraph: {
     title: "BuscayCurra para Empresas — Talento real, sin intermediarios",
     description:
-      "Candidatos que han pedido que les encuentren, con su CV completo y contacto directo. Gratis para empresas verificadas.",
+      "Candidatos que han pedido que les encuentren, con su CV completo y contacto directo. Para empresas verificadas.",
     url: "https://buscaycurra.es/empresas",
     type: "website",
   },
@@ -58,8 +59,8 @@ const VENTAJAS: { Icon: LucideIcon; titulo: string; desc: string }[] = [
   },
   {
     Icon: Banknote,
-    titulo: "Gratis para empresas verificadas",
-    desc: `Sin cuota, sin coste por oferta ni por contacto, para hasta ${PERSONAS} personas de tu empresa. Comprobamos vuestro NIF y os mandamos un código.`,
+    titulo: "Plan Empresa: 49,99 €/mes",
+    desc: `Sin permanencia ni coste por oferta o por contacto, para hasta ${PERSONAS} personas de tu empresa. Antes comprobamos vuestro NIF y os mandamos un código.`,
   },
   {
     Icon: Zap,
@@ -89,7 +90,7 @@ const TESTIMONIOS: { nombre: string; ciudad?: string; puesto?: string; texto: st
 const FAQ_EMPRESAS = [
   {
     q: "¿Cuánto cuesta?",
-    a: "Nada. Ver candidatos es gratis para las empresas, ETT y agencias de colocación que verificamos. El Plan Empresa de pago es otra cosa: envíos de CV y Guzzi sin límite para quien busca trabajo, y no da acceso a los candidatos.",
+    a: "El Plan Empresa cuesta 49,99 €/mes, sin permanencia. Para ver a los candidatos, además, verificamos vuestra empresa: pagar, por sí solo, no da acceso. Mandarnos una oferta desde el formulario sigue siendo gratis.",
   },
   {
     q: "¿Cómo se verifica mi empresa?",
@@ -97,7 +98,7 @@ const FAQ_EMPRESAS = [
   },
   {
     q: "¿Necesito publicar una oferta para encontrar candidatos?",
-    a: "No. Ya verificada, ves directamente a los candidatos que han activado «Visible para empresas», y los buscas por ciudad y perfil sin esperar a que te escriban.",
+    a: "No. Con la empresa verificada y el Plan Empresa, ves directamente a los candidatos que han activado «Visible para empresas», y los buscas por ciudad y perfil sin esperar a que te escriban.",
   },
   {
     q: "¿Por qué solo veo candidatos de mi sector?",
@@ -163,7 +164,7 @@ export default function EmpresasLandingPage() {
               <span className="flex items-center gap-2 px-4 py-1.5 rounded-full text-[11px] font-medium"
                 style={{ background: "rgba(163,230,53,0.1)", border: "1px solid rgba(163,230,53,0.35)", color: "#d9f99d" }}>
                 <span className="w-1.5 h-1.5 rounded-full bg-current inline-block animate-pulse" />
-                Ver los perfiles es gratis
+                Solo empresas verificadas
               </span>
             </div>
 
@@ -195,7 +196,7 @@ export default function EmpresasLandingPage() {
               {[
                 // No se promete un numero de candidatos: seria mentir a
                 // quien se da de alta para esto.
-                { num: "0€", label: "Para empresas verificadas", color: "#22c55e" },
+                { num: "49,99€", label: "Al mes, sin permanencia", color: "#22c55e" },
                 { num: "NIF", label: "Comprobado en registros oficiales", color: "#f59e0b" },
                 { num: "CV", label: "Completo y con contacto", color: "#a855f7" },
               ].map(s => (
@@ -252,13 +253,14 @@ export default function EmpresasLandingPage() {
         {/* Precios para empresas */}
         <section className="py-16 px-6">
           <div className="max-w-3xl mx-auto text-center">
-            <h2 className="text-2xl md:text-4xl font-extrabold tracking-tight mb-2" style={{ color: "#f8fafc" }}>Gratis. Solo para empresas de verdad.</h2>
+            <h2 className="text-2xl md:text-4xl font-extrabold tracking-tight mb-2" style={{ color: "#f8fafc" }}>Plan Empresa. Solo para empresas de verdad.</h2>
             <p className="text-sm mb-10" style={{ color: "#8b98ad" }}>Comprobamos cada empresa antes de enseñarle un solo candidato</p>
             <div className="cristal tono-lima p-8" style={{ borderWidth: 2, borderColor: "rgba(163,230,53,0.5)" }}>
               <div className="flex items-baseline justify-center gap-1 mb-2">
-                <span className="text-5xl font-black texto-neon">0€</span>
+                <span className="text-5xl font-black texto-neon">49,99€</span>
+                <span className="text-sm" style={{ color: "#8b98ad" }}>/mes</span>
               </div>
-              <p className="text-xs mb-6" style={{ color: "#8b98ad" }}>Alta con vuestro NIF · Código al correo de la empresa</p>
+              <p className="text-xs mb-6" style={{ color: "#8b98ad" }}>Sin permanencia · Alta con vuestro NIF y código al correo de la empresa</p>
               <div className="grid sm:grid-cols-2 gap-2 text-left mb-8">
                 {[
                   "Los candidatos de tu sector, con nombre (ETT y agencias: todos)",
@@ -319,7 +321,7 @@ export default function EmpresasLandingPage() {
               <p className="text-sm leading-relaxed" style={{ color: "#94a3b8" }}>
                 Daos de alta con vuestro número de autorización o de agencia: lo comprobamos en el listado oficial.
                 Veis a los candidatos de todos los sectores, los mejores primero, y abrís el contacto y el CV completo de hasta {CANDIDATOS_MES} nuevos al mes —{" "}
-                <strong style={{ color: "#f1f5f9" }}>gratis, sin coste por candidato.</strong>
+                <strong style={{ color: "#f1f5f9" }}>con el Plan Empresa, sin coste por candidato.</strong>
               </p>
             </div>
             <Link href="/empresas/alta"
@@ -342,7 +344,7 @@ export default function EmpresasLandingPage() {
               <Link href="/empresas/candidatos"
                 className="text-sm font-semibold min-h-[48px] inline-flex items-center justify-center px-10 rounded-full transition hover:opacity-90"
                 style={{ background: "linear-gradient(180deg, #d9f99d, #a3e635 55%, #84cc16)", color: "#0b1406" }}>
-                Ver candidatos gratis →
+                Ver cómo son las fichas →
               </Link>
               <Link href="/empresas/publicar"
                 className="text-sm font-medium min-h-[48px] inline-flex items-center justify-center px-8 rounded-full transition hover:bg-white/[0.05]"

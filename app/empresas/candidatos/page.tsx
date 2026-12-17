@@ -11,6 +11,7 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { BadgeCheck, Briefcase, Building2, Lock, Mail, MapPin, MessagesSquare, Phone, Search, Unlock, Users } from "lucide-react";
 import { getSupabaseBrowser } from "@/lib/supabase-browser";
+import { isNativeIOS } from "@/lib/utils/platform";
 import { LIMITES_EMPRESA } from "@/lib/plan-limits";
 import { CifraGrande, Etiqueta } from "@/components/neon/Neon";
 import { AvatarPersona, AvisoContratacion, MarcoContratacion } from "@/components/empresas/AreaContratacion";
@@ -51,6 +52,10 @@ export default function CandidatosPage() {
   const [candidatos, setCandidatos] = useState<Candidato[]>([]);
   const [cargando, setCargando] = useState(true);
   const [esEmpresa, setEsEmpresa] = useState(false);
+  // Verificada pero sin el Plan Empresa (17 dic 2026): se le dice qué le falta.
+  const [pendientePago, setPendientePago] = useState(false);
+  const [iosNativo, setIosNativo] = useState(false);
+  useEffect(() => { setIosNativo(isNativeIOS()); }, []);
   const [cupo, setCupo] = useState<Cupo | null>(null);
   const [alcance, setAlcance] = useState<Alcance | null>(null);
   // Sin sesión la API responde 401: no es que no haya candidatos, es que hay que entrar.
@@ -86,9 +91,10 @@ export default function CandidatosPage() {
       if (userId) params.set("userId", userId);
       const res = await fetch(`/api/empresas/candidatos?${params}`);
       setNecesitaEntrar(res.status === 401);
-      const data = await res.json() as { candidatos: Candidato[]; esEmpresa: boolean; cupo?: { candidatos: Cupo } | null; alcance?: Alcance | null };
+      const data = await res.json() as { candidatos: Candidato[]; esEmpresa: boolean; pendientePago?: boolean; cupo?: { candidatos: Cupo } | null; alcance?: Alcance | null };
       setCandidatos(data.candidatos || []);
       setEsEmpresa(data.esEmpresa || false);
+      setPendientePago(!!data.pendientePago);
       setCupo(data.cupo?.candidatos ?? null);
       setAlcance(data.alcance ?? null);
       setPagina(p);
@@ -123,12 +129,25 @@ export default function CandidatosPage() {
       )}
 
       {/* Quien no es empresa verificada ve fichas de ejemplo, no candidatos reales (17 dic 2026). */}
-      {!esEmpresa && !cargando && (
+      {!esEmpresa && !cargando && pendientePago && (
+        <div className="cristal tono-cian p-5 flex flex-col sm:flex-row sm:items-center gap-4">
+          <span className="icono-circulo" style={{ width: 48, height: 48 }} aria-hidden="true"><BadgeCheck size={22} /></span>
+          <div className="flex-1 min-w-0">
+            <p className="text-[15px] font-bold" style={{ color: "#f1f5f9" }}>Tu empresa está verificada</p>
+            <p className="text-[13px]" style={{ color: "#a7b3c6" }}>
+              {iosNativo ? "Tu cuenta de empresa aún no está activa." : "Con el Plan Empresa verás a los candidatos de verdad, con nombre, contacto y CV."}
+            </p>
+          </div>
+          {/* En la app de iPhone no se enseñan precios ni enlaces de pago (normas de Apple). */}
+          {!iosNativo && <Link href="/precios" className="boton-neon shrink-0"><Building2 size={18} aria-hidden="true" /> Activar el Plan Empresa</Link>}
+        </div>
+      )}
+      {!esEmpresa && !cargando && !pendientePago && (
         <div className="cristal tono-cian p-5 flex flex-col sm:flex-row sm:items-center gap-4">
           <span className="icono-circulo" style={{ width: 48, height: 48 }} aria-hidden="true"><Lock size={22} /></span>
           <div className="flex-1 min-w-0">
             <p className="text-[15px] font-bold" style={{ color: "#f1f5f9" }}>Fichas de ejemplo</p>
-            <p className="text-[13px]" style={{ color: "#a7b3c6" }}>Así verás a los candidatos. Las empresas verificadas ven a los de verdad, con nombre, contacto y CV.</p>
+            <p className="text-[13px]" style={{ color: "#a7b3c6" }}>Así verás a los candidatos. Las empresas verificadas con el Plan Empresa ven a los de verdad, con nombre, contacto y CV.</p>
           </div>
           <Link href="/empresas/alta" className="boton-neon shrink-0"><Building2 size={18} aria-hidden="true" /> Dar de alta mi empresa</Link>
         </div>
@@ -248,6 +267,9 @@ export default function CandidatosPage() {
                       <p className="text-[11.5px] text-center" style={{ color: "var(--texto-tenue)" }}>Usa 1 de los {cupo?.maximo ?? LIMITES_EMPRESA.candidatosMes} del mes</p>
                     </>
                   )
+                ) : pendientePago ? (
+                  // Ya verificada: le falta el plan. En la app de iPhone no se enlaza a pagar (normas de Apple).
+                  iosNativo ? null : <Link href="/precios" className="boton-cristal tono-cian w-full"><Lock size={15} aria-hidden="true" />Activar el Plan Empresa</Link>
                 ) : (
                   <Link href="/empresas/alta" className="boton-cristal tono-cian w-full"><Lock size={15} aria-hidden="true" />Dar de alta mi empresa</Link>
                 )}

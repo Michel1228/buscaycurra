@@ -1,6 +1,7 @@
 # BuscayCurra: todo lo que ofrecemos (para quien lleva el marketing)
 
-> **Actualizado el 10 de diciembre de 2026.** Comprobado línea a línea contra el código y contra la web en
+> **Actualizado el 17 de diciembre de 2026** (empresas: desde el 18 dic, ver candidatos va con el Plan Empresa,
+> 49,99 €/mes, y la empresa verificada). Comprobado línea a línea contra el código y contra la web en
 > producción (buscaycurra.es). Si algo no está aquí, **no lo prometas** en un anuncio: pregunta a Michel.
 >
 > ¿Lo quieres en un solo mensaje para pegarlo en ChatGPT, Claude o WhatsApp? Está en
@@ -14,13 +15,13 @@
 manda tu currículum a las empresas por ti, aunque no hayan publicado ninguna oferta.** El asistente se llama
 **Guzzi** (un gusano verde). Funciona en **48 países** y está en **web, App Store y Google Play**.
 
-Y para las empresas es **gratis**: las que verificamos ven a gente que ha pedido que la encuentren, con su CV
-completo, su email y su teléfono.
+Y para las empresas, el **Plan Empresa (49,99 €/mes, sin permanencia)**: las que verificamos ven a gente que ha
+pedido que la encuentren, con su CV completo, su email y su teléfono. Dar de alta la empresa no cuesta nada.
 
 | | Quién es | Qué le vendemos | Cuánto paga |
 |---|---|---|---|
 | **Candidato** | Quien busca trabajo en España o quiere irse fuera | Que su CV llegue a más empresas, mejor hecho, y que llegue preparado a la entrevista | Gratis, o **Esencial 2,99 €/mes**, o Pro 9,99 €/mes |
-| **Empresa** | Bar, tienda, taller, almacén, residencia, ETT, agencia de colocación… | Candidatos que quieren que los encuentren, ordenados por hechos comprobables | **0 €** (empresas verificadas) |
+| **Empresa** | Bar, tienda, taller, almacén, residencia, ETT, agencia de colocación… | Candidatos que quieren que los encuentren, ordenados por hechos comprobables | **Plan Empresa 49,99 €/mes** (y verificada) |
 
 **Dónde estamos:** al principio. El objetivo inmediato es el **primer suscriptor de pago** y que **se den de alta
 las primeras empresas**. Las cifras de usuarios del día te las da Michel: no publiques cifras de usuarios ni de
@@ -45,9 +46,9 @@ candidatos.
 | Soporte prioritario | — | — | Sí |
 
 - **El que se vende es Esencial.** En los anuncios, el primer precio que se ve es siempre el de 2,99 €.
-- Hay un **Plan Empresa de 49,99 €/mes**, pero es para **quien busca trabajo** y manda muchísimos CV (200 al día y
-  Guzzi sin límite). **No da acceso a candidatos**: eso es gratis para las empresas verificadas. No lo anuncies
-  como «el plan para empresas».
+- El **Plan Empresa (49,99 €/mes)** es, desde el 17 dic 2026, **el plan de las empresas**: con él y con la empresa
+  verificada se ven los candidatos (ver la sección 3). **Pagar sin estar verificada no da acceso.** Lleva también
+  200 envíos de CV al día y Guzzi sin límite.
 - Ganchos de precio que funcionan: «unos diez céntimos al día»; «de 3 envíos al día a 15»; «de 7 a la semana a 100».
 - **Desde el 13 dic 2026, en todos los vídeos que venden Esencial se dice «por unos diez céntimos al día»** (decisión
   de Michel). Otras cuentas que valen: menos de medio céntimo la hora; unos 70 céntimos a la semana; si mandas los 100
@@ -101,10 +102,11 @@ candidatos.
 
 ---
 
-## 3. Para empresas, ETT y agencias de colocación: gratis
+## 3. Para empresas, ETT y agencias de colocación: Plan Empresa
 
 **Lo que reciben** (buscaycurra.es/empresas):
-- **0 €.** Sin cuota, sin coste por oferta y sin coste por contacto.
+- **49,99 €/mes, sin permanencia.** Sin coste por oferta ni por contacto. Verificarse no cuesta nada, y pagar sin
+  estar verificada no da acceso: hacen falta las dos cosas.
 - **Candidatos que han pedido que los encuentren.** Solo salen quienes activan «Visible para empresas». No hace
   falta publicar una oferta: buscas por ciudad y perfil.
 - **Los mejores, primero.** Salen antes quienes tienen **cartas de recomendación confirmadas por quien las firmó** y
@@ -145,7 +147,7 @@ protección de datos y así el candidato sabe quién le ve.
 6. **Sabes qué pasó con cada CV:** si llegó, si rebotó y si lo abrieron.
 
 **Para la empresa**
-1. **Gratis** para empresas verificadas.
+1. **Un precio fijo:** 49,99 €/mes, sin permanencia y sin coste por contacto.
 2. **Candidatos que quieren que los encuentren**, no CV que te llueven sin haberlos pedido.
 3. **Ordenados por hechos** (recomendaciones confirmadas por quien las firmó), no por una IA.
 4. **Su entrevista de su sector, ya escrita**, y la valoran ellos.
@@ -158,7 +160,9 @@ protección de datos y así el candidato sabe quién le ve.
 | ❌ No digas | ✅ Di | Por qué |
 |---|---|---|
 | «Encontrarás trabajo», «te llamarán» | «Tu CV llega a más empresas», «llega mejor preparado» | Mandamos candidaturas; no contratamos |
-| Precios de InfoJobs, LinkedIn, Indeed o una ETT; «mejor que InfoJobs» | «Gratis para tu empresa», «sin pagar nada» | Publicidad comparativa sin poder probarla = Ley de Competencia Desleal |
+| Precios de InfoJobs, LinkedIn, Indeed o una ETT; «mejor que InfoJobs» | «49,99 € al mes, sin permanencia», «sin coste por contacto» | Publicidad comparativa sin poder probarla = Ley de Competencia Desleal |
+| «Gratis para empresas», «ver candidatos gratis» | «Dar de alta tu empresa no cuesta nada» | Desde el 18 dic 2026, ver candidatos va con el Plan Empresa |
+| «Guzzi te ahorra dinero» | Lo que hace, sin cifras de ahorro | No está medido |
 | «Menos que un café» | «Unos diez céntimos al día» | Es falso: un café cuesta más de 1,50 € |
 | «Miles de candidatos», cifras de usuarios | «Gente que ha pedido que la encuentres» | No hay que inflar nada |
 | Más de 30.000 ofertas en España / 1,5 millones en total, si cambian | Esas dos cifras, tal cual | Las comprueba la app cada mañana contra la base de datos |
@@ -186,7 +190,7 @@ Además: las cadenas grandes (Mercadona, Zara…) solo dan el correo corporativo
   Michel te comparte la carpeta de Drive: cada vídeo lleva su **«- 4 redes.txt»** con el texto para Instagram y
   Facebook, TikTok y LinkedIn.
 - **Campaña de diciembre:** la mitad venden una ventaja de Esencial, 3 de cada 8 son **para empresas** (alta
-  gratis) y hay especiales de Navidad.
+  verificada; desde el 18 dic, ver candidatos va con el Plan Empresa) y hay especiales de Navidad.
 - **Todos acaban con «Comenta PALABRA y te mandamos el enlace».** Hace falta una **respuesta automática por mensaje
   directo** en Instagram y Facebook para estas palabras:
 
