@@ -8,6 +8,7 @@ import { servicioOficial } from "@/lib/job-search/fuente-oficial";
 import { ofertasParecidas, slug } from "@/lib/job-search/ofertas-parecidas";
 import { DATOS } from "@/lib/datos-reales";
 import { sueldoVisible } from "@/lib/sueldo-visible";
+import { sueldoDudoso, TEXTO_SUELDO_DUDOSO, descripcionDeOtroPuesto, AVISO_DESCRIPCION } from "@/lib/ficha-oferta";
 import FondoOleaje from "@/components/FondoOleaje";
 import MedirFicha from "@/components/MedirFicha";
 import { esOfertaDePortal } from "@/lib/job-search/portales-empleo";
@@ -175,7 +176,8 @@ export default async function OfertaPublicaPage({
 
           <div className="flex flex-wrap gap-4 mb-5 text-sm" style={{ color: "#94a3b8" }}>
             <span>{row.city}</span>
-            {sueldo && <span>{sueldoVisible(sueldo, row.country)}</span>}
+            {/* Sueldo imposible de Adzuna: sin cifra (lib/ficha-oferta.ts, 17 dic 2026) */}
+            {sueldo && <span>{sueldoDudoso(sueldo, row.sourceName) ? TEXTO_SUELDO_DUDOSO : sueldoVisible(sueldo, row.country)}</span>}
             {row.createdAt && (
               <span>📅 {new Date(row.createdAt).toLocaleDateString("es-ES")}</span>
             )}
@@ -194,6 +196,12 @@ export default async function OfertaPublicaPage({
           {row.description && (
             <div className="mt-4 pt-4" style={{ borderTop: "1px solid rgba(148,163,184,0.14)" }}>
               <h2 className="text-sm font-semibold mb-3" style={{ color: "#f1f5f9" }}>Descripción</h2>
+              {descripcionDeOtroPuesto(row.title, row.description) && (
+                <p className="text-xs mb-3 rounded-lg px-3 py-2" role="note"
+                  style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.3)", color: "#fbbf24" }}>
+                  ⚠️ {AVISO_DESCRIPCION}
+                </p>
+              )}
               <div className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: "#94a3b8" }}>
                 {row.description}
               </div>

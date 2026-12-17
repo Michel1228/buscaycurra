@@ -13,6 +13,7 @@ import { confirmarEnvioADireccion } from "@/lib/confirmar-direccion";
 import { servicioOficial } from "@/lib/job-search/fuente-oficial";
 import { ciudadParaBuscarEmpresa } from "@/lib/job-search/ciudad-oferta";
 import { senalesDeEstafa } from "@/lib/job-search/senales-estafa";
+import { sueldoDudoso, TEXTO_SUELDO_DUDOSO, descripcionDeOtroPuesto, AVISO_DESCRIPCION } from "@/lib/ficha-oferta";
 import { esOfertaDePortal, AVISO_PORTAL } from "@/lib/job-search/portales-empleo";
 import { marcaDeOferta, fechaCorta, type MarcaEnvio } from "@/lib/cv-sender/marca-envio";
 import { misEnvios, olvidarMisEnvios } from "@/lib/cv-sender/mis-envios-cliente";
@@ -329,7 +330,8 @@ export default function OfertaDetalleClient({ oferta: ofertaInicial }: { oferta:
           {oferta.salario && (
             <span className="flex items-center gap-1.5">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-              {oferta.salario}
+              {/* Sueldo imposible de Adzuna: sin cifra (lib/ficha-oferta.ts, 17 dic 2026) */}
+              {sueldoDudoso(oferta.salario, oferta.fuente) ? TEXTO_SUELDO_DUDOSO : oferta.salario}
             </span>
           )}
           {oferta.fecha && (
@@ -493,6 +495,12 @@ export default function OfertaDetalleClient({ oferta: ofertaInicial }: { oferta:
             <h2 className="text-sm font-semibold mb-3 flex items-center gap-1.5" style={{ color: "#f1f5f9" }}>
               <ClipboardList size={14} />Descripción
             </h2>
+            {descripcionDeOtroPuesto(oferta.titulo, oferta.descripcion) && (
+              <p className="text-xs mb-3 rounded-lg px-3 py-2" role="note"
+                style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.3)", color: "#fbbf24" }}>
+                ⚠️ {AVISO_DESCRIPCION}
+              </p>
+            )}
             <div
               className="prose prose-invert prose-sm max-w-none text-sm leading-relaxed whitespace-pre-wrap"
               style={{ color: "#94a3b8" }}>
