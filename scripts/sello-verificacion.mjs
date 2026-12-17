@@ -1161,6 +1161,30 @@ test("a las empresas se les vende lo que hay y su oferta se guarda", () => {
   if (malos.length) console.log(`     ↳ ${malos.join(" · ")}`);
   return malos.length === 0;
 });
+
+// GUZZI REDACTA LA OFERTA CON LA EMPRESA (piloto, 17 dic 2026). Va detrás de un
+// interruptor, no guarda nada (la ficha vive en el navegador hasta que la empresa
+// manda el formulario), al modelo no va ningún dato de candidatos y lo que
+// discrimina (edad, sexo, aspecto…) no pasa a la ficha.
+test("Guzzi redacta la oferta: piloto con interruptor, sin guardar nada y sin requisitos que discriminan", () => {
+  const ruta = leerFuente("app/api/empresas/oferta-guzzi/route.ts");
+  const ficha = leerFuente("lib/empresas/borrador-oferta.ts");
+  const publicar = leerFuente("app/api/empresas/publicar/route.ts");
+  const checks = {
+    "sin GUZZI_EMPRESAS_MVP=1 no existe para nadie": ruta.includes('if (process.env.GUZZI_EMPRESAS_MVP !== "1") return false;')
+      && /if \(!enPiloto\(u\)\) return NextResponse\.json\(\{ error: "No disponible" \}, \{ status: 404 \}\)/.test(ruta),
+    "pide sesión, correo verificado y tiene tope": ruta.includes("await correoSinVerificar(req)") && ruta.includes("status: 401") && ruta.includes('checkUserRateLimit("oferta-guzzi"'),
+    "no guarda nada ni toca candidatos": !/getPool|INSERT|UPDATE|candidatos/.test(ruta.replace(/^\s*(\/\/|\*).*$/gm, "")),
+    "no se inventa: lo dicen las instrucciones y lo que falta queda sin indicar": ruta.includes("No inventes nada") && ruta.includes("No deduzcas el municipio de un código postal"),
+    "la ficha quita lo que discrimina": /const tema = c === "tareas" \? null : noSePuedePedir\(x\);/.test(ficha) && /\["la edad",/.test(ficha) && /\["el sexo",/.test(ficha),
+    "«mayor de edad» y «trabajos en altura» sí se pueden pedir": ficha.includes("mayor(es)? de edad") && !/\\baltura\\b\|/.test(ficha),
+    "la oferta se manda una sola vez aunque se pulse dos": publicar.includes("pg_advisory_xact_lock(hashtext($1))") && publicar.includes("interval '10 minutes'")
+      && publicar.indexOf("if (repetida)") < publicar.indexOf("sendOfertaEmpresaAvisoEmail("),
+  };
+  const malos = Object.entries(checks).filter(([, ok]) => !ok).map(([k]) => k);
+  if (malos.length) console.log(`     ↳ ${malos.join(" · ")}`);
+  return malos.length === 0;
+});
 // Del 12 al 17 oct 2026 la sugerencia de curso se repetía cada 3 horas a las
 // mismas personas (42 veces): una fila de user_cvs con user_id "test" hacía
 // fallar la lectura de lo ya sugerido y el error se tomaba por "nada".
@@ -3074,6 +3098,7 @@ const RUTAS_SIN_CORREO_VERIFICADO = {
     "cv/descargar GET", "cv/lista GET", "cv/lista POST" /* leer un CV por id */, "cv/obtener GET",
     "cv/pdf-template GET", // baja el PDF ya hecho por su id; hacerlo (POST) es acción
     "empresas/alta GET", "perfil/puntuacion GET", // cómo va el alta de su empresa y su propia puntuación (21 nov 2026)
+    "empresas/oferta-guzzi GET", // solo dice si le sale el redactor de ofertas del piloto; redactar (POST) sí lo exige (17 dic 2026)
     "cv-sender/envio GET", // ver uno de sus envíos, con la carta y el CV (21 nov 2026)
     "dashboard GET", "empresas/zona GET", "empresas/zona POST", "entrevistas/empresa GET", "entrevistas/sector GET", "ett/search POST",
     "gusi/conversations/[id] GET", "gusi/conversations GET", "gusi/cv GET",

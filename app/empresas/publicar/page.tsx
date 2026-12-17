@@ -9,6 +9,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Building2, Check, Mail, PartyPopper, FileText, Rocket, AlertTriangle, Briefcase } from "lucide-react";
 import FondoOleaje from "@/components/FondoOleaje";
+import GuzziOferta, { olvidarBorrador } from "@/components/empresas/GuzziOferta";
 
 const SECTORES = [
   "Hostelería y turismo", "Construcción", "Tecnología", "Sanidad",
@@ -32,6 +33,20 @@ export default function PublicarOfertaPage() {
   const [enviando, setEnviando] = useState(false);
   const [exito, setExito] = useState(false);
   const [error, setError] = useState("");
+  // Para empezar una ficha de Guzzi nueva cuando se ha mandado la anterior.
+  const [vuelta, setVuelta] = useState(0);
+
+  // Lo que Guzzi ha rellenado pasa al formulario. Solo lo que tiene valor:
+  // lo que la empresa haya escrito a mano en un campo vacío de la ficha se queda.
+  const aplicarGuzzi = (c: { titulo: string; ciudad: string; sector: string; jornada: string; salario: string; descripcion: string; requisitos: string }) => {
+    if (c.titulo) setTitulo(c.titulo);
+    if (c.ciudad) setCiudad(c.ciudad);
+    if (c.sector) setSector(c.sector);
+    if (c.jornada) setJornada(c.jornada);
+    if (c.salario) setSalario(c.salario);
+    if (c.descripcion) setDescripcion(c.descripcion);
+    if (c.requisitos) setRequisitos(c.requisitos);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -59,6 +74,7 @@ export default function PublicarOfertaPage() {
       const data = await res.json() as { success?: boolean; error?: string };
       if (!res.ok || data.error) throw new Error(data.error || "Error al publicar");
       setExito(true);
+      olvidarBorrador(); setVuelta((v) => v + 1);
       setEmpresa(""); setEmailEmpresa(""); setWebEmpresa("");
       setTitulo(""); setSector(""); setCiudad(""); setJornada("");
       setSalario(""); setDescripcion(""); setRequisitos("");
@@ -109,6 +125,8 @@ export default function PublicarOfertaPage() {
             </button>
           </div>
         ) : (
+          <div className="space-y-6">
+          <GuzziOferta key={vuelta} alAplicar={aplicarGuzzi} />
           <form onSubmit={handleSubmit} className="space-y-6">
             {/* Datos de la empresa */}
             <div className="card-game p-6">
@@ -214,6 +232,7 @@ export default function PublicarOfertaPage() {
               La revisamos antes de publicarla y te contestamos por correo. Sin coste.
             </p>
           </form>
+          </div>
         )}
 
         {/* Link back */}

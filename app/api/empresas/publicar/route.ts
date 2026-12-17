@@ -92,12 +92,39 @@ export async function POST(request: NextRequest) {
       descripcion: body.descripcion?.trim() || null,
       requisitos: body.requisitos?.trim().slice(0, 3000) || null,
     };
-    const { rows } = await pool.query<{ id: string }>(
-      `INSERT INTO oferta_empresa (user_id, empresa, email_empresa, web_empresa, titulo, sector, ciudad, jornada, salario, descripcion, requisitos)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
-      [userId, oferta.empresa, oferta.emailEmpresa, oferta.webEmpresa, oferta.titulo, oferta.sector, oferta.ciudad,
-        oferta.jornada, oferta.salario, oferta.descripcion, oferta.requisitos]
-    );
+    // UNA SOLA VEZ AUNQUE SE PULSE DOS VECES (17 dic 2026). Con la empresa
+    // bloqueada, la misma oferta mandada hace menos de 10 minutos no se guarda
+    // otra vez ni vuelve a avisar al equipo.
+    const conexion = await pool.connect();
+    let rows: { id: string }[] = [];
+    let repetida = false;
+    try {
+      await conexion.query("BEGIN");
+      await conexion.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`oferta_empresa:${userId}`]);
+      const ya = await conexion.query<{ id: string }>(
+        `SELECT id FROM oferta_empresa WHERE user_id = $1 AND titulo = $2 AND ciudad = $3 AND COALESCE(descripcion, '') = COALESCE($4, '')
+           AND creada_en > now() - interval '10 minutes' LIMIT 1`,
+        [userId, oferta.titulo, oferta.ciudad, oferta.descripcion]
+      );
+      repetida = ya.rows.length > 0;
+      if (!repetida) {
+        ({ rows } = await conexion.query<{ id: string }>(
+          `INSERT INTO oferta_empresa (user_id, empresa, email_empresa, web_empresa, titulo, sector, ciudad, jornada, salario, descripcion, requisitos)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+          [userId, oferta.empresa, oferta.emailEmpresa, oferta.webEmpresa, oferta.titulo, oferta.sector, oferta.ciudad,
+            oferta.jornada, oferta.salario, oferta.descripcion, oferta.requisitos]
+        ));
+      }
+      await conexion.query("COMMIT");
+    } catch (e) {
+      await conexion.query("ROLLBACK").catch(() => {});
+      throw e;
+    } finally {
+      conexion.release();
+    }
+    if (repetida) {
+      return NextResponse.json({ success: true, message: `Oferta recibida. La revisamos y te contestamos a ${oferta.emailEmpresa}.` }, { status: 201 });
+    }
 
     // El aviso al equipo. Si no sale, la oferta queda guardada igual.
     const admins = (process.env.ADMIN_EMAILS || process.env.NEXT_PUBLIC_ADMIN_EMAIL || "")

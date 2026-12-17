@@ -15,6 +15,8 @@ interface VoiceRecorderProps {
   placeholder?: string;
   /** Se avisa al abrir el micrófono: quien habla por el altavoz tiene que callarse. */
   alEscuchar?: () => void;
+  /** El texto del botón del micrófono (en las entrevistas, «Responder con voz»). */
+  textoBoton?: string;
 }
 
 export default function VoiceRecorder({
@@ -23,6 +25,7 @@ export default function VoiceRecorder({
   disabled = false,
   placeholder = "Escribe tu respuesta aquí...",
   alEscuchar,
+  textoBoton = "Responder con voz",
 }: VoiceRecorderProps) {
   const [escuchando, setEscuchando] = useState(false);
 
@@ -278,7 +281,7 @@ export default function VoiceRecorder({
                 Escuchando... (pulsa para parar)
               </>
             ) : (
-              <>Responder con voz</>
+              <>{textoBoton}</>
             )}
           </button>
           {errorVoz && (
