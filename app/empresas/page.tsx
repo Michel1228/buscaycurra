@@ -117,7 +117,7 @@ const FAQ_EMPRESAS = [
   },
   {
     q: "¿Cuántos candidatos hay?",
-    a: "Los que han activado «Visible para empresas» en su CV. Antes de darte de alta puedes ver sus fichas sin nombre (puesto, ciudad y aptitudes) en el portal de candidatos, y así sabes si hay lo que buscas.",
+    a: "Los que han activado «Visible para empresas» en su CV. Solo los ven las empresas verificadas; antes de darte de alta puedes ver fichas de ejemplo en el portal de candidatos, para saber cómo los verás.",
   },
   {
     q: "¿Funcionáis solo en España?",
@@ -337,7 +337,7 @@ export default function EmpresasLandingPage() {
               Empieza a contratar diferente
             </h2>
             <p className="text-sm mb-2" style={{ color: "#22c55e" }}>Candidatos reales que han pedido que les encuentren.</p>
-            <p className="text-xs mb-8" style={{ color: "#8b98ad" }}>Mira sus perfiles sin nombre antes de darte de alta.</p>
+            <p className="text-xs mb-8" style={{ color: "#8b98ad" }}>Mira cómo son las fichas antes de darte de alta.</p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <Link href="/empresas/candidatos"
                 className="text-sm font-semibold min-h-[48px] inline-flex items-center justify-center px-10 rounded-full transition hover:opacity-90"

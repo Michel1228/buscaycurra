@@ -122,13 +122,13 @@ export default function CandidatosPage() {
         </section>
       )}
 
-      {/* Quien no es empresa verificada ve perfiles sin nombre. */}
+      {/* Quien no es empresa verificada ve fichas de ejemplo, no candidatos reales (17 dic 2026). */}
       {!esEmpresa && !cargando && (
         <div className="cristal tono-cian p-5 flex flex-col sm:flex-row sm:items-center gap-4">
           <span className="icono-circulo" style={{ width: 48, height: 48 }} aria-hidden="true"><Lock size={22} /></span>
           <div className="flex-1 min-w-0">
-            <p className="text-[15px] font-bold" style={{ color: "#f1f5f9" }}>Perfiles sin nombre</p>
-            <p className="text-[13px]" style={{ color: "#a7b3c6" }}>Las empresas verificadas ven nombre, contacto y CV. Gratis.</p>
+            <p className="text-[15px] font-bold" style={{ color: "#f1f5f9" }}>Fichas de ejemplo</p>
+            <p className="text-[13px]" style={{ color: "#a7b3c6" }}>Así verás a los candidatos. Las empresas verificadas ven a los de verdad, con nombre, contacto y CV.</p>
           </div>
           <Link href="/empresas/alta" className="boton-neon shrink-0"><Building2 size={18} aria-hidden="true" /> Dar de alta mi empresa</Link>
         </div>
@@ -249,7 +249,7 @@ export default function CandidatosPage() {
                     </>
                   )
                 ) : (
-                  <Link href="/empresas/alta" className="boton-cristal tono-cian w-full"><Lock size={15} aria-hidden="true" />Ver contacto</Link>
+                  <Link href="/empresas/alta" className="boton-cristal tono-cian w-full"><Lock size={15} aria-hidden="true" />Dar de alta mi empresa</Link>
                 )}
               </div>
             </article>

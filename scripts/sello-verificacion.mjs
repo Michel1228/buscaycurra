@@ -915,8 +915,9 @@ test("las empresas ven a los candidatos visibles y solo ellas saben quién es ca
   const lib = leerFuente("lib/empresas/candidatos.ts");
   const checks = {
     "el portal lee la visibilidad de user_cvs": lib.includes("uc.visible_empresas = true") && api.includes("candidatosVisibles(") && !api.includes('.from("profiles")'),
-    "quien no es empresa no recibe ni el nombre ni el identificador del CV":
-      api.includes("id: esEmpresa ? c.id :") && /nombre: esEmpresa \?[^\n]*: "Candidato"/.test(api),
+    // 17 dic 2026: quien no es empresa verificada ya no ve fichas reales sin nombre, sino ejemplos inventados.
+    "quien no es empresa solo recibe fichas de ejemplo, sin consultar candidatos reales":
+      /if \(!cuenta\) \{[\s\S]{0,200}candidatos: EJEMPLOS/.test(api) && api.indexOf("candidatos: EJEMPLOS") < api.indexOf("candidatosVisibles("),
     "buscar por correo o teléfono no delata a nadie": lib.includes("(uc.form_data - 'email' - 'telefono'"),
     "el CV completo sale de user_cvs": talento.includes("candidatoVisible(id)") && lib.includes("FROM user_cvs") && !talento.includes('.from("cvs")'),
     // Desde el 4 nov 2026 el Plan Empresa se mira con cuentaEmpresa (el propio
@@ -1019,9 +1020,11 @@ test("solo las empresas verificadas ven candidatos, y cada una los de su alcance
     "solo cuenta una empresa activa (con el código metido)": /WHERE user_id = \$1 AND estado = 'activa'/.test(verif),
     "del código solo se guarda la huella, caduca y tiene intentos": verif.includes("codigo_hash") && !/\bcodigo\s+TEXT\b/.test(verif)
       && verif.includes("timingSafeEqual") && verif.includes("INTENTOS_CODIGO") && verif.includes("codigo_caduca < now()"),
+    // 17 dic 2026: antes, sin secreto se firmaba con la palabra fija "empresa", que está en este repositorio público.
+    "el código no se firma con una palabra fija": !/createHmac\("sha256", [^)]*\|\| *"/.test(verif) && verif.includes("if (!secreto) throw"),
     "un NIF, una sola cuenta verificada": verif.includes("ON empresa_verificacion (nif) WHERE estado IN ('aprobada', 'activa')"),
     "la lista aplica el alcance y la valoración es solo para empresas": api.includes("ordenarParaEmpresa(todos, cuenta.alcance)")
-      && api.includes("puntuacion: esEmpresa ? c.puntuacion.total : null") && api.includes("referencias: esEmpresa ? c.referencias : 0"),
+      && api.indexOf("if (!cuenta)") < api.indexOf("puntuacion: c.puntuacion.total"),
     "el CV completo mira el sector antes de gastar cupo": talento.includes("puedeVer(cuenta.alcance, ficha.sectores)")
       && talento.indexOf("puedeVer(cuenta.alcance") < talento.indexOf("abrirCandidato(cuenta.empresaId"),
     "solo se invita a quien se puede ver": invitar.includes("puedeVer(cuenta.alcance, ficha.sectores)"),

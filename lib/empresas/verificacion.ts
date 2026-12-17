@@ -211,7 +211,10 @@ export const normalizarCodigo = (c: string) => String(c || "").toUpperCase().rep
 
 function huella(id: string, codigo: string): string {
   const secreto = process.env.ALERTS_SECRET || process.env.ADMIN_SECRET || "";
-  return createHmac("sha256", secreto || "empresa").update(`empresa-codigo:${id}:${normalizarCodigo(codigo)}`).digest("hex");
+  // Sin respaldo fijo (17 dic 2026): firmar con una palabra que está en un repositorio
+  // público no protege nada. Si falta el secreto, se para aquí con un error claro.
+  if (!secreto) throw new Error("Falta ALERTS_SECRET o ADMIN_SECRET para firmar el código de empresa");
+  return createHmac("sha256", secreto).update(`empresa-codigo:${id}:${normalizarCodigo(codigo)}`).digest("hex");
 }
 
 /**

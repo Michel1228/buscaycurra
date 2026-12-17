@@ -15,6 +15,24 @@ function aptitudesDe(v: unknown): string[] {
   return l.filter(Boolean).slice(0, 4);
 }
 
+/**
+ * FICHAS DE EJEMPLO para quien no es empresa verificada (17 dic 2026). Antes
+ * veía fichas reales sin nombre (puesto, ciudad y aptitudes), pero la casilla
+ * del candidato dice que le verán «empresas verificadas», y pagar el plan no
+ * acredita a nadie. Así ve cómo será, sin datos de nadie.
+ */
+const EJEMPLOS = [
+  ["Mozo de almacén", "Madrid", ["Carretilla elevadora", "Preparación de pedidos", "Turnos rotativos"]],
+  ["Camarera de sala", "Valencia", ["Atención al cliente", "Bandeja", "Caja"]],
+  ["Auxiliar de limpieza", "Sevilla", ["Limpieza de oficinas", "Productos químicos", "Mañanas"]],
+  ["Repartidor", "Barcelona", ["Carné B", "Furgoneta", "Rutas urbanas"]],
+  ["Dependienta", "Zaragoza", ["Reposición", "Caja", "Escaparates"]],
+  ["Ayudante de cocina", "Málaga", ["Manipulador de alimentos", "Cocina fría", "Fines de semana"]],
+].map(([puesto, ciudad, aptitudes], i) => ({
+  id: `ejemplo-${i + 1}`, nombre: "Ficha de ejemplo", ciudad, puesto, aptitudes, ejemplo: true,
+  email: null, telefono: null, abierto: false, referencias: 0, puntuacion: null, nivel: null, updatedAt: null,
+}));
+
 function puestoDe(cv: Record<string, unknown>): string {
   const exp = Array.isArray(cv.experiencia) ? cv.experiencia : [];
   return texto(cv.subtitulo) || texto((exp[0] as { puesto?: string } | undefined)?.puesto);
@@ -38,7 +56,10 @@ export async function GET(req: NextRequest) {
   // Empresa verificada y activa: la suya o la que le ha dado acceso (lib/empresas/cuenta.ts).
   // Pagar el Plan Empresa ya no basta (21 nov 2026).
   const cuenta = await cuentaEmpresa(usuario).catch(() => null);
-  const esEmpresa = !!cuenta;
+  if (!cuenta) {
+    // Ni se consulta la base: quien no es empresa verificada solo ve ejemplos.
+    return NextResponse.json({ candidatos: EJEMPLOS, ejemplos: true, esEmpresa: false, titular: false, cupo: null, pagina: 1, total: EJEMPLOS.length, alcance: null });
+  }
 
   // LA VISIBILIDAD SE LEE DE user_cvs, QUE ES DONDE LA GUARDA EL CV.
   //
@@ -52,42 +73,37 @@ export async function GET(req: NextRequest) {
     const todos = await candidatosVisibles({ ciudad, q: keyword });
 
     // Una empresa verificada ve los de su alcance (su sector; ETT y agencias,
-    // todos), de más puntuación a menos. Los demás ven fichas sin nombre (puesto,
-    // ciudad y aptitudes), por orden de actualización y sin puntuación ni
-    // referencias: saben que hay gente, pero la valoración es solo para empresas.
-    const lista: FichaCandidato[] = cuenta
-      ? ordenarParaEmpresa(todos, cuenta.alcance)
-      : [...todos].sort((a, b) => +new Date(b.actualizado) - +new Date(a.actualizado));
+    // todos), de más puntuación a menos.
+    const lista: FichaCandidato[] = ordenarParaEmpresa(todos, cuenta.alcance);
     const pagina = lista.slice(offset, offset + POR_PAGINA);
 
     // EL CONTACTO, SOLO DE LOS YA ABIERTOS (4 nov 2026). Abrir uno gasta cupo
     // del mes (/talento/[id]); si la lista diera el correo y el teléfono de
     // todos, el cupo no serviría de nada.
-    const abiertos = cuenta ? await yaAbiertos(cuenta.empresaId, pagina.map((c) => c.id)) : new Set<string>();
-    const candidatos = pagina.map((c, i) => {
+    const abiertos = await yaAbiertos(cuenta.empresaId, pagina.map((c) => c.id));
+    const candidatos = pagina.map((c) => {
       const cv = c.cv;
       const abierto = abiertos.has(c.id);
       return {
-        id: esEmpresa ? c.id : String(offset + i),
-        nombre: esEmpresa ? [texto(cv.nombre), texto(cv.apellidos)].filter(Boolean).join(" ") : "Candidato",
+        id: c.id,
+        nombre: [texto(cv.nombre), texto(cv.apellidos)].filter(Boolean).join(" "),
         ciudad: texto(cv.ciudad) || "España",
         puesto: puestoDe(cv),
         aptitudes: aptitudesDe(cv.aptitudes),
         email: abierto ? texto(cv.email) || null : null,
         telefono: abierto ? texto(cv.telefono) || null : null,
         abierto,
-        // La valoración, solo para empresas verificadas.
-        referencias: esEmpresa ? c.referencias : 0,
-        puntuacion: esEmpresa ? c.puntuacion.total : null,
-        nivel: esEmpresa ? NIVELES[c.puntuacion.nivel] : null,
+        referencias: c.referencias,
+        puntuacion: c.puntuacion.total,
+        nivel: NIVELES[c.puntuacion.nivel],
         updatedAt: c.actualizado,
       };
     });
 
-    const cupo = cuenta ? await cupoDelMes(cuenta.empresaId) : null;
+    const cupo = await cupoDelMes(cuenta.empresaId);
     return NextResponse.json({
-      candidatos, esEmpresa, titular: !!cuenta?.titular, cupo, pagina: page, total: lista.length,
-      alcance: cuenta ? { ...cuenta.alcance, razonSocial: cuenta.razonSocial } : null,
+      candidatos, esEmpresa: true, titular: !!cuenta.titular, cupo, pagina: page, total: lista.length,
+      alcance: { ...cuenta.alcance, razonSocial: cuenta.razonSocial },
     });
   } catch (error) {
     console.error("[empresas/candidatos] Error:", error);
