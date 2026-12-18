@@ -347,17 +347,13 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
     setMensajes(prev => [...prev, { role, text, action, company, jobs }]);
   };
 
-  // Llamar a Guzzi (18 dic 2026): al colgar, lo hablado y las ofertas se quedan en el chat.
+  // Llamar a Guzzi (18 dic 2026): lo hablado y las ofertas se van escribiendo en el chat
+  // mientras se habla, como en la voz de Meta AI.
   const llamada = usarLlamadaGuzzi({
-    alAcabar: ({ turnos, segundos, ofertas }) => {
-      if (!turnos.length && !ofertas.length) return;
-      setMensajes(prev => [
-        ...prev,
-        { role: "gusi", text: `**Llamada con Guzzi** · ${reloj(segundos)}` },
-        ...turnos.map((t): Mensaje => ({ role: t.quien === "tu" ? "user" : "gusi", text: t.texto })),
-        ...(ofertas.length ? [{ role: "gusi" as const, text: "Las ofertas que hemos visto en la llamada:", jobs: ofertas }] : []),
-      ]);
-    },
+    alConectar: () => addMsg("gusi", "**Llamada con Guzzi**: lo que hablemos se va escribiendo aquí."),
+    alTurno: (t) => addMsg(t.quien === "tu" ? "user" : "gusi", t.texto),
+    alOfertas: (ofertas) => setMensajes(prev => [...prev, { role: "gusi", text: "Ofertas de la llamada:", jobs: ofertas }]),
+    alAcabar: ({ segundos }) => { if (segundos > 0) addMsg("gusi", `**Llamada terminada** · ${reloj(segundos)}`); },
     alNoPoder: (texto, ventajas) => addMsg("gusi", texto, ventajas ? `ventajas_esencial:${ventajas}` : undefined),
   });
   // Si la llamada se corta o no se puede hacer, el porqué queda escrito en el chat.

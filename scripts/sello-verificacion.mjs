@@ -2033,6 +2033,16 @@ test("llamar a Guzzi: silenciar corta el micro y colgar devuelve los minutos", (
   return voz.includes("t.enabled = !si") && voz.includes("audioStreamEnd")
     && pantalla.includes('"Silenciar"') && pantalla.includes(">Colgar<") && pantalla.includes('accion: "colgar"');
 });
+// Con la estructura de la voz de Meta AI, la que Michel toma de modelo (18 dic 2026).
+test("llamar a Guzzi como la voz de Meta: silencio, último minuto, pantalla encendida y chat en directo", () => {
+  const voz = leerFuente("lib/guzzi/voz-en-directo.ts");
+  const pantalla = leerFuente("components/guzzi/LlamadaGuzzi.tsx");
+  const chat = leerFuente("components/GusiChat.tsx");
+  return voz.includes("SILENCIO_PREGUNTA") && voz.includes("SILENCIO_MUDO") && voz.includes("AVISO_ULTIMO_MINUTO")
+    && voz.includes('wakeLock.request("screen")') && voz.includes("setAviso(motivo)")
+    && pantalla.includes("Ver el chat") && pantalla.includes("Llamada con Guzzi en curso") && pantalla.includes("teOigo")
+    && chat.includes("alTurno:") && chat.includes("Llamada terminada");
+});
 
 // LOS EMOJI QUE HACIAN DE ICONO. Michel mando capturas: en "Buscar y enviar
 // CV" habia un cohete de emoji en el estado vacio y tres emoji mas en la franja
