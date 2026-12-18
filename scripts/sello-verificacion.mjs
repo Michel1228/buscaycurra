@@ -2063,6 +2063,23 @@ test("el chat de Guzzi no crece con la conversación: cabecera y caja de escribi
     && /new ResizeObserver\(\(\) => bajarAlFinal\(\)\)/.test(chat);
 });
 
+// LA VOZ DE GUZZI SIN CORTES (18 dic 2026). En un Android, el micro cogía a Guzzi por el
+// altavoz, el modelo creía que le interrumpían y se callaba; y cada segundo de llamada
+// repintaba la conversación entera. Colchón al sonar, mensajes en orden, puerta de eco,
+// empezar a oír cuesta más y la lista de mensajes no se repinta por el reloj.
+test("la llamada con Guzzi suena seguida: colchón, orden, puerta de eco y chat sin repintar", () => {
+  const v = leerFuente("lib/guzzi/voz-en-directo.ts");
+  const chat = leerFuente("components/GusiChat.tsx");
+  const conf = leerFuente("lib/empresas/voz.ts");
+  return /const COLCHON_S = 0\.\d+;/.test(v) && Number(v.match(/const COLCHON_S = (0\.\d+);/)?.[1]) >= 0.15
+    && /const cuando = r\.siguiente > ahora \? r\.siguiente : ahora \+ COLCHON_S;/.test(v)
+    && v.includes('ws.binaryType = "arraybuffer";') && !/ws\.onmessage = async/.test(v)
+    && /if \(suenaGuzzi && !puertaEco\(r, f\)\) f = 0;/.test(v)
+    && conf.includes('startOfSpeechSensitivity: "START_SENSITIVITY_LOW"')
+    && /const listaMensajes = useMemo\(\(\) => mensajes\.map\(/.test(chat) && /\{listaMensajes\}/.test(chat)
+    && /aria-label="Llamar a Guzzi"[^>]*\n?[^>]*className="inline-flex/.test(leerFuente("components/guzzi/EscenarioGuzzi.tsx"));
+});
+
 // TUTORIALES (18 dic 2026). Cada vídeo que anuncia /tutoriales tiene que estar
 // en public/tutoriales con su portada; si no, la página enseña un reproductor vacío.
 test("cada vídeo de /tutoriales existe con su portada", () => {

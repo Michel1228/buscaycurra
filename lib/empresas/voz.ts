@@ -83,7 +83,13 @@ export function configuracionVoz() {
       thinkingConfig: { thinkingLevel: "minimal" },
     },
     realtimeInputConfig: {
-      automaticActivityDetection: { endOfSpeechSensitivity: "END_SENSITIVITY_HIGH", silenceDurationMs: 500 },
+      // Empezar a oír cuesta más (18 dic 2026): un golpe, un ruido o el eco de su propia voz
+      // por el altavoz del móvil cortaban a Guzzi a media frase. Hace falta voz de verdad
+      // durante 200 ms para que cuente como que le interrumpen.
+      automaticActivityDetection: {
+        startOfSpeechSensitivity: "START_SENSITIVITY_LOW", prefixPaddingMs: 200,
+        endOfSpeechSensitivity: "END_SENSITIVITY_HIGH", silenceDurationMs: 500,
+      },
     },
     systemInstruction: { parts: [{ text: INSTRUCCIONES_VOZ }] },
     tools: [{ functionDeclarations: [HERRAMIENTA_REDACTAR] }],

@@ -135,6 +135,7 @@ export default function EscenarioGuzzi({ dePago, plegado, tarea, alPlegar, alAbr
             </button>
             {alLlamar && (
               <button type="button" onClick={() => { if (hablando) { parar(); setHablando(false); } alLlamar(); }}
+                aria-label="Llamar a Guzzi" title="Llamar a Guzzi y hablar con él"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:brightness-110"
                 style={{ background: "#1e212b", color: "#d9f99d", border: "1px solid rgba(163,230,53,0.45)" }}>
                 <Phone size={13} aria-hidden="true" />Llamar

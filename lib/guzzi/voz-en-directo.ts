@@ -80,11 +80,42 @@ const UMBRAL_VOZ = 0.012;
 const SILENCIO_PREGUNTA = 40_000;
 const SILENCIO_TRAS_PREGUNTA = 20_000;
 const SILENCIO_MUDO = 120_000;
+/**
+ * LA VOZ SIN CORTES (18 dic 2026). Michel, en su Android: «se escucha y se corta, muchos
+ * parpadeos». En su conversación salían como suyas frases de Guzzi («Busca el», «Dime.»):
+ * el micrófono cogía a Guzzi por el altavoz, el modelo creía que le interrumpían y se callaba.
+ * - COLCHON_S: cada respuesta empieza a sonar con este margen. Con 0,05 s, cualquier
+ *   retraso de la red o del móvil se oía como un hueco.
+ * - Mientras Guzzi suena (y COLA_ECO_MS después), el micro solo pasa si se habla
+ *   claramente más fuerte que el eco de su voz, que se mide sobre la marcha (ver puertaEco).
+ *   Lo que no pasa va como silencio: el modelo sigue oyendo, pero no su propia voz.
+ */
+const COLCHON_S = 0.25;
+const COLA_ECO_MS = 400;
+const PUERTA_MIN = 0.04;
+const PUERTA_VECES_ECO = 3;
 const AVISO_SILENCIO = "(Aviso de la app, no lo leas en voz alta: la persona lleva un rato sin decir nada. Pregúntale en una frase corta si sigue ahí.)";
 const AVISO_ULTIMO_MINUTO = "(Aviso de la app, no lo leas en voz alta: queda un minuto de llamada. Díselo en una frase y ve cerrando con un consejo concreto.)";
 
 /** Dos respuestas seguidas llegan pegadas («¡Hasta luego!¿Sigues ahí?»): un espacio tras el punto. */
 const unir = (a: string, b: string) => a + (/[.!?…]$/.test(a) && /^[¿¡A-ZÁÉÍÓÚÑ]/.test(b) ? " " : "") + b;
+
+/** Fuerza de un trozo del micro (0 a 1), mirando una de cada cuatro muestras. */
+function fuerza(pcm: Int16Array): number {
+  let suma = 0;
+  for (let i = 0; i < pcm.length; i += 4) suma += pcm[i] * pcm[i];
+  return Math.sqrt(suma / Math.ceil(pcm.length / 4)) / 0x8000;
+}
+
+/**
+ * ¿Pasa este trozo del micro mientras suena Guzzi? Va aprendiendo lo fuerte que llega su eco:
+ * sube despacio (si hablas encima, no se lo aprende enseguida) y baja rápido. Pasa lo que
+ * supera PUERTA_VECES_ECO veces ese eco, y nunca menos de PUERTA_MIN.
+ */
+function puertaEco(r: { eco: number }, f: number): boolean {
+  r.eco = f > r.eco ? r.eco * 0.95 + f * 0.05 : r.eco * 0.8 + f * 0.2;
+  return f > Math.max(PUERTA_MIN, r.eco * PUERTA_VECES_ECO);
+}
 
 function aBase64(buf: ArrayBuffer): string {
   const b = new Uint8Array(buf);
@@ -100,10 +131,12 @@ interface Recursos {
   parando: boolean; silenciado: boolean; inicio: number; turnos: TurnoVoz[];
   /** Última vez que habló alguien (tú o Guzzi), última vez que se te oyó y si ya preguntó si sigues ahí. */
   ultimaVoz: number; vozTuya: number; teOigo: boolean; preguntado: number;
+  /** Lo fuerte que llega el eco de Guzzi al micro (media que sube despacio y baja rápido). */
+  eco: number;
 }
 const nuevos = (): Recursos => ({
   suenan: new Set(), siguiente: 0, parando: false, silenciado: false, inicio: 0, turnos: [],
-  ultimaVoz: 0, vozTuya: 0, teOigo: false, preguntado: 0,
+  ultimaVoz: 0, vozTuya: 0, teOigo: false, preguntado: 0, eco: 0,
 });
 
 /** Que la pantalla no se apague: en el móvil, al bloquearse, se corta el micrófono. */
@@ -176,11 +209,9 @@ export function usarVozEnDirecto({ pedirPase, herramienta, textos, alConectar, a
   }
 
   /** ¿Te está oyendo? Con cada trozo de 40 ms del micrófono; solo repinta cuando cambia. */
-  function medirVoz(r: Recursos, pcm: Int16Array) {
-    let suma = 0;
-    for (let i = 0; i < pcm.length; i += 4) suma += pcm[i] * pcm[i];
+  function medirVoz(r: Recursos, f: number) {
     const ahora = Date.now();
-    if (Math.sqrt(suma / Math.ceil(pcm.length / 4)) / 0x8000 > UMBRAL_VOZ) {
+    if (f > UMBRAL_VOZ) {
       r.vozTuya = ahora;
       r.ultimaVoz = ahora;
       r.preguntado = 0;
@@ -243,19 +274,27 @@ export function usarVozEnDirecto({ pedirPase, herramienta, textos, alConectar, a
       ctx.createMediaStreamSource(mic).connect(micro).connect(mudo).connect(ctx.destination);
 
       const ws = new WebSocket(`${d.url}?access_token=${encodeURIComponent(d.pase)}`);
+      // Binario como ArrayBuffer y leído al momento: con Blob, cada mensaje se leía por su
+      // cuenta y dos trozos de voz podían colarse uno delante del otro.
+      ws.binaryType = "arraybuffer";
+      const lector = new TextDecoder();
+      const silencio = aBase64(new Int16Array(640).buffer);
       r.ws = ws;
       const enviar = (m: unknown) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); };
       ws.onopen = () => enviar({ setup: d.setup });
       const cortado = (texto: string) => { if (recursos.current === r && !r.parando) parar(texto); };
       ws.onerror = () => cortado(opciones.current.textos.fallo);
       ws.onclose = () => cortado(opciones.current.textos.cortado);
-      ws.onmessage = async (ev) => {
-        const m = JSON.parse(typeof ev.data === "string" ? ev.data : await (ev.data as Blob).text());
+      ws.onmessage = (ev) => {
+        const m = JSON.parse(typeof ev.data === "string" ? ev.data : lector.decode(ev.data as ArrayBuffer));
         if (m.setupComplete) {
           micro.port.onmessage = (e: MessageEvent<ArrayBuffer>) => {
             if (r.silenciado) return;
-            medirVoz(r, new Int16Array(e.data));
-            enviar({ realtimeInput: { audio: { data: aBase64(e.data), mimeType: "audio/pcm;rate=16000" } } });
+            let f = fuerza(new Int16Array(e.data));
+            const suenaGuzzi = r.suenan.size > 0 || ctx.currentTime < r.siguiente + COLA_ECO_MS / 1000;
+            if (suenaGuzzi && !puertaEco(r, f)) f = 0;
+            medirVoz(r, f);
+            enviar({ realtimeInput: { audio: { data: f === 0 ? silencio : aBase64(e.data), mimeType: "audio/pcm;rate=16000" } } });
           };
           enviar({ clientContent: { turns: [{ role: "user", parts: [{ text: "Hola" }] }], turnComplete: true } });
           setEstado("escuchando");
@@ -279,15 +318,22 @@ export function usarVozEnDirecto({ pedirPase, herramienta, textos, alConectar, a
           for (const p of sc.modelTurn?.parts || []) {
             const datos = p.inlineData?.data;
             if (!datos) continue;
-            const bytes = Uint8Array.from(atob(datos), (c) => c.charCodeAt(0));
-            const pcm = new Int16Array(bytes.buffer, 0, bytes.length >> 1);
-            const audio = ctx.createBuffer(1, pcm.length, 24000);
+            // PCM de 16 bits (little endian) a 24 kHz, directo del texto en base64.
+            const bin = atob(datos);
+            const n = bin.length >> 1;
+            if (!n) continue;
+            const audio = ctx.createBuffer(1, n, 24000);
             const canal = audio.getChannelData(0);
-            for (let i = 0; i < pcm.length; i++) canal[i] = pcm[i] / 0x8000;
+            for (let i = 0; i < n; i++) {
+              const v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8);
+              canal[i] = (v >= 0x8000 ? v - 0x10000 : v) / 0x8000;
+            }
             const s = ctx.createBufferSource();
             s.buffer = audio;
             s.connect(ctx.destination);
-            const cuando = Math.max(r.siguiente, ctx.currentTime + 0.05);
+            // Seguido de lo anterior si aún suena; si no, con colchón (ver COLCHON_S).
+            const ahora = ctx.currentTime;
+            const cuando = r.siguiente > ahora ? r.siguiente : ahora + COLCHON_S;
             s.start(cuando);
             r.siguiente = cuando + audio.duration;
             r.suenan.add(s);
@@ -303,14 +349,13 @@ export function usarVozEnDirecto({ pedirPase, herramienta, textos, alConectar, a
           }
         }
         if (m.toolCall) {
-          const functionResponses = await Promise.all((m.toolCall.functionCalls || []).map(async (fc: PeticionHerramienta) => {
+          void Promise.all((m.toolCall.functionCalls || []).map(async (fc: PeticionHerramienta) => {
             try {
               return { id: fc.id, name: fc.name, response: await opciones.current.herramienta(fc) };
             } catch {
               return { id: fc.id, name: fc.name, response: { error: "No ha salido bien. Dilo y sigue." } };
             }
-          }));
-          enviar({ toolResponse: { functionResponses } });
+          })).then((functionResponses) => enviar({ toolResponse: { functionResponses } }));
         }
         if (m.goAway) setAviso(opciones.current.textos.seAcaba);
       };

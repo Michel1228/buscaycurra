@@ -12,7 +12,7 @@
  * - Preparar entrevistas
  */
 
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabaseBrowser } from "@/lib/supabase-browser";
 import GuzziAvatar from "@/components/GuzziAvatar";
@@ -899,82 +899,10 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
     }
   };
 
-  return (
-    <>
-      {/* ── Panel principal ─────────────────────────────────────── */}
-      {abierto && (
-        <div
-          className={modoIncrustado
-            ? "flex flex-col h-full min-w-0 overflow-clip"
-            : "fixed z-[9998] flex flex-col overflow-hidden"
-          }
-          style={modoIncrustado ? {
-            background: "#0f1117",
-          } : {
-            bottom: "5rem", right: "1rem", left: "1rem",
-            maxWidth: "440px", marginLeft: "auto",
-            height: "min(72vh, 580px)",
-            background: "#0f1117",
-            borderRadius: "1rem",
-            border: "1px solid #2d3142",
-            boxShadow: "0 12px 40px rgba(0,0,0,0.7)",
-          }}
-        >
-          {/* ── Header ── */}
-          <div className="px-4 py-3 flex items-center justify-between shrink-0"
-            style={{ background: "#111827", borderBottom: "1px solid #1e212b" }}>
-            <div className="flex items-center gap-2.5">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-semibold text-sm" style={{ color: "#f1f5f9" }}>Guzzi</span>
-                  {modoEntrevista && (
-                    <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-md"
-                      style={{ background: "rgba(245,158,11,0.12)", color: "#f59e0b", border: "1px solid rgba(245,158,11,0.2)" }}>
-                      MODO CV
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center gap-1 mt-0.5">
-                  <div className="w-1.5 h-1.5 rounded-full" style={{ background: "#22c55e" }} />
-                  <span className="text-[10px]" style={{ color: "#64748b" }}>Asistente de empleo IA</span>
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center gap-1">
-              {logueado && llamada.info.activo && (
-                <button onClick={llamada.llamar} aria-label="Llamar a Guzzi" title="Llamar a Guzzi y hablar con él"
-                  className="h-8 px-3 rounded-full flex items-center gap-1.5 text-xs font-bold transition hover:brightness-110"
-                  style={{ background: "linear-gradient(180deg, #d9f99d, #a3e635)", color: "#0b1406" }}>
-                  <Phone className="w-4 h-4" aria-hidden="true" />Llamar
-                </button>
-              )}
-              <button onClick={limpiar} title="Nueva conversación"
-                className="px-2.5 py-1 rounded-lg text-[11px] font-medium transition hover:opacity-80"
-                style={{ background: "#1e212b", color: "#64748b", border: "1px solid #2d3142" }}>
-                Nueva
-              </button>
-              {!modoIncrustado && (
-                <button onClick={() => setAbierto(false)} aria-label="Cerrar chat"
-                  className="w-7 h-7 rounded-lg flex items-center justify-center transition hover:opacity-80"
-                  style={{ background: "#1e212b", color: "#64748b", border: "1px solid #2d3142" }}>
-                  ✕
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Guzzi se queda siempre en el chat: grande al entrar y, al hablar, en una franja haciendo lo que hace. */}
-          {modoIncrustado && logueado && (
-            <EscenarioGuzzi dePago={!!plan && plan !== "free"} plegado={!verEscenario} tarea={tareaGuzzi}
-              alPlegar={() => setVerEscenario(false)} alAbrir={() => setVerEscenario(true)}
-              alLlamar={llamada.info.activo ? llamada.llamar : undefined} />
-          )}
-
-          {/* ── Área de mensajes ── */}
-          <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-4"
-            role="log" aria-live="polite"
-            style={{ background: "#0f1117" }}>
-            {mensajes.map((m, i) => (
+  // LA CONVERSACIÓN SOLO SE REPINTA SI CAMBIA (18 dic 2026). Durante una llamada el subtítulo,
+  // el reloj y «te oigo» cambian varias veces por segundo; repintar todos los mensajes cada vez
+  // atascaba los móviles con conversaciones largas y la voz de Guzzi salía a trozos.
+  const listaMensajes = useMemo(() => mensajes.map((m, i) => (
               <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"} gap-2.5`}>
                 {m.role === "gusi" && (
                   <div className="shrink-0 mt-0.5">
@@ -1131,7 +1059,84 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
                   )}
                 </div>
               </div>
-            ))}
+  )), [mensajes, enviandoATodas, plan, router]);
+
+  return (
+    <>
+      {/* ── Panel principal ─────────────────────────────────────── */}
+      {abierto && (
+        <div
+          className={modoIncrustado
+            ? "flex flex-col h-full min-w-0 overflow-clip"
+            : "fixed z-[9998] flex flex-col overflow-hidden"
+          }
+          style={modoIncrustado ? {
+            background: "#0f1117",
+          } : {
+            bottom: "5rem", right: "1rem", left: "1rem",
+            maxWidth: "440px", marginLeft: "auto",
+            height: "min(72vh, 580px)",
+            background: "#0f1117",
+            borderRadius: "1rem",
+            border: "1px solid #2d3142",
+            boxShadow: "0 12px 40px rgba(0,0,0,0.7)",
+          }}
+        >
+          {/* ── Header ── */}
+          <div className="px-4 py-3 flex items-center justify-between shrink-0"
+            style={{ background: "#111827", borderBottom: "1px solid #1e212b" }}>
+            <div className="flex items-center gap-2.5">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold text-sm" style={{ color: "#f1f5f9" }}>Guzzi</span>
+                  {modoEntrevista && (
+                    <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-md"
+                      style={{ background: "rgba(245,158,11,0.12)", color: "#f59e0b", border: "1px solid rgba(245,158,11,0.2)" }}>
+                      MODO CV
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-1 mt-0.5">
+                  <div className="w-1.5 h-1.5 rounded-full" style={{ background: "#22c55e" }} />
+                  <span className="text-[10px]" style={{ color: "#64748b" }}>Asistente de empleo IA</span>
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-1">
+              {logueado && llamada.info.activo && (
+                <button onClick={llamada.llamar} aria-label="Llamar a Guzzi" title="Llamar a Guzzi y hablar con él"
+                  className="h-8 px-3 rounded-full flex items-center gap-1.5 text-xs font-bold transition hover:brightness-110"
+                  style={{ background: "linear-gradient(180deg, #d9f99d, #a3e635)", color: "#0b1406" }}>
+                  <Phone className="w-4 h-4" aria-hidden="true" />Llamar
+                </button>
+              )}
+              <button onClick={limpiar} title="Nueva conversación"
+                className="px-2.5 py-1 rounded-lg text-[11px] font-medium transition hover:opacity-80"
+                style={{ background: "#1e212b", color: "#64748b", border: "1px solid #2d3142" }}>
+                Nueva
+              </button>
+              {!modoIncrustado && (
+                <button onClick={() => setAbierto(false)} aria-label="Cerrar chat"
+                  className="w-7 h-7 rounded-lg flex items-center justify-center transition hover:opacity-80"
+                  style={{ background: "#1e212b", color: "#64748b", border: "1px solid #2d3142" }}>
+                  ✕
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Guzzi se queda siempre en el chat: grande al entrar y, al hablar, en una franja haciendo lo que hace. */}
+          {modoIncrustado && logueado && (
+            <EscenarioGuzzi dePago={!!plan && plan !== "free"} plegado={!verEscenario} tarea={tareaGuzzi}
+              alPlegar={() => setVerEscenario(false)} alAbrir={() => setVerEscenario(true)}
+              alLlamar={llamada.info.activo ? llamada.llamar : undefined} />
+          )}
+
+          {/* ── Área de mensajes ── */}
+          <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-4"
+            role="log" aria-live="polite"
+            style={{ background: "#0f1117" }}>
+            {listaMensajes}
             {/* Typing indicator */}
             {cargando && !enDirecto && (
               <div className="flex justify-start gap-2.5">
