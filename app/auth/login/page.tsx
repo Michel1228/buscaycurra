@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useState, Suspense } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { getSupabaseBrowser } from "@/lib/supabase-browser";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -11,10 +11,15 @@ import { Globe, Target, Clock } from "lucide-react";
 import { NUM_PAISES } from "@/lib/paises";
 import { pedirBienvenida } from "@/lib/onboarding/pedir-bienvenida";
 import { destinoSeguro, marcarQueTieneCuenta } from "@/lib/auth/destino";
+import { isNativeIOS } from "@/lib/utils/platform";
 
 function LoginPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  // Tutoriales en vídeo también al entrar (19 dic 2026). En el iPhone no: el
+  // vídeo general enseña precios y Apple no deja (norma 3.1), como en Ayuda.
+  const [iosNativo, setIosNativo] = useState(true);
+  useEffect(() => { setIosNativo(isNativeIOS()); }, []);
   const [email, setEmail] = useState("");
   const [contrasena, setContrasena] = useState("");
   const [verContrasena, setVerContrasena] = useState(false);
@@ -271,6 +276,13 @@ function LoginPageInner() {
             ¿No tienes cuenta?{" "}
             <Link href="/auth/registro" className="font-semibold hover:underline" style={{ color: "#22c55e" }}>Regístrate gratis</Link>
           </p>
+          {!iosNativo && (
+            <p className="text-center text-xs mt-3">
+              <Link href="/tutoriales" className="font-semibold hover:underline" style={{ color: "#22c55e" }}>
+                ▶ Tutoriales en vídeo: cómo funciona en menos de un minuto
+              </Link>
+            </p>
+          )}
         </div>
       </div>
     </div>
