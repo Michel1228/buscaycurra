@@ -2080,6 +2080,20 @@ test("la llamada con Guzzi suena seguida: colchón, orden, puerta de eco y chat 
     && /aria-label="Llamar a Guzzi"[^>]*\n?[^>]*className="inline-flex/.test(leerFuente("components/guzzi/EscenarioGuzzi.tsx"));
 });
 
+// GUZZI EN LA LLAMADA HABLA TU IDIOMA (18 dic 2026). El CV va en 7 idiomas y la llamada
+// estaba atada al «Español de España». Instrucciones por partes (guía de Gemini Live),
+// variedad, audio que no se entiende y el eco de su propia voz.
+test("en la llamada Guzzi contesta en el idioma de quien habla y no se contesta a sí mismo", () => {
+  const l = leerFuente("lib/guzzi/llamada.ts");
+  const ins = l.slice(l.indexOf("export const INSTRUCCIONES_LLAMADA"), l.indexOf("export const HERRAMIENTA_BUSCAR"));
+  return ins.includes("CONTESTA SIEMPRE EN EL IDIOMA EN QUE TE HABLA LA PERSONA")
+    && ["inglés", "francés", "alemán", "portugués", "italiano", "neerlandés"].every((x) => ins.includes(x))
+    && !/^- Español de España, de tú, cercano/m.test(ins)
+    && ["# Quién eres", "# Idioma", "# Cómo hablas", "# Qué haces", "# Límites", "# Al empezar"].every((x) => ins.includes(x))
+    && /eco de tu propia voz/.test(ins) && /¿me lo repites\?/.test(ins) && /No hablas de precios ni de planes\./.test(ins)
+    && /en el idioma en que estáis hablando, si sigue ahí/.test(leerFuente("lib/guzzi/voz-en-directo.ts"));
+});
+
 // TUTORIALES (18 dic 2026). Cada vídeo que anuncia /tutoriales tiene que estar
 // en public/tutoriales con su portada; si no, la página enseña un reproductor vacío.
 test("cada vídeo de /tutoriales existe con su portada", () => {
