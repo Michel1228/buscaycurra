@@ -19,7 +19,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import GuzziAvatar from "@/components/GuzziAvatar";
 import { decir, parar, textoDe } from "@/lib/guzzi/voz-cabeza";
-import { LIMITS } from "@/lib/plan-limits";
+import { LIMITS, DIAS_PRUEBA } from "@/lib/plan-limits";
 import { MINUTOS_LLAMADA } from "@/lib/guzzi/llamada";
 import { isNativeIOS } from "@/lib/utils/platform";
 import { getSupabaseBrowser } from "@/lib/supabase-browser";
@@ -149,7 +149,7 @@ export default function VentajasEsencial({ motivo, compacto = false }: { motivo:
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={activar} disabled={cargando}
           className="btn-game px-4 py-2 text-sm disabled:opacity-60">
-          {cargando ? "Abriendo…" : ios ? "Ver el plan Esencial" : "Activar Esencial · 2,99 €/mes"}
+          {cargando ? "Abriendo…" : `Probar Esencial ${DIAS_PRUEBA} días gratis`}
         </button>
         <button type="button" onClick={pideToque ?? escuchar}
           className="px-3 py-2 rounded-lg text-xs font-semibold"
@@ -157,9 +157,11 @@ export default function VentajasEsencial({ motivo, compacto = false }: { motivo:
           {pideToque ? "▶ Pulsa para oír a Guzzi" : hablando ? "■ Parar" : "▶ Que me lo cuente Guzzi"}
         </button>
       </div>
-      {!ios && (
-        <p className="text-[11px]" style={{ color: "#64748b" }}>Unos 10 céntimos al día. Sin permanencia: lo dejas cuando quieras.</p>
-      )}
+      <p className="text-[11px]" style={{ color: "#64748b" }}>
+        {ios
+          ? `La primera vez, ${DIAS_PRUEBA} días gratis con tu cuenta de Apple. Si cancelas antes en Ajustes, no pagas nada.`
+          : `La primera vez, ${DIAS_PRUEBA} días gratis; después, 2,99 €/mes (unos 10 céntimos al día). Te avisamos antes del primer cobro y lo dejas cuando quieras.`}
+      </p>
       {error && <p className="text-xs" style={{ color: "#ef4444" }}>{error}</p>}
     </div>
   );

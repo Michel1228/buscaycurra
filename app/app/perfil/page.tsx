@@ -20,7 +20,7 @@ import MisAvisosCursos from "@/components/MisAvisosCursos";
 import { useSugerencias } from "@/components/Sugerencias";
 import { ciudadesDe } from "@/lib/sugerencias";
 import { dondeEstoy } from "@/lib/origen/donde-estoy";
-import { RESUMEN_PLAN_EMPRESA } from "@/lib/plan-limits";
+import { RESUMEN_PLAN_EMPRESA, DIAS_PRUEBA } from "@/lib/plan-limits";
 
 interface PerfilData {
   nombre: string;
@@ -289,7 +289,9 @@ export default function PerfilPage() {
   }
   const textoBoton = (plan: "esencial" | "pro" | "empresa") =>
     (iosNativo ? comprandoIAP === plan : planActual !== "free" ? cargandoPortal : cargandoPlan) ? "..."
-      : !iosNativo && planActual !== "free" ? "Cambiar" : "Contratar";
+      : !iosNativo && planActual !== "free" ? "Cambiar"
+      // Semana gratis la primera vez en Esencial y Pro (lib/plan-limits.ts).
+      : planActual === "free" && plan !== "empresa" ? `Probar ${DIAS_PRUEBA} días gratis` : "Contratar";
 
   async function irAPortal() {
     setCargandoPortal(true);
@@ -595,7 +597,7 @@ export default function PerfilPage() {
                   </div>
                   {iosNativo && (
                     <p className="text-[11px] leading-relaxed" style={{ color: "#8b98ad" }}>
-                      🍎 El pago se realiza de forma segura con tu cuenta de Apple. La suscripción se renueva automáticamente; puedes cancelarla cuando quieras desde Ajustes.
+                      🍎 El pago se realiza de forma segura con tu cuenta de Apple. La primera vez, Esencial y Pro empiezan con {DIAS_PRUEBA} días gratis. La suscripción se renueva automáticamente; si la cancelas en Ajustes antes de que acabe la prueba, no pagas nada.
                     </p>
                   )}
                   {planActual === "free" && (
@@ -603,7 +605,7 @@ export default function PerfilPage() {
                       style={{ background: "rgba(12,15,22,0.78)", border: "1px solid rgba(148,163,184,0.18)" }}>
                       <div>
                         <p className="text-sm font-semibold" style={{ color: "#f1f5f9" }}><Sprout size={14} className="inline mr-1 align-[-2px]" style={{ color: "#86efac" }} aria-hidden="true" />Plan Esencial — 2,99€/mes</p>
-                        <p className="text-xs mt-0.5" style={{ color: "#8b98ad" }}>15 CVs/día · 100 CVs/semana · Carta IA personalizada</p>
+                        <p className="text-xs mt-0.5" style={{ color: "#8b98ad" }}>15 CVs/día · 100 CVs/semana · Carta IA personalizada · {DIAS_PRUEBA} días gratis la primera vez</p>
                       </div>
                       <button onClick={() => contratar("esencial")}
                         disabled={iosNativo ? comprandoIAP !== null : cargandoPlan}

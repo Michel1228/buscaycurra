@@ -5,7 +5,7 @@ import PWAInstallButton from "@/components/PWAInstallButton";
 import PublicHeader from "@/components/PublicHeader";
 import { ofertasPorPais } from "@/lib/job-search/ofertas-por-pais";
 import { NUM_PAISES } from "@/lib/paises";
-import { LIMITS, LIMITES_EMPRESA } from "@/lib/plan-limits";
+import { LIMITS, LIMITES_EMPRESA, DIAS_PRUEBA } from "@/lib/plan-limits";
 import { BarChart3, DollarSign, Mail, Check, X, FileText, Sparkles, Globe2, Languages, ArrowRight, Clock, Bell } from "lucide-react";
 import { GuzziBrillo, OndasCabecera, IconoCirculo, type Tono } from "@/components/neon/Neon";
 
@@ -175,9 +175,9 @@ export default async function LandingPage() {
         "📄 3 CVs con IA",
         "💾 50 ofertas guardadas"
       ], 
-      nota: "Sin permanencia · Cancela cuando quieras", 
+      nota: `${DIAS_PRUEBA} días gratis la primera vez · Cancela antes y no pagas nada`, 
       destacado: true, 
-      cta: "Contratar Esencial", 
+      cta: `Probar ${DIAS_PRUEBA} días gratis`, 
       tag: "⭐ Recomendado" 
     },
     { 
@@ -194,9 +194,9 @@ export default async function LandingPage() {
         "💾 200 ofertas guardadas",
         "Soporte prioritario"
       ], 
-      nota: "Sin permanencia · Cancela cuando quieras", 
+      nota: `${DIAS_PRUEBA} días gratis la primera vez · Sin permanencia`, 
       destacado: false, 
-      cta: "Contratar Pro" 
+      cta: `Probar ${DIAS_PRUEBA} días gratis` 
     },
     { 
       nombre: "Empresa", precio: "49,99", periodo: "/mes", 

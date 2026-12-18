@@ -1273,7 +1273,10 @@ test("Lo que se promete cuadra: carta del gratis, fichas, plan Empresa, plan ele
     for (const id of Object.keys(voz)) if (!existsSync(`public/voz/guzzi/${id}.mp3`)) fallos.push(`falta public/voz/guzzi/${id}.mp3`);
     for (const f of ["idle.mp4", "working.mp4", "making.mp4", "celebrating.mp4", "waking.mp4", "guzzi.webp"]) if (!existsSync(`public/guzzi/${f}`)) fallos.push(`falta public/guzzi/${f}`);
     const ventajas = leerFuente("components/guzzi/VentajasEsencial.tsx");
-    if (!/ios \? "Ver el plan Esencial" : "Activar Esencial · 2,99 €\/mes"/.test(ventajas) || !/\{!ios && \(/.test(ventajas) || !ventajas.includes('router.push("/app/perfil?tab=plan")'))
+    // 18 dic 2026: el botón es «Probar Esencial 7 días gratis» en los dos (sin precio)
+    // y la letra pequeña del iPhone habla de la prueba de Apple, nunca de euros.
+    const letraIos = (ventajas.match(/\{ios\s*\?\s*`([^`]*)`/) || [])[1];
+    if (!ventajas.includes('`Probar Esencial ${DIAS_PRUEBA} días gratis`') || !letraIos || /€|euro|2,99|Stripe/i.test(letraIos) || !ventajas.includes('router.push("/app/perfil?tab=plan")'))
       fallos.push("la tarjeta de ventajas enseña precio o pago con Stripe en iPhone");
     if (!/ventajas: "guzzi"/.test(leerFuente("lib/guzzi-limits.ts")) || !/action: "ventajas_esencial:envios"/.test(chat)) fallos.push("al llegar al tope del gratis no salen las ventajas de Esencial");
   } catch (e) {
@@ -2029,6 +2032,37 @@ test("el Guzzi del chat se queda al hablar y se mueve según la tarea", () => {
     && /cargando \? \{ estado: "making"/.test(chat) && (chat.match(/festejar\(\);/g) || []).length >= 3
     && !/GuzziAvatar size=\{40\}/.test(chat)
     && /if \(plegado\) \{/.test(esc) && esc.includes('despierto ? "idle" : "waking"');
+});
+
+// SEMANA GRATIS (18 dic 2026). Esencial y Pro, solo la primera vez: el cobro mira
+// TODAS las suscripciones que tuvo (no solo las activas) y si Stripe falla no
+// regala la semana. Empresa no lleva prueba. Precios lo dice en las dos tarjetas.
+test("la semana gratis es solo la primera vez y se anuncia en precios", () => {
+  const co = leerFuente("app/api/stripe/checkout/route.ts");
+  const pl = leerFuente("lib/plan-limits.ts");
+  const pr = leerFuente("app/precios/page.tsx");
+  return /export const DIAS_PRUEBA = 7;/.test(pl) && /PLANES_CON_PRUEBA = \["esencial", "pro"\]/.test(pl)
+    && /status: "all"/.test(co) && /yaTuvoSuscripcion = suscripciones\.data\.length > 0/.test(co)
+    && /catch \(stripeErr\) \{\s*\/\/[^\n]*\n\s*yaTuvoSuscripcion = true;/.test(co)
+    && /PLANES_CON_PRUEBA as readonly string\[\]\)\.includes\(plan\) && !yaTuvoSuscripcion/.test(co)
+    && /trial_period_days: DIAS_PRUEBA/.test(co) && !/trial_period_days: 7/.test(co)
+    && (pr.match(/btn: `Probar \$\{DIAS_PRUEBA\} días gratis`, prueba: true/g) || []).length === 2;
+});
+
+// CORREOS DE LA SEMANA GRATIS (18 dic 2026). La campaña va una vez por persona,
+// solo a gratis reales (sin pruebas, sin empresas, sin quien ya pagó) y con la
+// marca escrita tras salir el correo; si la marca falla, se para la tanda. El
+// aviso de fin de prueba no va a quien ya canceló. Los dos dicen cómo no pagar.
+test("los correos de la semana gratis van una vez, a quien toca y dicen cómo no pagar", () => {
+  const sg = leerFuente("app/api/marketing/semana-gratis/route.ts");
+  const fp = leerFuente("app/api/marketing/fin-prueba/route.ts");
+  const em = leerFuente("lib/email/smtp-sender.ts");
+  return /!esCuentaDePrueba\(u\.email\)/.test(sg) && /!p\.stripe_customer_id && p\.plan_source !== "revenuecat"/.test(sg)
+    && /!empresas\.has\(p\.id\) && !correosEmpresa\.has/.test(sg) && /!avisados\.has\(p\.id\)/.test(sg)
+    && /if \(!salio\) \{ fallidos\+\+; continue; \}/.test(sg) && /if \(errorMarca\) throw/.test(sg) && /if \(errorMarca\) throw/.test(fp)
+    && /if \(s\.cancel_at_period_end \|\| s\.cancel_at\) continue;/.test(fp) && /!subsAvisadas\.has\(p\.sub\)/.test(fp)
+    && /no pagas nada\. Te avisamos antes del primer cobro/.test(em) && /cancélalo antes de esa fecha y no se te cobra nada/.test(em)
+    && /marketing\/semana-gratis/.test(leerFuente("scripts/vps/semana-gratis.sh") || "") && /marketing\/fin-prueba/.test(leerFuente("scripts/vps/fin-prueba.sh") || "");
 });
 
 // LLAMAR A GUZZI (18 dic 2026). Hablar con él en tiempo real: apagado salvo
@@ -3290,6 +3324,7 @@ const RUTAS_SIN_CORREO_VERIFICADO = {
     "admin/memoria GET", // la memoria del proceso, con x-admin-secret, para el vigilante del servidor (30 nov 2026)
     "admin/empresas GET", "admin/empresas POST", // el visto bueno a las empresas: ADMIN_EMAILS con el correo verificado o x-admin-secret
     "auth/bienvenidas-pendientes POST", "auth/recordar-confirmacion POST", "onboarding/recordatorios POST", "email/retention POST", "push/send-alerts GET",
+    "marketing/semana-gratis POST", "marketing/fin-prueba POST", // correos de la semana gratis, con x-admin-secret (18 dic 2026)
     "cursos/alertas POST", "cursos/carnes/avisos POST", "cursos/plazas/sync POST", "cursos/sugerencias-cv POST",
     "jobs/bulk-index GET", "jobs/bulk-index POST", "jobs/extract-emails GET", "jobs/extract-emails POST", "jobs/index GET", "jobs/index POST",
     "jobs/ingest-batch POST", "jobs/ingest-remote POST", "jobs/retirar-caducadas POST", "jobs/scrape-ats GET",

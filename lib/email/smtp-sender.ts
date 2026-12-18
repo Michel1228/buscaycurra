@@ -4,6 +4,7 @@ import { dominioSinCorreo } from "@/lib/cv-sender/direccion-segura";
 import { apuntarCorreo, quedaSitioParaLoQuePuedeEsperar } from "@/lib/email/presupuesto-diario";
 import type { NumerosContador } from "@/lib/metricas/contador";
 import type { OfertasCiudad } from "@/lib/email/ofertas-para-correo";
+import { LIMITS, DIAS_PRUEBA } from "@/lib/plan-limits";
 
 const RESEND_API_URL = "https://api.resend.com/emails";
 const FROM_ADDRESS = "BuscayCurra <noreply@buscaycurra.es>";
@@ -374,6 +375,84 @@ ${o ? `<p ${P}>${o.texto}</p>${listaOfertas(params.ofertas!)}` : ""}
     asunto,
     plantillaSencilla(cuerpo, "Solo te escribimos esto una vez. Si no te interesa, no tienes que hacer nada."),
     { puedeEsperar: true }
+  );
+}
+
+// ─── Semana gratis de Esencial (18 dic 2026) ─────────────────────────────────
+
+/** Lo que gana quien pasa a Esencial, en una lista corta. Cifras de LIMITS. */
+function ventajasEsencialHtml(): string {
+  const E = LIMITS.esencial;
+  return `<ul style="margin:0 0 16px;padding-left:20px;">
+<li style="margin:0 0 6px;"><strong>${E.enviosCVDia} envíos de CV al día</strong> (${E.enviosCVSemana} a la semana), en vez de ${LIMITS.free.enviosCVDia}</li>
+<li style="margin:0 0 6px;">Lees y cambias la carta antes de que salga</li>
+<li style="margin:0 0 6px;">${E.guzziMaxConsultasDia} consultas a Guzzi al día</li>
+<li style="margin:0 0 6px;">Ensayos de entrevista con voz, sin límite</li>
+</ul>`;
+}
+
+/**
+ * A quien está en el plan gratis: que pruebe Esencial 7 días sin pagar.
+ * Se manda UNA VEZ (ver /api/marketing/semana-gratis). Dice con claridad que
+ * después se cobra y cómo no pagar nada: una prueba que sorprende con un cobro
+ * se convierte en una devolución y en una mala reseña.
+ */
+export async function sendSemanaGratisEmail(params: { email: string; nombre: string; enviados: number }): Promise<boolean> {
+  const primerNombre = esc((params.nombre || "").trim().split(" ")[0]);
+  const F = LIMITS.free, E = LIMITS.esencial;
+  const asunto = `${primerNombre ? `${primerNombre}, prueba` : "Prueba"} Esencial ${DIAS_PRUEBA} días gratis: ${E.enviosCVDia} CVs al día en vez de ${F.enviosCVDia}`;
+  const situacion = params.enviados > 0
+    ? `Hasta hoy Guzzi ha mandado <strong>${params.enviados} CV${params.enviados === 1 ? "" : "s"}</strong> por ti con el plan gratis, ${F.enviosCVDia} al día como mucho.`
+    : `Con el plan gratis, Guzzi manda tu CV a ${F.enviosCVDia} empresas al día.`;
+  const cuerpo = `
+<p ${P}>Hola${primerNombre ? ` ${primerNombre}` : ""}:</p>
+<p ${P}>${situacion} Con Esencial son <strong>${E.enviosCVDia} al día</strong>: cinco veces más empresas que reciben tu CV en la misma semana, y cada una es una oportunidad más de que te llamen.</p>
+<p ${P}>Ahora puedes probarlo <strong>${DIAS_PRUEBA} días gratis</strong>:</p>
+${ventajasEsencialHtml()}
+<p ${P}>Si te convence, sigues por 2,99 € al mes, unos diez céntimos al día. Si no, lo cancelas desde tu perfil antes de que acaben los ${DIAS_PRUEBA} días y no pagas nada. Te avisamos antes del primer cobro.</p>
+<p ${P}><a href="https://buscaycurra.es/precios?plan=esencial" ${ENLACE}>Probar ${DIAS_PRUEBA} días gratis →</a></p>
+<p style="margin:0;">Un saludo,<br>Guzzi 🐛 y el equipo de BuscayCurra</p>`;
+  return enviarCorreo(
+    params.email,
+    asunto,
+    plantillaSencilla(cuerpo, `Solo te escribimos esto una vez. La prueba gratis es para quien no ha tenido antes un plan de pago. Si no te interesa, no tienes que hacer nada.`),
+    { puedeEsperar: true }
+  );
+}
+
+/**
+ * Antes del primer cobro: la prueba se acaba. Cuenta lo que ha hecho en estos
+ * días y lo que conserva si sigue, y cómo cancelar sin pagar. Una vez por
+ * suscripción (ver /api/marketing/fin-prueba).
+ */
+export async function sendFinPruebaEmail(params: {
+  email: string; nombre: string; plan: "esencial" | "pro"; finPrueba: Date; enviados: number;
+}): Promise<boolean> {
+  const primerNombre = esc((params.nombre || "").trim().split(" ")[0]);
+  const nombrePlan = params.plan === "pro" ? "Pro" : "Esencial";
+  const precio = params.plan === "pro" ? "9,99 € al mes" : "2,99 € al mes, unos diez céntimos al día";
+  const dia = params.finPrueba.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Madrid" });
+  const L = LIMITS[params.plan];
+  const logro = params.enviados > 0
+    ? `En estos días Guzzi ha mandado <strong>${params.enviados} CV${params.enviados === 1 ? "" : "s"}</strong> por ti. Con el plan gratis habrían sido ${LIMITS.free.enviosCVDia} al día como mucho.`
+    : `Todavía no has mandado ningún CV con tu prueba: aún te quedan días para que Guzzi lo mande a ${L.enviosCVDia} empresas al día.`;
+  const asunto = `${primerNombre ? `Oye ${primerNombre}, tu` : "Tu"} prueba de ${nombrePlan} acaba el ${dia}`;
+  const cuerpo = `
+<p ${P}>Hola${primerNombre ? ` ${primerNombre}` : ""}:</p>
+<p ${P}>Tu semana gratis de ${nombrePlan} termina el <strong>${dia}</strong>. ${logro}</p>
+<p ${P}>Si sigues, no tienes que hacer nada: desde ese día son ${precio}, y mantienes:</p>
+<ul style="margin:0 0 16px;padding-left:20px;">
+<li style="margin:0 0 6px;"><strong>${L.enviosCVDia} envíos de CV al día</strong> (${L.enviosCVSemana} a la semana)</li>
+<li style="margin:0 0 6px;">La carta, que lees y cambias antes de que salga</li>
+<li style="margin:0 0 6px;">${L.guzziMaxConsultasDia} consultas a Guzzi al día y ensayos de entrevista sin límite</li>
+</ul>
+<p ${P}>Buscar trabajo es cuestión de llegar a más sitios antes que los demás, y eso es lo que hace tu plan cada día mientras tú haces otras cosas.</p>
+<p ${P}>Si prefieres dejarlo, cancélalo antes de esa fecha y no se te cobra nada: <a href="https://buscaycurra.es/app/perfil?tab=plan" ${ENLACE}>Gestionar mi plan →</a></p>
+<p style="margin:0;">Un saludo,<br>Guzzi 🐛 y el equipo de BuscayCurra</p>`;
+  return enviarCorreo(
+    params.email,
+    asunto,
+    plantillaSencilla(cuerpo, `Te escribimos porque tienes la prueba de ${nombrePlan} activa y queremos que sepas cuándo empieza el cobro.`),
   );
 }
 

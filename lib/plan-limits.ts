@@ -145,6 +145,17 @@ export const RESUMEN_PLAN_EMPRESA =
   `Ver candidatos de tu sector, con tu empresa verificada · ${LIMITS.empresa.enviosCVDia} CVs/día · Guzzi sin límite`;
 export const VER_CANDIDATOS_EMPRESA = "Ver candidatos de tu sector, con tu empresa verificada";
 
+/**
+ * SEMANA GRATIS (18 dic 2026, Michel: «el gancho de los 7 días gratis»).
+ * Esencial y Pro empiezan con 7 días sin pagar, solo la primera vez: en la web
+ * lo decide app/api/stripe/checkout (quien ya tuvo una suscripción paga desde
+ * el primer día) y en el iPhone, Apple (una prueba por grupo y cuenta de Apple;
+ * la oferta está creada en App Store Connect para los 175 países). Empresa no
+ * lleva prueba. Los textos dicen «la primera vez» para no prometer de más.
+ */
+export const DIAS_PRUEBA = 7;
+export const PLANES_CON_PRUEBA = ["esencial", "pro"] as const;
+
 /** Obtiene los límites para un plan. Si no se reconoce, devuelve free. */
 export function getPlanLimits(plan?: string | null): PlanLimits {
   if (!plan) return LIMITS.free;

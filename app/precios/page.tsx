@@ -14,7 +14,7 @@ import { COOKIE_CUENTA } from "@/lib/auth/destino";
 // busquedas por camara" cuando son 2, y "2 consultas a Guzzi (total)" cuando
 // son 15 diarias. Dos sitios escribiendo lo mismo por separado siempre acaban
 // diciendo cosas distintas.
-import { LIMITS } from "@/lib/plan-limits";
+import { LIMITS, DIAS_PRUEBA } from "@/lib/plan-limits";
 import { useRevenueCat } from "@/lib/hooks/useRevenueCat";
 import RestaurarComprasBoton from "@/components/RestaurarComprasBoton";
 import { Bot, Zap, Building2, Sprout, Egg, Star, CreditCard, Check, X, Apple } from "lucide-react";
@@ -54,6 +54,7 @@ const PLANES = [
     id: "esencial", nombre: "Esencial", precio: "2,99€", periodo: "/mes", PlanIcon: Sprout,
     // 10 dic 2026: decía «Menos que un café al mes», y es falso (un café cuesta más de 1,50 €; dos ya pasan de 2,99 €)
     desc: "Unos 10 céntimos al día",
+    badge: `${DIAS_PRUEBA} días gratis`,
     items: [
       { t: `${LIMITS.esencial.camaraMaxUsos} búsquedas/mes por cámara`, ok: true, highlight: false },
       { t: "30 consultas/día a Guzzi", ok: true, highlight: true },
@@ -65,7 +66,7 @@ const PLANES = [
       { t: "50 ofertas guardadas", ok: true, highlight: false },
       { t: "Soporte prioritario", ok: false, highlight: false },
     ],
-    dest: false, btn: "Elegir Esencial", accion: "esencial" as const,
+    dest: false, btn: `Probar ${DIAS_PRUEBA} días gratis`, prueba: true, accion: "esencial" as const,
   },
   {
     id: "pro", nombre: "Pro", precio: "9,99€", periodo: "/mes", PlanIcon: Zap,
@@ -81,7 +82,7 @@ const PLANES = [
       { t: "200 ofertas guardadas", ok: true, highlight: false },
       { t: "Soporte prioritario", ok: true, highlight: false },
     ],
-    dest: true, btn: "Elegir Pro", accion: "pro" as const,
+    dest: true, btn: `Probar ${DIAS_PRUEBA} días gratis`, prueba: true, accion: "pro" as const,
   },
   {
     id: "empresa", nombre: "Empresa", precio: "49,99€", periodo: "/mes", PlanIcon: Building2,
@@ -192,6 +193,10 @@ export default function PreciosPage() {
           <p className="text-base" style={{ color: "#a7b3c6" }}>
             Sin permanencia. Cancela cuando quieras. Evoluciona a tu ritmo.
           </p>
+          <p className="inline-block mt-4 px-4 py-1.5 rounded-full text-sm font-bold"
+            style={{ background: "rgba(163,230,53,0.12)", color: "#d9f99d", border: "1px solid rgba(163,230,53,0.4)" }}>
+            Prueba Esencial o Pro {DIAS_PRUEBA} días gratis
+          </p>
         </div>
 
         {iosNativo && (
@@ -202,7 +207,7 @@ export default function PreciosPage() {
               Pago seguro con tu cuenta de Apple
             </p>
             <p className="text-xs" style={{ color: "#a7b3c6" }}>
-              La suscripción se renueva automáticamente y puedes cancelarla cuando quieras desde Ajustes.
+              La primera vez que te suscribes con tu cuenta de Apple, los {DIAS_PRUEBA} primeros días son gratis. Después se renueva cada mes de forma automática; si la cancelas en Ajustes antes de que acabe la prueba, no pagas nada.
             </p>
           </div>
         )}
@@ -248,7 +253,9 @@ export default function PreciosPage() {
               {plan.badge && (
                 <div className="absolute -top-3 left-1/2 -translate-x-1/2">
                   <span className="text-[10px] px-3 py-0.5 rounded-full font-medium whitespace-nowrap"
-                    style={{ background: "rgba(20,10,12,0.95)", color: "#fca5a5", border: "1px solid rgba(239,68,68,0.4)" }}>
+                    style={"prueba" in plan && plan.prueba
+                      ? { background: "rgba(10,20,8,0.95)", color: "#d9f99d", border: "1px solid rgba(163,230,53,0.5)" }
+                      : { background: "rgba(20,10,12,0.95)", color: "#fca5a5", border: "1px solid rgba(239,68,68,0.4)" }}>
                     {plan.badge}
                   </span>
                 </div>
@@ -265,6 +272,11 @@ export default function PreciosPage() {
                   {plan.precio}
                 </span>
                 <span className="text-sm ml-1" style={{ color: "#a7b3c6" }}>{plan.periodo}</span>
+                {"prueba" in plan && plan.prueba && (
+                  <p className="text-[11px] mt-1.5 font-semibold" style={{ color: "#d9f99d" }}>
+                    La primera vez, {DIAS_PRUEBA} días gratis. Cancela antes y no pagas nada.
+                  </p>
+                )}
               </div>
 
               <ul className="space-y-2.5 mb-6 text-left flex-1">
@@ -304,7 +316,7 @@ export default function PreciosPage() {
 
         {!iosNativo && (
           <p className="text-center text-xs mt-10 flex items-center justify-center gap-1.5" style={{ color: "#a7b3c6" }}>
-            <CreditCard size={12} />Pago seguro con Stripe · Sin permanencia · Cancela cuando quieras
+            <CreditCard size={12} />Pago seguro con Stripe · {DIAS_PRUEBA} días gratis la primera vez · Te avisamos antes del primer cobro · Cancela cuando quieras
           </p>
         )}
 

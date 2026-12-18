@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getStripe, PLANES } from "@/lib/stripe";
 import { correoSinVerificar } from "@/lib/auth-server";
+import { DIAS_PRUEBA, PLANES_CON_PRUEBA } from "@/lib/plan-limits";
 
 export async function POST(request: NextRequest) {
   const sinVerificar = await correoSinVerificar(request);
@@ -56,20 +57,25 @@ export async function POST(request: NextRequest) {
     }
 
     // ⛔ Verificar suscripción activa en Stripe API (source of truth)
+    // De paso se mira si ya tuvo alguna: la semana gratis es solo la primera vez.
+    let yaTuvoSuscripcion = false;
     if (perfil?.stripe_customer_id) {
       try {
-        const activeSubscriptions = await getStripe().subscriptions.list({
+        const suscripciones = await getStripe().subscriptions.list({
           customer: perfil.stripe_customer_id as string,
-          status: "active",
-          limit: 1,
+          status: "all",
+          limit: 10,
         });
-        if (activeSubscriptions.data.length > 0) {
+        yaTuvoSuscripcion = suscripciones.data.length > 0;
+        if (suscripciones.data.some((s) => s.status === "active" || s.status === "trialing")) {
           return NextResponse.json(
             { error: "Ya tienes una suscripción activa en Stripe. Gestiona tu plan desde tu perfil." },
             { status: 409 }
           );
         }
       } catch (stripeErr) {
+        // Sin saber si ya la tuvo, no se regala la semana.
+        yaTuvoSuscripcion = true;
         // Si falla Stripe, permitimos continuar (mejor falso negativo que bloquear pagos)
         console.error("[stripe/checkout] Error verificando Stripe:", (stripeErr as Error).message);
       }
@@ -80,6 +86,8 @@ export async function POST(request: NextRequest) {
       plan === "esencial" ? PLANES.ESENCIAL :
       plan === "pro" ? PLANES.PRO :
       PLANES.EMPRESA;
+
+    const conPrueba = (PLANES_CON_PRUEBA as readonly string[]).includes(plan) && !yaTuvoSuscripcion;
 
     const baseUrl =
       process.env.NEXT_PUBLIC_SITE_URL ??
@@ -99,8 +107,12 @@ export async function POST(request: NextRequest) {
         : user.email
           ? { customer_email: user.email }
           : {}),
-      // 7 días gratis solo en Pro
-      ...(plan === "pro" ? { subscription_data: { trial_period_days: 7 } } : {}),
+      // Semana gratis en Esencial y Pro, solo la primera vez (lib/plan-limits.ts).
+      // Si en la prueba quita la tarjeta, la suscripción se cancela al acabar y no se cobra nada.
+      ...(conPrueba ? { subscription_data: {
+        trial_period_days: DIAS_PRUEBA,
+        trial_settings: { end_behavior: { missing_payment_method: "cancel" as const } },
+      } } : {}),
     });
 
     return NextResponse.json({ url: session.url });
