@@ -5,6 +5,7 @@ import { confirmarEnvioADireccion } from "@/lib/confirmar-direccion";
 import { ciudadParaBuscarEmpresa } from "@/lib/job-search/ciudad-oferta";
 import { esOfertaDePortal, AVISO_PORTAL } from "@/lib/job-search/portales-empleo";
 import VentajasEsencial from "@/components/guzzi/VentajasEsencial";
+import GuzziAvatar from "@/components/GuzziAvatar";
 
 interface SendTarget {
   empresa: string;
@@ -189,9 +190,14 @@ export default function ChatSendPanel({ target, userId, sessionToken, onClose, o
       >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 sticky top-0 z-10" style={{ background: "#161922", borderBottom: "1px solid #1e212b" }}>
-          <div>
-            <h3 className="font-semibold text-sm" style={{ color: "#f1f5f9" }}>Enviar CV a {target.empresa}</h3>
-            <p className="text-xs mt-0.5" style={{ color: "#64748b" }}>{target.titulo}</p>
+          {/* Guzzi hace el envío a la vista (18 dic 2026, Michel: «si está enviando currículum, hace un
+              movimiento distinto»): escribe la carta en el portátil y lleva el CV volando con la capa. */}
+          <div className="flex items-center gap-3 min-w-0">
+            <GuzziAvatar size={52} habla={false} estado={enviando ? "celebrating" : generando ? "working" : "idle"} />
+            <div className="min-w-0">
+              <h3 className="font-semibold text-sm" style={{ color: "#f1f5f9" }}>Enviar CV a {target.empresa}</h3>
+              <p className="text-xs mt-0.5" style={{ color: "#64748b" }}>{enviando ? "Llevando tu CV…" : generando ? "Escribiendo tu carta…" : target.titulo}</p>
+            </div>
           </div>
           <button onClick={onClose} aria-label="Cerrar" className="text-xl" style={{ color: "#64748b" }}>✕</button>
         </div>

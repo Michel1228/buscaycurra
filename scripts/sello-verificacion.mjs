@@ -2017,6 +2017,20 @@ test("el logo es el icono de siempre y el avatar es el Guzzi de HUBI", () => {
     && !readdirSync("components/guzzi").includes("GuzziCabeza.tsx") && !readdirSync("public/guzzi").includes("avatar");
 });
 
+// El Guzzi del chat no se quita al hablar: se queda en una franja y hace lo que
+// está haciendo (18 dic 2026, Michel: «quitaste los dos… si está enviando
+// currículum hace un movimiento distinto»). El de la cabecera sigue fuera.
+test("el Guzzi del chat se queda al hablar y se mueve según la tarea", () => {
+  const chat = leerFuente("components/GusiChat.tsx");
+  const esc = leerFuente("components/guzzi/EscenarioGuzzi.tsx");
+  return /\{modoIncrustado && logueado && \(\s*<EscenarioGuzzi[^>]*plegado=\{!verEscenario\} tarea=\{tareaGuzzi\}/.test(chat)
+    && /enviando \? "celebrating" : generando \? "working"/.test(leerFuente("components/ChatSendPanel.tsx"))
+    && /enDirecto \? \{ estado: "working"/.test(chat)
+    && /cargando \? \{ estado: "making"/.test(chat) && (chat.match(/festejar\(\);/g) || []).length >= 3
+    && !/GuzziAvatar size=\{40\}/.test(chat)
+    && /if \(plegado\) \{/.test(esc) && esc.includes('despierto ? "idle" : "waking"');
+});
+
 // LLAMAR A GUZZI (18 dic 2026). Hablar con él en tiempo real: apagado salvo
 // GUZZI_LLAMADA=1, el gratis no tiene minutos (le salen las ventajas), la clave
 // no sale del servidor y la pantalla tiene silenciar y colgar de verdad.

@@ -16,7 +16,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabaseBrowser } from "@/lib/supabase-browser";
 import GuzziAvatar from "@/components/GuzziAvatar";
-import EscenarioGuzzi, { escenarioPlegadoGuardado } from "@/components/guzzi/EscenarioGuzzi";
+import EscenarioGuzzi, { escenarioPlegadoGuardado, type TareaGuzzi } from "@/components/guzzi/EscenarioGuzzi";
 import VentajasEsencial, { type MotivoLimite } from "@/components/guzzi/VentajasEsencial";
 import { usarLlamadaGuzzi, PantallaLlamada, reloj } from "@/components/guzzi/LlamadaGuzzi";
 import ChatSendPanel from "@/components/ChatSendPanel";
@@ -309,6 +309,18 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
   const [enviandoATodas, setEnviandoATodas] = useState(false);
   const [sendTarget, setSendTarget] = useState<{ empresa: string; titulo: string; url: string; ubicacion?: string; email?: string; emailConfianza?: string } | null>(null);
   const [sessionToken, setSessionToken] = useState("");
+  // LO QUE HACE GUZZI, CON SU MOVIMIENTO (18 dic 2026, Michel: «si está enviando
+  // currículum o lo que sea, hace un movimiento distinto»). Piensa y busca con la
+  // bola de cristal, escribe en el portátil y, cuando algo sale bien (CV enviado,
+  // leído o terminado), lo celebra una vez con la capa (el vídeo dura 5 s). El
+  // envío en sí se ve en el panel de envío (ChatSendPanel), que tapa el chat.
+  const [festejo, setFestejo] = useState(false);
+  const festejar = () => { setFestejo(true); setTimeout(() => setFestejo(false), 5000); };
+  const tareaGuzzi: TareaGuzzi | null =
+    enDirecto ? { estado: "working", texto: "Te escribo…" }
+    : cargando ? { estado: "making", texto: "Estoy en ello…" }
+    : festejo ? { estado: "celebrating", texto: "¡Hecho!" }
+    : null;
   const scrollRef = useRef<HTMLDivElement>(null);
   const finRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -384,7 +396,7 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
     }
 
     setMostrarSugerencias(false);
-    // Se habla: Guzzi deja sitio a la conversación (se vuelve a abrir arriba).
+    // Se habla: Guzzi se hace pequeño y deja sitio a la conversación.
     setVerEscenario(false);
     const nuevosMensajes = [...mensajes, { role: "user" as const, text: texto }];
     setMensajes(nuevosMensajes);
@@ -475,6 +487,7 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
         addMsg("gusi", data.error);
       } else if (data.reply) {
         setMensajes(prev => [...prev, { role: "gusi", text: data.reply, action: data.action, jobs: data.jobs, company: data.company }]);
+        if (data.action === "cv_complete") festejar();
       } else {
         addMsg("gusi", "¡Ups! No entendí la respuesta. ¿Pruebas de nuevo?");
       }
@@ -609,6 +622,7 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
           const exp = (parsed.experiencia || []).slice(0, 3);
           const expText = exp.map((e: {puesto?: string; empresa?: string}) => `  • ${e.puesto || "?"} en ${e.empresa || "?"}`).join("\n");
           if (guardarRes.ok) {
+            festejar();
             addMsg("gusi", `✅ **¡CV subido y analizado!** 🎉\n\n👤 **${parsed.nombre} ${parsed.apellidos || ""}**\n📞 ${parsed.telefono || "Sin teléfono"}\n📧 ${parsed.email || "Sin email"}\n📍 ${parsed.ciudad || "Sin ciudad"}\n${expText ? `\n💼 Experiencia:\n${expText}` : ""}\n\n✨ **Los campos se han rellenado** en la página de CV.\n\n¿Qué hacemos ahora?\n📧 **Enviar CV automáticamente**\n🔍 Buscar ofertas que encajen\n✨ Mejorar el CV con IA`);
           } else {
             addMsg("gusi", `📄 **¡Te leí el CV!** 🎉\n\n👤 **${parsed.nombre} ${parsed.apellidos || ""}**\n📞 ${parsed.telefono || "Sin teléfono"}\n📧 ${parsed.email || "Sin email"}\n📍 ${parsed.ciudad || "Sin ciudad"}\n\n⚠️ No pude guardar estos datos en tu perfil. Ve a 📄 **Currículum** y súbelo ahí directamente para que se rellene.`);
@@ -884,7 +898,7 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
       {abierto && (
         <div
           className={modoIncrustado
-            ? "flex flex-col h-full overflow-hidden"
+            ? "flex flex-col h-full overflow-clip"
             : "fixed z-[9998] flex flex-col overflow-hidden"
           }
           style={modoIncrustado ? {
@@ -927,14 +941,6 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
                   <Phone className="w-4 h-4" aria-hidden="true" />
                 </button>
               )}
-              {modoIncrustado && logueado && !verEscenario && (
-                <button onClick={() => setVerEscenario(true)} title="Ver a Guzzi"
-                  aria-label={plan && plan !== "free" ? "Escuchar la presentación de Guzzi" : "Escuchar a Guzzi"}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-medium transition hover:opacity-80"
-                  style={{ background: "rgba(163,230,53,0.08)", color: "#a3e635", border: "1px solid rgba(163,230,53,0.25)" }}>
-                  🔊 Guzzi
-                </button>
-              )}
               <button onClick={limpiar} title="Nueva conversación"
                 className="px-2.5 py-1 rounded-lg text-[11px] font-medium transition hover:opacity-80"
                 style={{ background: "#1e212b", color: "#64748b", border: "1px solid #2d3142" }}>
@@ -950,8 +956,10 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
             </div>
           </div>
 
-          {modoIncrustado && logueado && verEscenario && (
-            <EscenarioGuzzi dePago={!!plan && plan !== "free"} alPlegar={() => setVerEscenario(false)}
+          {/* Guzzi se queda siempre en el chat: grande al entrar y, al hablar, en una franja haciendo lo que hace. */}
+          {modoIncrustado && logueado && (
+            <EscenarioGuzzi dePago={!!plan && plan !== "free"} plegado={!verEscenario} tarea={tareaGuzzi}
+              alPlegar={() => setVerEscenario(false)} alAbrir={() => setVerEscenario(true)}
               alLlamar={llamada.info.activo ? llamada.llamar : undefined} />
           )}
 
@@ -1310,6 +1318,7 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
           sessionToken={sessionToken}
           onClose={() => setSendTarget(null)}
           onSent={(msg: string) => {
+            if (msg.startsWith("✅")) festejar();
             addMsg("gusi", msg);
             setSendTarget(null);
           }}
