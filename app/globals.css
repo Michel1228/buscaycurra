@@ -528,7 +528,8 @@ a, button, [role="button"], summary, label { -webkit-tap-highlight-color: rgba(1
 .guzzi-avatar { display: inline-block; flex-shrink: 0; }
 .guzzi-avatar > video,
 .guzzi-avatar > img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 18%; user-select: none; }
-.guzzi-avatar > video { mix-blend-mode: lighten; }
+.guzzi-avatar > video { mix-blend-mode: lighten; animation: guzzi-entra 0.35s ease-out; }
+@keyframes guzzi-entra { from { opacity: 0; } }
 
 /* Ondas de luz de las cabeceras (SVG decorativo). */
 .ondas-cabecera path { animation: onda-deriva 18s ease-in-out infinite alternate; transform-origin: center; }
@@ -684,7 +685,8 @@ body.con-oleaje .min-h-screen.bg-\[\#0f1117\] {
   .btn-game:hover { transform: none; }
   .fondo-oleaje *,
   .ondas-cabecera path,
-  .guzzi-aro { animation: none !important; }
+  .guzzi-aro,
+  .guzzi-avatar > video { animation: none !important; }
   .oleaje-destello { opacity: 0 !important; }
   .cristal-enlace,
   .boton-neon { transition: none; }

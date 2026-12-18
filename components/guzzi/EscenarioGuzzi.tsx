@@ -16,10 +16,12 @@
  */
 
 import { useEffect, useState } from "react";
-import GuzziAvatar from "@/components/GuzziAvatar";
+import GuzziAvatar, { type EstadoGuzzi } from "@/components/GuzziAvatar";
 import { decir, parar, textoDe, type FraseGuzzi } from "@/lib/guzzi/voz-cabeza";
 
 const CLAVE = "guzzi-escenario";
+// Mientras no habla, Guzzi va haciendo cosas: teclea, juega con burbujas, celebra con su capa y se despereza.
+const TAREAS: EstadoGuzzi[] = ["working", "making", "celebrating", "waking"];
 
 export function escenarioPlegadoGuardado(): boolean {
   try { return localStorage.getItem(CLAVE) === "plegado"; } catch { return false; }
@@ -54,7 +56,7 @@ export default function EscenarioGuzzi({ dePago, alPlegar }: { dePago: boolean; 
     <section aria-label="Guzzi" className="px-4 pt-3 pb-2 shrink-0"
       style={{ background: "radial-gradient(120% 90% at 20% 0%, rgba(163,230,53,0.10), transparent 60%), #0f1117", borderBottom: "1px solid #1e212b" }}>
       <div className="flex items-center gap-3 max-w-2xl mx-auto">
-        <GuzziAvatar size={104} hablando={hablando} habla={false} className="sm:!w-[128px] sm:!h-[128px]" />
+        <GuzziAvatar size={104} hablando={hablando} habla={false} tareas={TAREAS} className="sm:!w-[128px] sm:!h-[128px]" />
         <div className="flex-1 min-w-0">
           <div className="rounded-2xl px-3.5 py-2.5 text-[13px] leading-relaxed"
             style={{ background: "#1e212b", border: "1px solid #2d3142", color: "#e2e8f0", borderRadius: "4px 18px 18px 18px" }}

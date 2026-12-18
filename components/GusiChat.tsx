@@ -886,8 +886,6 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
           <div className="px-4 py-3 flex items-center justify-between shrink-0"
             style={{ background: "#111827", borderBottom: "1px solid #1e212b" }}>
             <div className="flex items-center gap-2.5">
-              {/* Teclea mientras escribe la respuesta; antes, mientras piensa, prepara algo */}
-              <GuzziAvatar size={40} estado={enDirecto ? "working" : cargando ? "making" : "idle"} />
               <div>
                 <div className="flex items-center gap-2">
                   <span className="font-semibold text-sm" style={{ color: "#f1f5f9" }}>Guzzi</span>

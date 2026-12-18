@@ -15,6 +15,9 @@
  * - Por debajo de 36 px (burbujas del chat, menú) va la imagen fija: un vídeo
  *   por mensaje es demasiado para un icono de 28 px.
  * - Con «reducir movimiento» activado no se mueve: se queda quieto.
+ * - Con `tareas`, va de una a otra: cada vídeo una vez y entra el siguiente
+ *   con un fundido (18 dic, Michel: «que haga movimientos haciendo tareas»).
+ *   Sin póster: si no, entre tarea y tarea asomaba la imagen fija.
  */
 
 import Image from "next/image";
@@ -40,13 +43,18 @@ interface Props {
   hablando?: boolean;
   /** Al tocarlo saluda. Apagado donde ya suena otra voz o va dentro de un enlace o botón. */
   habla?: boolean;
+  /** Las va haciendo una tras otra mientras no habla. */
+  tareas?: EstadoGuzzi[];
   className?: string;
 }
 
-export default function GuzziAvatar({ estado = "idle", size = 120, hablando = false, habla = true, className = "" }: Props) {
+export default function GuzziAvatar({ estado = "idle", size = 120, hablando = false, habla = true, tareas, className = "" }: Props) {
   const ref = useRef<HTMLVideoElement>(null);
   const [saludando, setSaludando] = useState(false);
-  const src = VIDEOS[hablando || saludando ? "speaking" : estado];
+  const [paso, setPaso] = useState(0);
+  const ronda = hablando || saludando ? [] : tareas ?? [];
+  const enTareas = ronda.length > 0;
+  const src = VIDEOS[hablando || saludando ? "speaking" : enTareas ? ronda[paso % ronda.length] : estado];
 
   useEffect(() => {
     const v = ref.current;
@@ -72,7 +80,8 @@ export default function GuzziAvatar({ estado = "idle", size = 120, hablando = fa
       {size < 36 ? (
         <Image src={POSTER} alt="" width={size} height={size} draggable={false} />
       ) : (
-        <video ref={ref} src={src} poster={POSTER} autoPlay loop muted playsInline preload="auto" aria-hidden="true" />
+        <video key={src} ref={ref} src={src} poster={enTareas ? undefined : POSTER} autoPlay loop={!enTareas} muted playsInline preload="auto" aria-hidden="true"
+          onEnded={enTareas ? () => setPaso((p) => p + 1) : undefined} />
       )}
     </span>
   );
