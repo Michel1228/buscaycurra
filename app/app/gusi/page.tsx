@@ -13,7 +13,11 @@ export default function GusiPage() {
   useEffect(() => { setIosNativo(isNativeIOS()); }, []);
 
   return (
-    <div className="flex pt-14" style={{ minHeight: "100dvh" }}>
+    <div className="alto-chat flex pt-14">
+      {/* ALTO FIJO, COMO WHATSAPP O META AI (18 dic 2026). Con minHeight la página crecía con la
+          conversación: en el móvil se iba hacia arriba la cabecera del chat (Llamar, Nueva) y no
+          había forma de llamar ni de empezar de nuevo. Ahora la pantalla no se mueve y solo se
+          desplazan los mensajes. La barra de abajo ya la descuenta el body (--barra-inferior). */}
 
       {/* SIDEBAR IZQUIERDO — marketing/SEO, solo desktop */}
       <aside className="hidden lg:flex flex-col w-64 xl:w-72 shrink-0 overflow-y-auto"
@@ -100,6 +104,7 @@ export default function GusiPage() {
       <style jsx global>{`
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .alto-chat { height: calc(100vh - var(--barra-inferior, 0px)); height: calc(100dvh - var(--barra-inferior, 0px)); }
       `}</style>
     </div>
   );

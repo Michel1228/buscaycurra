@@ -244,6 +244,9 @@ export default function GusiChat({ modoIncrustado }: { modoIncrustado?: boolean 
             .maybeSingle();
           if (conv?.messages && Array.isArray(conv.messages) && conv.messages.length > 0) {
             setMensajes(conv.messages as Mensaje[]);
+            // Con conversación ya empezada, Guzzi en su franja: en un móvil pequeño, grande
+            // dejaba solo dos dedos para leer. Se abre con un toque.
+            if (conv.messages.length > 1) setVerEscenario(false);
           } else {
             setMensajes([{ role: "gusi", text: `¡Hola! Soy Guzzi, tu asistente de empleo.
 
@@ -322,24 +325,28 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
     : festejo ? { estado: "celebrating", texto: "¡Hecho!" }
     : null;
   const scrollRef = useRef<HTMLDivElement>(null);
-  const finRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const imageRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
 
-  // AL ÚLTIMO MENSAJE, TAMBIÉN EN EL MÓVIL (21 oct 2026, antes de enseñar la
-  // cámara en una charla). En /app/gusi la página crece con la conversación
-  // (minHeight y no height: con altura fija el Safari del iPhone tapaba la
-  // campana, ver 4a4af20), así que lo que se desplaza es la ventana y no la
-  // caja de mensajes. Solo se bajaba la caja: tras una foto, la respuesta
-  // quedaba 4.500 px por debajo de lo que se veía. Y las fotos cargan después
-  // de pintarse el mensaje y empujan la respuesta: se vuelve a bajar entonces.
+  // AL ÚLTIMO MENSAJE. Desde el 18 dic 2026 /app/gusi tiene alto fijo y lo que
+  // se desplaza es solo la caja de mensajes, nunca la ventana: si se movía la
+  // ventana, la cabecera con Llamar y Nueva se iba por arriba. Las fotos cargan
+  // después de pintarse el mensaje y empujan la respuesta: se vuelve a bajar entonces.
   const bajarAlFinal = useCallback(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    if (modoIncrustado) finRef.current?.scrollIntoView({ block: "end" });
-  }, [modoIncrustado]);
+  }, []);
 
   useEffect(() => { bajarAlFinal(); }, [mensajes, cargando, bajarAlFinal]);
+  // La caja cambia de alto (Guzzi se pliega o se abre, salen los atajos o el teclado):
+  // se sigue viendo lo último. Sin esto, el último mensaje se quedaba cortado abajo.
+  useEffect(() => {
+    const caja = scrollRef.current;
+    if (!caja || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => bajarAlFinal());
+    ro.observe(caja);
+    return () => ro.disconnect();
+  }, [abierto, bajarAlFinal]);
 
   useEffect(() => {
     const caja = scrollRef.current;
@@ -1181,8 +1188,6 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
               </button>
             </div>
           </div>
-          {/* Hasta aquí baja la página al llegar un mensaje: el último y, debajo, donde escribir. */}
-          <div ref={finRef} aria-hidden="true" />
 
           {/* ── Sugerencias (bajo el input) ── */}
           {mostrarSugerencias && (

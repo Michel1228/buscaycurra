@@ -2051,6 +2051,18 @@ test("el chat de Guzzi cabe en un móvil en vertical y siempre se puede llamar",
     && /<Phone className="w-4 h-4" aria-hidden="true" \/>Llamar/.test(leerFuente("components/GusiChat.tsx"));
 });
 
+// CHAT DE ALTO FIJO (18 dic 2026). Con minHeight la página crecía con la conversación y en
+// el móvil la cabecera (Llamar, Nueva) se iba por arriba. Solo se desplazan los mensajes.
+test("el chat de Guzzi no crece con la conversación: cabecera y caja de escribir siempre a la vista", () => {
+  const pagina = leerFuente("app/app/gusi/page.tsx");
+  const chat = leerFuente("components/GusiChat.tsx");
+  return /className="alto-chat flex pt-14"/.test(pagina)
+    && /\.alto-chat \{ height: calc\(100vh - var\(--barra-inferior, 0px\)\); height: calc\(100dvh - var\(--barra-inferior, 0px\)\); \}/.test(pagina)
+    && !/minHeight: "100dvh"/.test(pagina)
+    && !/scrollIntoView/.test(chat)
+    && /new ResizeObserver\(\(\) => bajarAlFinal\(\)\)/.test(chat);
+});
+
 // TUTORIALES (18 dic 2026). Cada vídeo que anuncia /tutoriales tiene que estar
 // en public/tutoriales con su portada; si no, la página enseña un reproductor vacío.
 test("cada vídeo de /tutoriales existe con su portada", () => {
@@ -8224,16 +8236,14 @@ test("fotos del móvil: se reducen antes de subirlas al CV y a au pair", () => {
 });
 
 // LA RESPUESTA A UNA FOTO, A LA VISTA (21 oct 2026, antes de enseñar la cámara
-// en una charla). En el móvil la página de Guzzi crece con la conversación y lo
-// que se desplaza es la ventana; solo se bajaba la caja de mensajes, y tras una
-// foto la respuesta quedaba 4.500 px por debajo de lo que se veía.
+// en una charla): tras una foto la respuesta quedaba 4.500 px por debajo de lo que
+// se veía. Desde el 18 dic 2026 la página tiene alto fijo y lo que se desplaza es
+// solo la caja de mensajes: se baja la caja, y otra vez cuando carga la foto.
 test("Guzzi baja al último mensaje también en el móvil, y otra vez al cargar una foto", () => {
   const c = leerFuente("components/GusiChat.tsx");
-  return c.includes('if (modoIncrustado) finRef.current?.scrollIntoView({ block: "end" });')
+  return c.includes("if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;")
     && c.includes('caja.addEventListener("load", alCargar, true);')
-    && c.includes('<div ref={finRef} aria-hidden="true" />')
-    // La página sigue creciendo (con altura fija el iPhone tapaba la campana).
-    && leerFuente("app/app/gusi/page.tsx").includes('minHeight: "100dvh"');
+    && leerFuente("app/app/gusi/page.tsx").includes('className="alto-chat flex pt-14"');
 });
 
 // LOS AVISOS, POR EL CV (22 oct 2026). Alumnos de una charla con CV de camarero
