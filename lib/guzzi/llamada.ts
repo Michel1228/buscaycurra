@@ -8,7 +8,8 @@
  * no pasa por nuestro servidor ni se guarda.
  *
  * Lo comparten el servidor (/api/gusi/llamada) y el navegador (components/guzzi/LlamadaGuzzi).
- * - Minutos al mes por plan: MINUTOS_LLAMADA. El gratis no tiene: le salen las ventajas de Esencial.
+ * - Minutos al mes por plan: MINUTOS_LLAMADA. El gratis tiene una llamada de prueba;
+ *   cuando la gasta, le salen las ventajas de Esencial.
  * - Una herramienta: buscar_ofertas, que se hace en el navegador con la búsqueda
  *   de la app. Al modelo no le llega ningún dato de la persona: solo lo que ella dice.
  */
@@ -20,10 +21,22 @@ import { sueldoCreible } from "@/lib/sueldo-visible";
 export { MINUTOS_SESION, URL_VOZ };
 
 /**
- * Minutos de llamada al mes. PROVISIONAL: lo decide Michel antes de encenderlo.
- * Con clave de pago, ~0,025 $ el minuto (medido el 17 dic): 30 min ≈ 0,75 $ al mes.
+ * Minutos de llamada al mes (18 dic 2026). Michel: «no podemos dejar perder nunca,
+ * pero tampoco ser ratas: competimos con empresas muy grandes». Cuentas, con
+ * ~0,025 $ (≈ 0,023 €) el minuto de Gemini Live de pago, medido el 17 dic, y lo que
+ * queda de cada cuota tras el IVA (21 %) y Stripe (~1,5 % + 0,25 €):
+ * - Esencial, 2,99 € → ~2,18 € netos. 30 min gastados enteros cuestan ~0,69 € (32 %).
+ * - Pro, 9,99 € → ~7,86 € netos. 120 min enteros, ~2,76 € (35 %).
+ * - Empresa, 49,99 € → ~40,4 € netos. 120 min, ~2,76 € (7 %).
+ * Ni gastándolos todos se pierde dinero, y lo normal es gastar una parte.
+ * - Gratis: una llamada de prueba de 3 min al mes (~0,07 € como mucho), porque las
+ *   grandes dan voz gratis y probarla es lo que convence. Con tope para todos los
+ *   gratis juntos (TOPE_GRATIS_DIA): la pérdida máxima está acotada pase lo que pase.
  */
-export const MINUTOS_LLAMADA: Record<PlanTier, number> = { free: 0, basico: 30, esencial: 30, pro: 120, empresa: 120 };
+export const MINUTOS_LLAMADA: Record<PlanTier, number> = { free: 3, basico: 30, esencial: 30, pro: 120, empresa: 120 };
+
+/** Minutos al día entre todos los del plan gratis (20 llamadas de prueba): como mucho ~1,4 € al día. */
+export const TOPE_GRATIS_DIA = 60;
 
 export const INSTRUCCIONES_LLAMADA = `Eres Guzzi, el asistente con IA de BuscayCurra, y estás en una llamada de voz con una persona que busca trabajo.
 

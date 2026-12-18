@@ -71,7 +71,12 @@ export function usarLlamadaGuzzi({ alConectar, alTurno, alOfertas, alAcabar, alN
       const res = await fetch("/api/gusi/llamada", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accion: "empezar" }),
       });
-      const d = await res.json().catch(() => ({})) as { id?: string; pase?: string; url?: string; setup?: unknown; segundos?: number; error?: string };
+      const d = await res.json().catch(() => ({})) as { id?: string; pase?: string; url?: string; setup?: unknown; segundos?: number; error?: string; ventajas?: string };
+      if (d.ventajas === "llamada") {
+        // Sin minutos del gratis: las ventajas de Esencial en el chat, y la llamada se cierra sin más aviso.
+        alNoPoder(`${d.error || "Llamar a Guzzi es del plan Esencial."} Con Esencial hablas con él en directo, ${MINUTOS_LLAMADA.esencial} minutos al mes.`, "llamada");
+        throw Object.assign(new Error(""), { name: "AbortError" });
+      }
       if (!res.ok || !d.id || !d.pase || !d.url) throw new Error(d.error || NO_AHORA);
       // Si colgó mientras conectaba, se devuelven los minutos ya.
       if (colgado.current) avisarColgado(d.id);
@@ -111,7 +116,9 @@ export function usarLlamadaGuzzi({ alConectar, alTurno, alOfertas, alAcabar, alN
 
   function llamar() {
     if (info.minutos <= 0) {
-      if (info.plan === "free") alNoPoder(`Llamar a Guzzi es del plan Esencial: hablas con él en directo, ${MINUTOS_LLAMADA.esencial} minutos al mes.`, "llamada");
+      if (info.plan === "free") {
+        alNoPoder(`${MINUTOS_LLAMADA.free > 0 ? "Ya has hecho tu llamada de prueba de este mes." : "Llamar a Guzzi es del plan Esencial."} Con Esencial hablas con él en directo, ${MINUTOS_LLAMADA.esencial} minutos al mes.`, "llamada");
+      }
       else alNoPoder("Ya has hablado tus minutos de llamada de este mes. El día 1 se recargan; mientras, escríbeme.");
       return;
     }

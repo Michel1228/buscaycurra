@@ -62,6 +62,21 @@ export async function apartar(uid: string, segundos: number): Promise<string | n
   return id;
 }
 
+/**
+ * El tope de todos los del plan gratis juntos, por día. Cuenta lo apartado, no lo
+ * hablado (no se devuelve al colgar): así se queda siempre por debajo.
+ * False si ya no cabe o no se puede contar.
+ */
+export async function cabeEnCupoGratis(segundos: number, topeMinutos: number): Promise<boolean> {
+  const a = await almacen();
+  if (!a) return false;
+  const clave = `llamada:gratis:${new Date().toISOString().slice(0, 10)}`;
+  await a.sumar(clave, segundos, 2 * 86400);
+  if ((await a.num(clave)) <= topeMinutos * 60) return true;
+  await a.sumar(clave, -segundos, 2 * 86400);
+  return false;
+}
+
 /** Al colgar: devuelve lo que no se habló. Solo una vez por reserva y solo a su dueño. */
 export async function devolver(uid: string, id: string): Promise<number> {
   const a = await almacen();

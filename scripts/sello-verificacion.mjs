@@ -2020,11 +2020,15 @@ test("el logo es el icono de siempre y el avatar es el Guzzi de HUBI", () => {
 // LLAMAR A GUZZI (18 dic 2026). Hablar con él en tiempo real: apagado salvo
 // GUZZI_LLAMADA=1, el gratis no tiene minutos (le salen las ventajas), la clave
 // no sale del servidor y la pantalla tiene silenciar y colgar de verdad.
-test("llamar a Guzzi: apagada sin interruptor, gratis sin minutos y sin clave en el navegador", () => {
+// El gratis tiene una llamada de prueba corta, con tope para todos los gratis juntos al día:
+// así la pérdida máxima está acotada (Michel: «no podemos dejar perder nunca»).
+test("llamar a Guzzi: apagada sin interruptor, gratis con prueba corta y tope diario, sin clave en el navegador", () => {
   const ruta = leerFuente("app/api/gusi/llamada/route.ts");
   const conf = leerFuente("lib/guzzi/llamada.ts");
+  const gratis = Number((conf.match(/free:\s*(\d+)/) || [])[1]);
   return ruta.includes('process.env.GUZZI_LLAMADA !== "1"') && ruta.includes('ventajas: "llamada"')
-    && /free:\s*0\b/.test(conf) && conf.includes("No hablas de precios ni de planes")
+    && gratis >= 0 && gratis <= 5 && /TOPE_GRATIS_DIA = \d+;/.test(conf) && ruta.includes("cabeEnCupoGratis(segundos, TOPE_GRATIS_DIA)")
+    && conf.includes("No hablas de precios ni de planes")
     && !/GEMINI_API_KEY/.test(leerFuente("components/guzzi/LlamadaGuzzi.tsx") + leerFuente("lib/guzzi/voz-en-directo.ts"));
 });
 test("llamar a Guzzi: silenciar corta el micro y colgar devuelve los minutos", () => {

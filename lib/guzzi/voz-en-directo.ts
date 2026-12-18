@@ -314,6 +314,8 @@ export function usarVozEnDirecto({ pedirPase, herramienta, textos, alConectar, a
       };
     } catch (e) {
       const err = e as Error;
+      // AbortError: quien usa el hook ya ha avisado (por ejemplo, las ventajas de Esencial).
+      if (err.name === "AbortError") { parar(); return; }
       parar(err.name === "NotAllowedError"
         ? "Para hablar con Guzzi hay que dejar usar el micrófono. También puedes escribírselo."
         : err.message || opciones.current.textos.fallo);
