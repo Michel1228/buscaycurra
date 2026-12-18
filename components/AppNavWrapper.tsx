@@ -409,7 +409,7 @@ export default function AppNavWrapper() {
             }}
             aria-current={enGuzzi ? "page" : undefined}
           >
-            <GuzziAvatar size={30} />
+            <GuzziAvatar size={30} habla={false} />
             Guzzi
           </Link>
 
@@ -482,7 +482,7 @@ export default function AppNavWrapper() {
                 style={{ background: "rgba(163,230,53,0.08)", border: "1px solid rgba(163,230,53,0.35)", color: "#ecfccb" }}>
                 <span className="guzzi-aro inline-flex" style={{ padding: 2 }}>
                   <span className="block overflow-hidden rounded-full" style={{ width: 30, height: 30, background: "#f6efd8" }}>
-                    <GuzziAvatar size={30} className="scale-[1.2]" />
+                    <GuzziAvatar size={30} habla={false} />
                   </span>
                 </span>
                 {navLabel("Guzzi")}
@@ -646,8 +646,8 @@ export default function AppNavWrapper() {
                   <li key={hueco} className="flex justify-center">
                     <Link href="/app/gusi" className="flex flex-col items-center justify-end gap-0.5 pb-1.5 min-w-[64px]" aria-label="Hablar con Guzzi">
                       <span className="guzzi-aro inline-flex -mt-5" style={{ padding: 2 }}>
-                        <span className="block overflow-hidden rounded-full" style={{ width: 44, height: 44, background: "#f6efd8" }}>
-                          <GuzziAvatar size={44} className="scale-[1.2]" />
+                        <span className="block overflow-hidden rounded-full" style={{ width: 44, height: 44, background: "#0f1117" }}>
+                          <GuzziAvatar size={44} habla={false} />
                         </span>
                       </span>
                       <span className="text-[11px] font-semibold" style={{ color: "#d9f99d" }}>Guzzi</span>

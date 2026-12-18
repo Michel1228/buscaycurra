@@ -8,14 +8,14 @@
  *   navegador habla con Gemini Live directo: la voz no pasa por nuestro
  *   servidor ni se guarda.
  * - Micrófono a 16 kHz (public/guzzi/microfono-worklet.js); la voz de Guzzi
- *   llega a 24 kHz y suena aquí, y su volumen mueve la boca de la cabeza.
+ *   llega a 24 kHz y suena aquí.
  * - Cuando el modelo pide redactar_oferta, la ficha se cambia aquí con la misma
  *   lógica que por escrito (lib/empresas/voz.ts → borrador-oferta.ts).
  * - No publica ni manda nada: la oferta sale cuando la empresa pulsa el botón.
  */
 import { useEffect, useRef, useState } from "react";
 import { Mic, Square } from "lucide-react";
-import GuzziCabeza, { type NivelVoz } from "@/components/guzzi/GuzziCabeza";
+import GuzziAvatar from "@/components/GuzziAvatar";
 import { configuracionVoz, usarRedactar, MINUTOS_SESION } from "@/lib/empresas/voz";
 import type { BorradorOferta } from "@/lib/empresas/borrador-oferta";
 
@@ -36,13 +36,12 @@ export default function GuzziVoz({ borrador, alCambiar }: {
   const [estado, setEstado] = useState<Estado>("parado");
   const [subtitulo, setSubtitulo] = useState("");
   const [aviso, setAviso] = useState("");
-  const nivel = useRef<NivelVoz>({ current: 0 });
   const borradorRef = useRef(borrador);
   borradorRef.current = borrador;
   const recursos = useRef<{
     ws?: WebSocket; ctx?: AudioContext; mic?: MediaStream; suenan: Set<AudioBufferSourceNode>;
-    siguiente: number; raf: number; fin?: ReturnType<typeof setTimeout>; nuevoTurno: boolean; parando: boolean;
-  }>({ suenan: new Set(), siguiente: 0, raf: 0, nuevoTurno: true, parando: false });
+    siguiente: number; fin?: ReturnType<typeof setTimeout>; nuevoTurno: boolean; parando: boolean;
+  }>({ suenan: new Set(), siguiente: 0, nuevoTurno: true, parando: false });
 
   useEffect(() => {
     fetch("/api/empresas/voz/sesion").then((r) => r.json()).then((d: { activo?: boolean }) => setActivo(!!d.activo)).catch(() => {});
@@ -61,13 +60,11 @@ export default function GuzziVoz({ borrador, alCambiar }: {
     const r = recursos.current;
     r.parando = true;
     callarGuzzi();
-    cancelAnimationFrame(r.raf);
     if (r.fin) clearTimeout(r.fin);
     try { r.ws?.close(); } catch { /* ya cerrado */ }
     r.mic?.getTracks().forEach((t) => t.stop());
     r.ctx?.close().catch(() => {});
-    recursos.current = { suenan: new Set(), siguiente: 0, raf: 0, nuevoTurno: true, parando: false };
-    nivel.current.current = 0;
+    recursos.current = { suenan: new Set(), siguiente: 0, nuevoTurno: true, parando: false };
     setEstado("parado");
     if (motivo) setAviso(motivo);
   }
@@ -92,20 +89,6 @@ export default function GuzziVoz({ borrador, alCambiar }: {
       const mudo = ctx.createGain();
       mudo.gain.value = 0;
       ctx.createMediaStreamSource(mic).connect(micro).connect(mudo).connect(ctx.destination);
-      const analizador = ctx.createAnalyser();
-      analizador.fftSize = 1024;
-      analizador.connect(ctx.destination);
-
-      // La boca: volumen de lo que suena.
-      const buf = new Uint8Array(analizador.fftSize);
-      const medir = () => {
-        analizador.getByteTimeDomainData(buf);
-        let suma = 0;
-        for (let i = 0; i < buf.length; i++) { const x = (buf[i] - 128) / 128; suma += x * x; }
-        nivel.current.current = Math.min(1, Math.max(0, (Math.sqrt(suma / buf.length) - 0.015) * 5));
-        r.raf = requestAnimationFrame(medir);
-      };
-      r.raf = requestAnimationFrame(medir);
 
       const ws = new WebSocket(`${d.url}?access_token=${encodeURIComponent(d.pase)}`);
       r.ws = ws;
@@ -136,7 +119,7 @@ export default function GuzziVoz({ borrador, alCambiar }: {
             for (let i = 0; i < pcm.length; i++) canal[i] = pcm[i] / 0x8000;
             const s = ctx.createBufferSource();
             s.buffer = audio;
-            s.connect(analizador);
+            s.connect(ctx.destination);
             const cuando = Math.max(r.siguiente, ctx.currentTime + 0.05);
             s.start(cuando);
             r.siguiente = cuando + audio.duration;
@@ -177,7 +160,7 @@ export default function GuzziVoz({ borrador, alCambiar }: {
   return (
     <div className="rounded-xl p-3 space-y-2" style={{ background: "#0f1117", border: "1px solid #2d3142" }}>
       <div className="flex items-center gap-3">
-        <GuzziCabeza size={84} nivel={nivel.current} escuchando={estado === "escuchando"} />
+        <GuzziAvatar size={84} estado={estado === "conectando" ? "waking" : "idle"} hablando={estado === "hablando"} habla={false} />
         <div className="flex-1 min-w-0 space-y-2">
           {enMarcha ? (
             <p className="text-sm leading-relaxed" style={{ color: "#e2e8f0" }} aria-live="polite">

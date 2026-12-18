@@ -15,8 +15,8 @@
  * con el escenario plegado (se recuerda en el navegador).
  */
 
-import { useEffect, useRef, useState } from "react";
-import GuzziCabeza, { type NivelVoz } from "@/components/guzzi/GuzziCabeza";
+import { useEffect, useState } from "react";
+import GuzziAvatar from "@/components/GuzziAvatar";
 import { decir, parar, textoDe, type FraseGuzzi } from "@/lib/guzzi/voz-cabeza";
 
 const CLAVE = "guzzi-escenario";
@@ -29,7 +29,6 @@ export default function EscenarioGuzzi({ dePago, alPlegar }: { dePago: boolean; 
   const frase: FraseGuzzi = dePago ? "presentacion" : "saludo";
   const [hablando, setHablando] = useState(false);
   const [pideToque, setPideToque] = useState<null | (() => void)>(null);
-  const nivel = useRef<NivelVoz>({ current: 0 });
 
   useEffect(() => () => parar(), []);
 
@@ -44,7 +43,7 @@ export default function EscenarioGuzzi({ dePago, alPlegar }: { dePago: boolean; 
     if (hablando) { parar(); setHablando(false); return; }
     setPideToque(null);
     setHablando(true);
-    decir(frase, nivel.current, {
+    decir(frase, {
       // «Y que continúe»: al acabar se pliega y queda el chat.
       alAcabar: () => { setHablando(false); setTimeout(() => plegar(true), 1200); },
       alBloquear: (reintentar) => { setHablando(false); setPideToque(() => reintentar); },
@@ -55,7 +54,7 @@ export default function EscenarioGuzzi({ dePago, alPlegar }: { dePago: boolean; 
     <section aria-label="Guzzi" className="px-4 pt-3 pb-2 shrink-0"
       style={{ background: "radial-gradient(120% 90% at 20% 0%, rgba(163,230,53,0.10), transparent 60%), #0f1117", borderBottom: "1px solid #1e212b" }}>
       <div className="flex items-center gap-3 max-w-2xl mx-auto">
-        <GuzziCabeza size={104} nivel={nivel.current} className="sm:!w-[128px] sm:!h-[128px]" />
+        <GuzziAvatar size={104} hablando={hablando} habla={false} className="sm:!w-[128px] sm:!h-[128px]" />
         <div className="flex-1 min-w-0">
           <div className="rounded-2xl px-3.5 py-2.5 text-[13px] leading-relaxed"
             style={{ background: "#1e212b", border: "1px solid #2d3142", color: "#e2e8f0", borderRadius: "4px 18px 18px 18px" }}

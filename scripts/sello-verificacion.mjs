@@ -1271,7 +1271,7 @@ test("Lo que se promete cuadra: carta del gratis, fichas, plan Empresa, plan ele
     if (!/diez céntimos/.test(voz.ventajas || "")) fallos.push("la voz de ventajas no dice «por unos diez céntimos al día»");
     if (/€|euro|céntimo|precio|2,99/i.test(voz["ventajas-ios"] || "x")) fallos.push("la voz de iPhone habla de precio");
     for (const id of Object.keys(voz)) if (!existsSync(`public/voz/guzzi/${id}.mp3`)) fallos.push(`falta public/voz/guzzi/${id}.mp3`);
-    for (const f of ["cerrada", "a1", "a2", "a3", "parpadeo"]) if (!existsSync(`public/guzzi/avatar/${f}.webp`)) fallos.push(`falta public/guzzi/avatar/${f}.webp`);
+    for (const f of ["idle.mp4", "working.mp4", "making.mp4", "celebrating.mp4", "waking.mp4", "guzzi.webp"]) if (!existsSync(`public/guzzi/${f}`)) fallos.push(`falta public/guzzi/${f}`);
     const ventajas = leerFuente("components/guzzi/VentajasEsencial.tsx");
     if (!/ios \? "Ver el plan Esencial" : "Activar Esencial · 2,99 €\/mes"/.test(ventajas) || !/\{!ios && \(/.test(ventajas) || !ventajas.includes('router.push("/app/perfil?tab=plan")'))
       fallos.push("la tarjeta de ventajas enseña precio o pago con Stripe en iPhone");
@@ -2006,10 +2006,16 @@ test("los iconos del menu ya no llevan glow de neon", () =>
 test("el color del icono del menu depende de si la seccion esta activa", () =>
   /const color = activo \? "#[0-9a-f]{6}" : "#94a3b8"/.test(navSrc));
 
-// Guzzi NO se toca: es la mascota. Lo que se cambio fue el marco.
-test("Guzzi sigue siendo la misma imagen de siempre", () =>
-  leerFuente("components/LogoGusano.tsx").includes("/icon-192.png") &&
-  leerFuente("components/GuzziAvatar.tsx").includes("/icon-192.png"));
+// El logo sigue siendo el icono de la app. El avatar es el Guzzi de HUBI en
+// vídeo (18 dic 2026, Michel: fuera la cabeza de Blender). Sin muted y
+// playsInline el iPhone no lo reproduce solo.
+test("el logo es el icono de siempre y el avatar es el Guzzi de HUBI", () => {
+  const avatar = leerFuente("components/GuzziAvatar.tsx");
+  return leerFuente("components/LogoGusano.tsx").includes("/icon-192.png")
+    && avatar.includes('"/guzzi/idle.mp4"') && /<video[^>]*\bloop\b[^>]*\bmuted\b[^>]*\bplaysInline\b/.test(avatar)
+    && avatar.includes('u.lang = "es-ES"')
+    && !readdirSync("components/guzzi").includes("GuzziCabeza.tsx") && !readdirSync("public/guzzi").includes("avatar");
+});
 
 // LOS EMOJI QUE HACIAN DE ICONO. Michel mando capturas: en "Buscar y enviar
 // CV" habia un cohete de emoji en el estado vacio y tres emoji mas en la franja

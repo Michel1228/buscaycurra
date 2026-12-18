@@ -15,9 +15,9 @@
  * sin precio.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import GuzziCabeza, { type NivelVoz } from "@/components/guzzi/GuzziCabeza";
+import GuzziAvatar from "@/components/GuzziAvatar";
 import { decir, parar, textoDe } from "@/lib/guzzi/voz-cabeza";
 import { LIMITS } from "@/lib/plan-limits";
 import { isNativeIOS } from "@/lib/utils/platform";
@@ -58,7 +58,6 @@ export default function VentajasEsencial({ motivo, compacto = false }: { motivo:
   const [pideToque, setPideToque] = useState<null | (() => void)>(null);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState("");
-  const nivel = useRef<NivelVoz>({ current: 0 });
   const frase = ios ? "ventajas-ios" : "ventajas";
 
   useEffect(() => { setIos(isNativeIOS()); }, []);
@@ -68,7 +67,7 @@ export default function VentajasEsencial({ motivo, compacto = false }: { motivo:
     if (hablando) { parar(); setHablando(false); return; }
     setPideToque(null);
     setHablando(true);
-    decir(frase, nivel.current, {
+    decir(frase, {
       alAcabar: () => setHablando(false),
       alBloquear: (reintentar) => { setHablando(false); setPideToque(() => reintentar); },
     });
@@ -100,7 +99,7 @@ export default function VentajasEsencial({ motivo, compacto = false }: { motivo:
     return (
       <div className="rounded-xl px-3 py-2.5 flex items-center gap-2.5"
         style={{ background: "rgba(163,230,53,0.06)", border: "1px solid rgba(163,230,53,0.25)" }}>
-        <GuzziCabeza size={40} />
+        <GuzziAvatar size={40} habla={false} />
         <p className="text-xs flex-1" style={{ color: "#cbd5e1" }}>{NOTA[motivo].replace(" Esto es lo que cambia:", "")}</p>
         <button type="button" onClick={() => setAbierto(true)}
           className="text-xs font-semibold shrink-0 underline" style={{ color: "#a3e635" }}>
@@ -114,7 +113,7 @@ export default function VentajasEsencial({ motivo, compacto = false }: { motivo:
     <div className="rounded-2xl p-4 space-y-3"
       style={{ background: "linear-gradient(180deg, rgba(163,230,53,0.08), rgba(15,17,23,0.9))", border: "1px solid rgba(163,230,53,0.3)" }}>
       <div className="flex items-center gap-3">
-        <GuzziCabeza size={76} nivel={nivel.current} />
+        <GuzziAvatar size={76} hablando={hablando} habla={false} />
         <div className="min-w-0">
           <p className="text-sm font-bold" style={{ color: "#f1f5f9" }}>{TITULO[motivo]}</p>
           <p className="text-xs mt-0.5" style={{ color: "#94a3b8" }}>{NOTA[motivo]}</p>
