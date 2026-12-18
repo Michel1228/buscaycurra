@@ -2034,6 +2034,23 @@ test("el Guzzi del chat se queda al hablar y se mueve según la tarea", () => {
     && /if \(plegado\) \{/.test(esc) && esc.includes('despierto ? "idle" : "waking"');
 });
 
+// EL CHAT CABE EN VERTICAL (18 dic 2026, Michel: «tengo que ponerlo en horizontal»).
+// overflow-clip no deja que un hijo de un flex se estreche como hacía
+// overflow-hidden: sin min-w-0, la fila de atajos estiraba el chat a 1.896 px en
+// un móvil de 360 y Guzzi y el botón de llamar quedaban fuera de la pantalla.
+// Y descolgar siempre a mano, como en Meta AI: también con Guzzi plegado.
+test("el chat de Guzzi cabe en un móvil en vertical y siempre se puede llamar", () => {
+  const fuentes = ["app/app/gusi/page.tsx", "components/GusiChat.tsx"].map(leerFuente).join("\n");
+  const clips = fuentes.split("\n").filter((l) => l.includes("overflow-clip"));
+  const esc = leerFuente("components/guzzi/EscenarioGuzzi.tsx");
+  const inicio = esc.indexOf("const ahora: TareaGuzzi");
+  const plegada = esc.slice(inicio, esc.indexOf("return (", inicio + 200));
+  return clips.length >= 3 && clips.every((c) => c.includes("min-w-0"))
+    && /\{alLlamar && \(\s*<button[^>]*onClick=\{alLlamar\} aria-label="Llamar a Guzzi"/.test(plegada)
+    && /flex flex-wrap items-center gap-2 mt-2/.test(esc)
+    && /<Phone className="w-4 h-4" aria-hidden="true" \/>Llamar/.test(leerFuente("components/GusiChat.tsx"));
+});
+
 // SEMANA GRATIS (18 dic 2026). Esencial y Pro, solo la primera vez: el cobro mira
 // TODAS las suscripciones que tuvo (no solo las activas) y si Stripe falla no
 // regala la semana. Empresa no lleva prueba. Precios lo dice en las dos tarjetas.

@@ -898,7 +898,7 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
       {abierto && (
         <div
           className={modoIncrustado
-            ? "flex flex-col h-full overflow-clip"
+            ? "flex flex-col h-full min-w-0 overflow-clip"
             : "fixed z-[9998] flex flex-col overflow-hidden"
           }
           style={modoIncrustado ? {
@@ -936,9 +936,9 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
             <div className="flex items-center gap-1">
               {logueado && llamada.info.activo && (
                 <button onClick={llamada.llamar} aria-label="Llamar a Guzzi" title="Llamar a Guzzi y hablar con él"
-                  className="w-8 h-8 rounded-lg flex items-center justify-center transition hover:brightness-110"
+                  className="h-8 px-3 rounded-full flex items-center gap-1.5 text-xs font-bold transition hover:brightness-110"
                   style={{ background: "linear-gradient(180deg, #d9f99d, #a3e635)", color: "#0b1406" }}>
-                  <Phone className="w-4 h-4" aria-hidden="true" />
+                  <Phone className="w-4 h-4" aria-hidden="true" />Llamar
                 </button>
               )}
               <button onClick={limpiar} title="Nueva conversación"
