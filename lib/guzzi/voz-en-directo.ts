@@ -94,8 +94,8 @@ const COLCHON_S = 0.25;
 const COLA_ECO_MS = 400;
 const PUERTA_MIN = 0.04;
 const PUERTA_VECES_ECO = 3;
-const AVISO_SILENCIO = "(Aviso de la app, no lo leas en voz alta: la persona lleva un rato sin decir nada. Pregúntale en una frase corta, en el idioma en que estáis hablando, si sigue ahí.)";
-const AVISO_ULTIMO_MINUTO = "(Aviso de la app, no lo leas en voz alta: queda un minuto de llamada. Díselo en una frase, en el idioma en que estáis hablando, y ve cerrando con un consejo concreto.)";
+const AVISO_SILENCIO = "(Aviso de la app, no lo leas en voz alta: la persona lleva un rato sin decir nada. Pregúntale en una frase corta si sigue ahí.)";
+const AVISO_ULTIMO_MINUTO = "(Aviso de la app, no lo leas en voz alta: queda un minuto de llamada. Díselo en una frase y ve cerrando con un consejo concreto.)";
 
 /** Dos respuestas seguidas llegan pegadas («¡Hasta luego!¿Sigues ahí?»): un espacio tras el punto. */
 const unir = (a: string, b: string) => a + (/[.!?…]$/.test(a) && /^[¿¡A-ZÁÉÍÓÚÑ]/.test(b) ? " " : "") + b;
