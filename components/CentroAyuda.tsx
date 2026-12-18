@@ -10,7 +10,8 @@
  * El contenido es idéntico en ambos; solo cambia el contexto donde se monta.
  */
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { isNativeIOS } from "@/lib/utils/platform";
 import Link from "next/link";
 import { NUM_PAISES } from "@/lib/paises";
 import { LIMITS } from "@/lib/plan-limits";
@@ -81,6 +82,10 @@ const FAQS = [
 export default function CentroAyuda() {
   const [abiertos, setAbiertos] = useState<Record<string, boolean>>({});
   const [busqueda, setBusqueda] = useState("");
+  // Los tutoriales en vídeo (18 dic 2026), también desde la app. En el iPhone no: el general
+  // enseña la página de precios, y dentro de la app de Apple no puede salir (norma 3.1).
+  const [iosNativo, setIosNativo] = useState(true);
+  useEffect(() => { setIosNativo(isNativeIOS()); }, []);
 
   function toggle(key: string) {
     setAbiertos((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -109,6 +114,13 @@ export default function CentroAyuda() {
             style={{ background: "rgba(12,15,22,0.86)", border: "1px solid rgba(163,230,53,0.3)", color: "#f1f5f9" }}
           />
         </div>
+        {!iosNativo && (
+          <Link href="/tutoriales"
+            className="mt-5 inline-flex items-center gap-2 min-h-[44px] px-5 rounded-full text-sm font-bold transition hover:brightness-110"
+            style={{ background: "linear-gradient(180deg, #d9f99d, #a3e635)", color: "#0b1406" }}>
+            ▶ Tutoriales en vídeo: aprende a usarlo en menos de un minuto
+          </Link>
+        )}
       </div>
 
       <div className="max-w-2xl mx-auto px-4 py-8 space-y-8 text-left">

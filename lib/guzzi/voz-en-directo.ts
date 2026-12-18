@@ -284,7 +284,11 @@ export function usarVozEnDirecto({ pedirPase, herramienta, textos, alConectar, a
       ws.onopen = () => enviar({ setup: d.setup });
       const cortado = (texto: string) => { if (recursos.current === r && !r.parando) parar(texto); };
       ws.onerror = () => cortado(opciones.current.textos.fallo);
-      ws.onclose = () => cortado(opciones.current.textos.cortado);
+      // Google cierra con 1011 y «quota» cuando la clave se queda sin cupo (18 dic 2026: todas
+      // las llamadas de la noche se cortaban al empezar y decía «se ha cortado»).
+      ws.onclose = (e) => cortado(e.code === 1011 && /quota/i.test(e.reason)
+        ? "Ahora mismo Guzzi no puede coger llamadas. Escríbele aquí y te contesta igual, o prueba a llamar más tarde."
+        : opciones.current.textos.cortado);
       ws.onmessage = (ev) => {
         const m = JSON.parse(typeof ev.data === "string" ? ev.data : lector.decode(ev.data as ArrayBuffer));
         if (m.setupComplete) {
