@@ -2051,6 +2051,14 @@ test("el chat de Guzzi cabe en un móvil en vertical y siempre se puede llamar",
     && /<Phone className="w-4 h-4" aria-hidden="true" \/>Llamar/.test(leerFuente("components/GusiChat.tsx"));
 });
 
+// TUTORIALES (18 dic 2026). Cada vídeo que anuncia /tutoriales tiene que estar
+// en public/tutoriales con su portada; si no, la página enseña un reproductor vacío.
+test("cada vídeo de /tutoriales existe con su portada", () => {
+  const ids = [...leerFuente("app/tutoriales/page.tsx").matchAll(/id: "([a-z0-9-]+)", dur:/g)].map((m) => m[1]);
+  const hay = new Set(readdirSync("public/tutoriales"));
+  return ids.length >= 5 && ids.every((id) => hay.has(`${id}.mp4`) && hay.has(`${id}.jpg`));
+});
+
 // SEMANA GRATIS (18 dic 2026). Esencial y Pro, solo la primera vez: el cobro mira
 // TODAS las suscripciones que tuvo (no solo las activas) y si Stripe falla no
 // regala la semana. Empresa no lleva prueba. Precios lo dice en las dos tarjetas.

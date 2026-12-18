@@ -36,6 +36,7 @@ const COLUMNAS: Array<{ titulo: string; enlaces: Array<{ texto: string; href: st
     enlaces: [
       { texto: "Qué es y para quién", href: "/sobre-nosotros" },
       { texto: "Todo lo que hace", href: "/funciones" },
+      { texto: "Tutoriales en vídeo", href: "/tutoriales" },
       { texto: "Novedades", href: "/novedades" },
       { texto: "Precios", href: "/precios" },
       { texto: "Descargar la app", href: "/descargar" },
