@@ -73,8 +73,8 @@ workflows:
           /usr/libexec/PlistBuddy -c "Set :NSCameraUsageDescription 'BuscayCurra necesita acceso a tu cámara para hacer una foto para tu CV'" "$PLIST"
           /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryAddUsageDescription string 'BuscayCurra necesita guardar tu foto de perfil en la galería'" "$PLIST" 2>/dev/null || \
           /usr/libexec/PlistBuddy -c "Set :NSPhotoLibraryAddUsageDescription 'BuscayCurra necesita guardar tu foto de perfil en la galería'" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string 'BuscayCurra usa el micrófono para el simulador de entrevistas con IA, donde puedes responder las preguntas por voz.'" "$PLIST" 2>/dev/null || \
-          /usr/libexec/PlistBuddy -c "Set :NSMicrophoneUsageDescription 'BuscayCurra usa el micrófono para el simulador de entrevistas con IA, donde puedes responder las preguntas por voz.'" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string 'BuscayCurra usa el micrófono para que hables con Guzzi y para el simulador de entrevistas con IA, donde puedes responder las preguntas por voz.'" "$PLIST" 2>/dev/null || \
+          /usr/libexec/PlistBuddy -c "Set :NSMicrophoneUsageDescription 'BuscayCurra usa el micrófono para que hables con Guzzi y para el simulador de entrevistas con IA, donde puedes responder las preguntas por voz.'" "$PLIST"
           # El plugin de voz: sin esta clave, Apple rechaza la compilación (ITMS-90683)
           # y iOS cierra la app al pedir el permiso.
           /usr/libexec/PlistBuddy -c "Add :NSSpeechRecognitionUsageDescription string 'BuscayCurra convierte tu voz en texto para que puedas responder por voz en el simulador de entrevistas con IA.'" "$PLIST" 2>/dev/null || \
@@ -86,7 +86,7 @@ workflows:
           # La versión visible. "cap add ios" crea el proyecto de cero en cada compilación,
           # con la 1.0, y la 1.0 está publicada desde el 28 jul 2026: App Store Connect no
           # admite más compilaciones con ese número. Subirla en cada versión nueva.
-          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 1.0.8" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 1.0.9" "$PLIST"
       - name: Incrementar build number
         script: |
           cd ios/App
