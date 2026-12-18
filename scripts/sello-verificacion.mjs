@@ -2017,6 +2017,23 @@ test("el logo es el icono de siempre y el avatar es el Guzzi de HUBI", () => {
     && !readdirSync("components/guzzi").includes("GuzziCabeza.tsx") && !readdirSync("public/guzzi").includes("avatar");
 });
 
+// LLAMAR A GUZZI (18 dic 2026). Hablar con él en tiempo real: apagado salvo
+// GUZZI_LLAMADA=1, el gratis no tiene minutos (le salen las ventajas), la clave
+// no sale del servidor y la pantalla tiene silenciar y colgar de verdad.
+test("llamar a Guzzi: apagada sin interruptor, gratis sin minutos y sin clave en el navegador", () => {
+  const ruta = leerFuente("app/api/gusi/llamada/route.ts");
+  const conf = leerFuente("lib/guzzi/llamada.ts");
+  return ruta.includes('process.env.GUZZI_LLAMADA !== "1"') && ruta.includes('ventajas: "llamada"')
+    && /free:\s*0\b/.test(conf) && conf.includes("No hablas de precios ni de planes")
+    && !/GEMINI_API_KEY/.test(leerFuente("components/guzzi/LlamadaGuzzi.tsx") + leerFuente("lib/guzzi/voz-en-directo.ts"));
+});
+test("llamar a Guzzi: silenciar corta el micro y colgar devuelve los minutos", () => {
+  const voz = leerFuente("lib/guzzi/voz-en-directo.ts");
+  const pantalla = leerFuente("components/guzzi/LlamadaGuzzi.tsx");
+  return voz.includes("t.enabled = !si") && voz.includes("audioStreamEnd")
+    && pantalla.includes('"Silenciar"') && pantalla.includes(">Colgar<") && pantalla.includes('accion: "colgar"');
+});
+
 // LOS EMOJI QUE HACIAN DE ICONO. Michel mando capturas: en "Buscar y enviar
 // CV" habia un cohete de emoji en el estado vacio y tres emoji mas en la franja
 // (personas, billetes volando, diana). En "Mi CV", los botones eran un disquete,
@@ -3209,6 +3226,7 @@ const RUTAS_SIN_CORREO_VERIFICADO = {
     "empresas/alta GET", "perfil/puntuacion GET", // cómo va el alta de su empresa y su propia puntuación (21 nov 2026)
     "empresas/oferta-guzzi GET", // solo dice si le sale el redactor de ofertas del piloto; redactar (POST) sí lo exige (17 dic 2026)
     "empresas/voz/sesion GET", // solo dice si le sale hablar con Guzzi; el pase (POST) sí lo exige (17 dic 2026)
+    "gusi/llamada GET", // solo dice si le sale llamar a Guzzi y cuántos minutos le quedan; el pase (POST) sí lo exige (18 dic 2026)
     "cv-sender/envio GET", // ver uno de sus envíos, con la carta y el CV (21 nov 2026)
     "dashboard GET", "empresas/zona GET", "empresas/zona POST", "entrevistas/empresa GET", "entrevistas/sector GET", "ett/search POST",
     "gusi/conversations/[id] GET", "gusi/conversations GET", "gusi/cv GET",

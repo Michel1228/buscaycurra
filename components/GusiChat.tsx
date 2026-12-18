@@ -18,12 +18,13 @@ import { getSupabaseBrowser } from "@/lib/supabase-browser";
 import GuzziAvatar from "@/components/GuzziAvatar";
 import EscenarioGuzzi, { escenarioPlegadoGuardado } from "@/components/guzzi/EscenarioGuzzi";
 import VentajasEsencial, { type MotivoLimite } from "@/components/guzzi/VentajasEsencial";
+import { usarLlamadaGuzzi, PantallaLlamada, reloj } from "@/components/guzzi/LlamadaGuzzi";
 import ChatSendPanel from "@/components/ChatSendPanel";
 import { confirmarEnvioADireccion } from "@/lib/confirmar-direccion";
 import { ciudadParaBuscarEmpresa } from "@/lib/job-search/ciudad-oferta";
 import { dondeEstoy } from "@/lib/origen/donde-estoy";
 import { esOfertaDePortal } from "@/lib/job-search/portales-empleo";
-import { Zap, Compass, Sparkles, Mic, Plane, Home, Image, Upload, Pin, Mail, Inbox, ChartColumn, Gem, Paperclip, Camera, type LucideIcon, ChevronDown, ChevronUp } from "lucide-react";
+import { Zap, Compass, Sparkles, Mic, Plane, Home, Image, Upload, Pin, Mail, Inbox, ChartColumn, Gem, Paperclip, Camera, Phone, type LucideIcon, ChevronDown, ChevronUp } from "lucide-react";
 
 // Mapa de palabras clave → id de país en /app/emigrar
 const LOCATION_TO_PAIS: Record<string, string> = {
@@ -345,6 +346,26 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
   const addMsg = (role: "user" | "gusi", text: string, action?: string, company?: Mensaje["company"], jobs?: Oferta[]) => {
     setMensajes(prev => [...prev, { role, text, action, company, jobs }]);
   };
+
+  // Llamar a Guzzi (18 dic 2026): al colgar, lo hablado y las ofertas se quedan en el chat.
+  const llamada = usarLlamadaGuzzi({
+    alAcabar: ({ turnos, segundos, ofertas }) => {
+      if (!turnos.length && !ofertas.length) return;
+      setMensajes(prev => [
+        ...prev,
+        { role: "gusi", text: `**Llamada con Guzzi** · ${reloj(segundos)}` },
+        ...turnos.map((t): Mensaje => ({ role: t.quien === "tu" ? "user" : "gusi", text: t.texto })),
+        ...(ofertas.length ? [{ role: "gusi" as const, text: "Las ofertas que hemos visto en la llamada:", jobs: ofertas }] : []),
+      ]);
+    },
+    alNoPoder: (texto, ventajas) => addMsg("gusi", texto, ventajas ? `ventajas_esencial:${ventajas}` : undefined),
+  });
+  // Si la llamada se corta o no se puede hacer, el porqué queda escrito en el chat.
+  const avisoLlamada = useRef("");
+  useEffect(() => {
+    if (llamada.estado === "parado" && llamada.aviso && llamada.aviso !== avisoLlamada.current) addMsg("gusi", llamada.aviso);
+    avisoLlamada.current = llamada.aviso;
+  }, [llamada.estado, llamada.aviso]);
 
   const enviar = async (texto: string) => {
     if (!texto.trim() || cargando) return;
@@ -903,6 +924,13 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
               </div>
             </div>
             <div className="flex items-center gap-1">
+              {logueado && llamada.info.activo && (
+                <button onClick={llamada.llamar} aria-label="Llamar a Guzzi" title="Llamar a Guzzi y hablar con él"
+                  className="w-8 h-8 rounded-lg flex items-center justify-center transition hover:brightness-110"
+                  style={{ background: "linear-gradient(180deg, #d9f99d, #a3e635)", color: "#0b1406" }}>
+                  <Phone className="w-4 h-4" aria-hidden="true" />
+                </button>
+              )}
               {modoIncrustado && logueado && !verEscenario && (
                 <button onClick={() => setVerEscenario(true)} title="Ver a Guzzi"
                   aria-label={plan && plan !== "free" ? "Escuchar la presentación de Guzzi" : "Escuchar a Guzzi"}
@@ -927,7 +955,8 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
           </div>
 
           {modoIncrustado && logueado && verEscenario && (
-            <EscenarioGuzzi dePago={!!plan && plan !== "free"} alPlegar={() => setVerEscenario(false)} />
+            <EscenarioGuzzi dePago={!!plan && plan !== "free"} alPlegar={() => setVerEscenario(false)}
+              alLlamar={llamada.info.activo ? llamada.llamar : undefined} />
           )}
 
           {/* ── Área de mensajes ── */}
@@ -1263,6 +1292,8 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
           )}
         </>
       )}
+
+      <PantallaLlamada llamada={llamada} />
 
       <style jsx global>{`
         @keyframes gusi-pulse {

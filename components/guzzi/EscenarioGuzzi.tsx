@@ -16,6 +16,7 @@
  */
 
 import { useEffect, useState } from "react";
+import { Phone } from "lucide-react";
 import GuzziAvatar, { type EstadoGuzzi } from "@/components/GuzziAvatar";
 import { decir, parar, textoDe, type FraseGuzzi } from "@/lib/guzzi/voz-cabeza";
 
@@ -27,7 +28,12 @@ export function escenarioPlegadoGuardado(): boolean {
   try { return localStorage.getItem(CLAVE) === "plegado"; } catch { return false; }
 }
 
-export default function EscenarioGuzzi({ dePago, alPlegar }: { dePago: boolean; alPlegar: () => void }) {
+export default function EscenarioGuzzi({ dePago, alPlegar, alLlamar }: {
+  dePago: boolean;
+  alPlegar: () => void;
+  /** Llamar a Guzzi y hablar con él en tiempo real (solo si está encendido). */
+  alLlamar?: () => void;
+}) {
   const frase: FraseGuzzi = dePago ? "presentacion" : "saludo";
   const [hablando, setHablando] = useState(false);
   const [pideToque, setPideToque] = useState<null | (() => void)>(null);
@@ -75,6 +81,13 @@ export default function EscenarioGuzzi({ dePago, alPlegar }: { dePago: boolean; 
                 : { background: "linear-gradient(180deg, #d9f99d, #a3e635)", color: "#0b1406" }}>
               {pideToque ? "▶ Pulsa para oírlo" : hablando ? "■ Parar" : dePago ? "▶ Escuchar la presentación" : "▶ Escuchar a Guzzi"}
             </button>
+            {alLlamar && (
+              <button type="button" onClick={() => { if (hablando) { parar(); setHablando(false); } alLlamar(); }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:brightness-110"
+                style={{ background: "#1e212b", color: "#d9f99d", border: "1px solid rgba(163,230,53,0.45)" }}>
+                <Phone size={13} aria-hidden="true" />Llamar a Guzzi
+              </button>
+            )}
             <button type="button" onClick={() => plegar(true)}
               className="px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition hover:opacity-80"
               style={{ color: "#64748b" }}>

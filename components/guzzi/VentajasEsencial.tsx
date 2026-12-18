@@ -20,10 +20,11 @@ import { useRouter } from "next/navigation";
 import GuzziAvatar from "@/components/GuzziAvatar";
 import { decir, parar, textoDe } from "@/lib/guzzi/voz-cabeza";
 import { LIMITS } from "@/lib/plan-limits";
+import { MINUTOS_LLAMADA } from "@/lib/guzzi/llamada";
 import { isNativeIOS } from "@/lib/utils/platform";
 import { getSupabaseBrowser } from "@/lib/supabase-browser";
 
-export type MotivoLimite = "envios" | "guzzi" | "carta";
+export type MotivoLimite = "envios" | "guzzi" | "carta" | "llamada";
 
 const F = LIMITS.free;
 const E = LIMITS.esencial;
@@ -42,12 +43,14 @@ const TITULO: Record<MotivoLimite, string> = {
   envios: "Has usado los envíos del plan gratis",
   guzzi: "Has usado tus consultas de hoy",
   carta: "Ver la carta antes de que salga es de Esencial",
+  llamada: "Llamar a Guzzi es de Esencial",
 };
 
 const NOTA: Record<MotivoLimite, string> = {
   envios: "El cupo se recarga solo. Si no quieres esperar, esto es lo que cambia:",
   guzzi: "Mañana se recargan. Si no quieres esperar, esto es lo que cambia:",
   carta: "Con el plan gratis la carta la escribe la IA en cada envío y sale sin que la veas. Esto es lo que cambia:",
+  llamada: `Con Esencial hablas con Guzzi en directo, ${MINUTOS_LLAMADA.esencial} minutos al mes. Esto es lo que cambia:`,
 };
 
 export default function VentajasEsencial({ motivo, compacto = false }: { motivo: MotivoLimite; compacto?: boolean }) {
