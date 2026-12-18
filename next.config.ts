@@ -41,8 +41,9 @@ const nextConfig: NextConfig = {
         ],
       },
       // El resto de páginas HTML — nunca cachear; evita interfaz obsoleta en móvil/PWA
+      // (mp4: los vídeos de Guzzi, 18 dic 2026; con no-store se bajaban enteros en cada visita al chat)
       {
-        source: '/((?!_next/static|_next/image|favicon|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?)$).*)',
+        source: '/((?!_next/static|_next/image|favicon|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?|mp4)$).*)',
         headers: [
           { key: 'Cache-Control', value: 'no-store, must-revalidate' },
           { key: 'Pragma', value: 'no-cache' },
