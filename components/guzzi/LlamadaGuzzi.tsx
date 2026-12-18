@@ -26,6 +26,23 @@ import { ChevronDown, Mic, MicOff, PhoneOff } from "lucide-react";
 import GuzziAvatar from "@/components/GuzziAvatar";
 import { usarVozEnDirecto, type TurnoVoz } from "@/lib/guzzi/voz-en-directo";
 import { buscarOfertas, MINUTOS_LLAMADA, type OfertaLlamada } from "@/lib/guzzi/llamada";
+import { plataforma } from "@/lib/utils/platform";
+
+/**
+ * La app de Android hasta la 1.0.8 no deja el micrófono a la web: Capacitor pide
+ * también MODIFY_AUDIO_SETTINGS, que no estaba declarado, y Android lo deniega
+ * sin preguntar aunque la persona haya dado el micrófono (18 dic 2026). La 1.0.9
+ * lo declara y se identifica con «BuscayCurra-Android/» (capacitor.config.ts).
+ */
+const androidSinMicro = () => plataforma() === "android" && !/BuscayCurra-Android\//.test(navigator.userAgent);
+
+/** Dónde se activa el micrófono en cada sitio, por si lo tiene quitado. */
+function textoMicrofono(): string {
+  const p = plataforma();
+  if (p === "ios") return "El iPhone no deja usar el micrófono a la app. Actívalo en Ajustes › BuscayCurra › Micrófono y vuelve a llamar.";
+  if (p === "android") return "Android no deja usar el micrófono a la app. Actívalo en Ajustes › Aplicaciones › BuscayCurra › Permisos › Micrófono y vuelve a llamar.";
+  return "El navegador no deja usar el micrófono. Toca el candado junto a la dirección de la web, permite el micrófono y vuelve a llamar.";
+}
 
 export interface FinLlamada { turnos: TurnoVoz[]; segundos: number; ofertas: OfertaLlamada[] }
 
@@ -101,6 +118,7 @@ export function usarLlamadaGuzzi({ alConectar, alTurno, alOfertas, alAcabar, alN
       seAcaba: "La llamada se acaba en un momento.",
       silencio: "He colgado porque no se oía a nadie, así no se gastan tus minutos. Llámame cuando quieras.",
       ultimoMinuto: "Queda un minuto de llamada.",
+      microfono: typeof window === "undefined" ? undefined : textoMicrofono(),
     },
     alConectar,
     alTurno,
@@ -120,6 +138,10 @@ export function usarLlamadaGuzzi({ alConectar, alTurno, alOfertas, alAcabar, alN
         alNoPoder(`${MINUTOS_LLAMADA.free > 0 ? "Ya has hecho tu llamada de prueba de este mes." : "Llamar a Guzzi es del plan Esencial."} Con Esencial hablas con él en directo, ${MINUTOS_LLAMADA.esencial} minutos al mes.`, "llamada");
       }
       else alNoPoder("Ya has hablado tus minutos de llamada de este mes. El día 1 se recargan; mientras, escríbeme.");
+      return;
+    }
+    if (androidSinMicro()) {
+      alNoPoder("Para llamarme desde la app de Android hace falta actualizarla a la versión 1.0.9, que está llegando a Google Play: la de ahora no deja el micrófono a la llamada aunque tú lo hayas permitido. Mientras, puedes llamarme desde el navegador del móvil, en buscaycurra.es.");
       return;
     }
     colgado.current = false;

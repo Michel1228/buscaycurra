@@ -46,6 +46,13 @@
          mandaba a Ajustes, donde no habia nada que activar. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
+    <!-- LLAMAR A GUZZI (18 dic 2026). Cuando la web pide el micrófono, Capacitor
+         (BridgeWebChromeClient.onPermissionRequest) pide RECORD_AUDIO y TAMBIÉN
+         MODIFY_AUDIO_SETTINGS, y solo lo concede si salen los dos. Sin declarar
+         este, Android lo deniega sin preguntar y la llamada falla aunque la
+         persona haya dado el micrófono. No es peligroso: no sale ningún aviso. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+
     <!-- UBICACION PARA LA CAMARA DE GUZZI (oct 2026). Sin declararla, Capacitor la
          pide y Android la deniega sin preguntar: la camara buscaba alrededor de la
          ciudad del perfil y no donde estaba la persona. Con el perfil en Tudela y

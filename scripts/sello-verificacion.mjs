@@ -2037,6 +2037,15 @@ test("llamar a Guzzi: silenciar corta el micro y colgar devuelve los minutos", (
   return voz.includes("t.enabled = !si") && voz.includes("audioStreamEnd")
     && pantalla.includes('"Silenciar"') && pantalla.includes(">Colgar<") && pantalla.includes('accion: "colgar"');
 });
+// Michel: «el permiso yo se lo he dado» y la llamada no tenía micrófono en la app de
+// Android. Capacitor pide RECORD_AUDIO y MODIFY_AUDIO_SETTINGS a la vez y solo concede
+// si salen los dos: sin declarar el segundo, Android lo deniega sin preguntar (18 dic 2026).
+test("la app de Android deja el micrófono a la llamada (RECORD_AUDIO y MODIFY_AUDIO_SETTINGS)", () => {
+  const manifiesto = leerFuente("android/app/src/main/AndroidManifest.xml");
+  return manifiesto.includes('android.permission.RECORD_AUDIO"') && manifiesto.includes('android.permission.MODIFY_AUDIO_SETTINGS"')
+    && leerFuente("capacitor.config.ts").includes('appendUserAgent: "BuscayCurra-Android/')
+    && leerFuente("components/guzzi/LlamadaGuzzi.tsx").includes("BuscayCurra-Android\\/");
+});
 // Con la estructura de la voz de Meta AI, la que Michel toma de modelo (18 dic 2026).
 test("llamar a Guzzi como la voz de Meta: silencio, último minuto, pantalla encendida y chat en directo", () => {
   const voz = leerFuente("lib/guzzi/voz-en-directo.ts");

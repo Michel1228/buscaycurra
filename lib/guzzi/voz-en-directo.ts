@@ -57,6 +57,8 @@ export interface TextosVoz {
   silencio?: string;
   /** Queda un minuto de llamada. */
   ultimoMinuto?: string;
+  /** El aparato no deja usar el micrófono: dónde se activa en ese aparato. */
+  microfono?: string;
 }
 
 interface Opciones {
@@ -316,9 +318,16 @@ export function usarVozEnDirecto({ pedirPase, herramienta, textos, alConectar, a
       const err = e as Error;
       // AbortError: quien usa el hook ya ha avisado (por ejemplo, las ventajas de Esencial).
       if (err.name === "AbortError") { parar(); return; }
-      parar(err.name === "NotAllowedError"
-        ? "Para hablar con Guzzi hay que dejar usar el micrófono. También puedes escribírselo."
-        : err.message || opciones.current.textos.fallo);
+      // Los errores del micrófono vienen en inglés y no dicen qué hacer: cada uno con su porqué.
+      const delMicro: Record<string, string> = {
+        NotAllowedError: opciones.current.textos.microfono
+          || "Para hablar con Guzzi hay que dejar usar el micrófono. También puedes escribírselo.",
+        SecurityError: opciones.current.textos.microfono
+          || "Para hablar con Guzzi hay que dejar usar el micrófono. También puedes escribírselo.",
+        NotFoundError: "No encuentro ningún micrófono en este aparato. Puedes escribírselo a Guzzi.",
+        NotReadableError: "El micrófono lo está usando otra app (una llamada, una grabación…). Ciérrala y vuelve a llamar.",
+      };
+      parar(delMicro[err.name] || err.message || opciones.current.textos.fallo);
     }
   }
 
