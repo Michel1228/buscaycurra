@@ -7243,16 +7243,73 @@ test("las ofertas públicas entran sin empresa inventada ni correo, y solo se re
     const mur = m.leerSefMurcia(JSON.stringify([{ numeroOferta: "9", fechaDeInicio: "08/10/2026", fechaDeFin: "13/10/2026", municipio: { municipio: "LORCA", provincia: { provincia: "MURCIA" } },
       descripcion: "ADMINISTRATIVO/A", adicionales: "Envíe su CV a oficina@sefcarm.es<BR/>- Atención al público", urlDetalles: "https://sefoficinavirtual.carm.es/x" }]));
     const lectores = lan[0]?.titulo === "Camarero/a" && lan[0].ciudad === "Bilbao" && lan[0].provincia === "Bizkaia"
-      && mur[0]?.caduca?.toISOString() === "2026-10-13T23:59:00.000Z" && !("contactEmail" in mur[0]) && mur[0].descripcion.includes("\n- Atención");
+      && mur[0]?.caduca?.toISOString() === "2026-10-13T23:59:00.000Z" && !("contactEmail" in mur[0]) && mur[0].descripcion.includes("\n- Atención")
+      && !lan[0].empresa && !mur[0].empresa;
     const src = leerFuente("lib/job-search/ofertas-publicas.ts");
     const insert = (src.match(/INSERT INTO "JobListing"[\s\S]*?RETURNING/) || [""])[0];
-    const sinEmpresaNiCorreo = /VALUES \(\$1, \$2, '',/.test(insert) && !insert.includes("contactEmail");
+    // 19 dic 2026: la empresa ya no va escrita a mano como '' porque Feina Activa
+    // sí la dice; las fuentes que no la dicen siguen guardándola vacía.
+    const sinEmpresaNiCorreo = /VALUES \(\$1, \$2, \$12,/.test(insert) && src.includes('(o.empresa ?? "")') && !insert.includes("contactEmail");
     const retiradaSegura = /if \(ofertas\.length < FUENTES\[fuente\]\.minimo\)[\s\S]{0,200}retiradaOmitida: true/.test(src);
     const emails = leerFuente("scripts/vps/extract-emails-fast.sh");
     const cron = /^[^#].*sync-ofertas-publicas\.sh/m.test(leerFuente("scripts/vps/crontab.txt"));
     if (!lectores) console.log("     ↳ los lectores no dan lo esperado");
     if (!sinEmpresaNiCorreo) console.log("     ↳ el INSERT pone empresa o correo");
     return lectores && sinEmpresaNiCorreo && retiradaSegura && emails.includes("company != ''") && cron;
+  } catch (e) {
+    console.log(`     ↳ no se pudo compilar o ejecutar: ${e.message?.slice(0, 100)}`);
+    return false;
+  } finally {
+    for (const f of [entrada, salida]) { try { unlinkSync(f); } catch { /* da igual */ } }
+  }
+});
+
+// ── FEINA ACTIVA Y ECYL (19 dic 2026) ──────────────────────────────────
+//
+// Cataluña (4.602 ofertas) y Castilla y León (1.282) publican sus ofertas en
+// datos abiertos. Trampas: la "empresa" de Feina Activa a veces es la oficina
+// del SOC o "Empresa sector…" (el extractor buscaría el correo de la
+// administración); hay ofertas de Andorra y Países Bajos; y el conjunto de ECYL
+// sigue listando ofertas retiradas cuya ficha da 404.
+test("Feina Activa y ECYL entran sin empresas falsas, sin extranjeras y sin fichas muertas", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { unlinkSync, writeFileSync } = await import("node:fs");
+  const entrada = ".sello-fa-entrada.ts", salida = ".sello-fa.cjs";
+  try {
+    writeFileSync(entrada, 'export { leerFeinaActiva, leerEcyl, soloPublicadas } from "./lib/job-search/ofertas-publicas";\n'
+      + 'export { servicioOficial, esCorreoDeServicioOficial } from "./lib/job-search/fuente-oficial";\n');
+    execFileSync("npx", ["esbuild", entrada, "--bundle", "--format=cjs", "--platform=node", "--external:pg", `--outfile=${salida}`, "--log-level=error"], { stdio: "pipe", shell: true });
+    const m = await import(`../${salida}`);
+    const ad = (id, company, postcode, extra = "") => `<ad><id>${id}</id><url>https://feinaactiva.gencat.cat/search/offers/detail/${id}</url>`
+      + `<title>PEÓ D&apos;OBRA</title><content>Feines de peó</content><company>${company}</company><contract>Indefinit</contract>`
+      + `<date>16/12/2026</date><city>SANT CUGAT DEL VALLÈS</city><region>BARCELONA</region><postcode>${postcode}</postcode>${extra}</ad>`;
+    const fa = m.leerFeinaActiva("<ofertes><feinaactiva>"
+      + ad("FA1", "Urucolzinc, SL", "08192", "<salaryMin>1500</salaryMin><salaryMax>1600</salaryMax>")
+      + ad("FA2", "Oficina de Treball del SOC", "08290")
+      + ad("FA3", "Empresa Sector Climatització", "17230")
+      + ad("FA4", "Hotel X", "AD500")
+      + "</feinaactiva></ofertes>");
+    const feina = fa.length === 3 && fa[0].titulo === "Peó d'obra" && fa[0].empresa === "Urucolzinc, SL"
+      && fa[0].salario === "1500 - 1600 €/mes" && fa[0].provincia === "Barcelona" && fa[0].descripcion.includes("Contrato: Indefinit")
+      && fa[1].empresa === null && fa[2].empresa === null && !fa.some(o => o.id === "feina-activa-FA4");
+    const ec = m.leerEcyl(JSON.stringify([
+      { identificador: "1", titulo: "CAMAREROS, EN GENERAL", provincia: "León", fecha_publicacion: "2026-12-11", localidad_asset0: "León",
+        descripcion: "<p>Llamar 600000000</p>", enlace_al_contenido: "https://empleo.jcyl.es/a" },
+      { identificador: "2", titulo: "Albañil", provincia: "Otra", fecha_publicacion: "2026-12-11", descripcion: "", enlace_al_contenido: "https://empleo.jcyl.es/b" },
+    ]));
+    const ecyl = ec.length === 1 && ec[0].titulo === "Camareros, en general" && ec[0].publicada?.toISOString().startsWith("2026-12-11")
+      && ec[0].descripcion === "Llamar 600000000" && !ec[0].empresa;
+    const vivas = await m.soloPublicadas([{ url: "a" }, { url: "muerta" }, { url: "c" }], 2, async u => u !== "muerta");
+    const filtra = vivas.map(o => o.url).join() === "a,c";
+    const src = leerFuente("lib/job-search/ofertas-publicas.ts");
+    const comprueba = /fuente === "ecyl" \? soloPublicadas\(/.test(src) && /res\.status !== 404/.test(src) && !/method:\s*"HEAD"/.test(src);
+    const oficiales = m.servicioOficial("FEINA_ACTIVA")?.corto === "Feina Activa" && m.servicioOficial("ECYL")?.corto === "ECYL"
+      && m.esCorreoDeServicioOficial("ecyldoctorfleming.ofertas@jcyl.es") && !m.esCorreoDeServicioOficial("rrhh@urucolzinc.com");
+    if (!feina) console.log("     ↳ Feina Activa:", JSON.stringify(fa.map(o => [o.id, o.titulo, o.empresa, o.salario])));
+    if (!ecyl) console.log("     ↳ ECYL:", JSON.stringify(ec));
+    if (!filtra || !comprueba) console.log("     ↳ no se descartan las fichas muertas de ECYL");
+    if (!oficiales) console.log("     ↳ no se tratan como servicio oficial");
+    return feina && ecyl && filtra && comprueba && oficiales;
   } catch (e) {
     console.log(`     ↳ no se pudo compilar o ejecutar: ${e.message?.slice(0, 100)}`);
     return false;

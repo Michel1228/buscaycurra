@@ -19,10 +19,13 @@ export interface ServicioOficial {
 const SERVICIOS: Record<string, ServicioOficial> = {
   LANBIDE: { nombre: "Lanbide (Servicio Vasco de Empleo)", corto: "Lanbide" },
   SEF_MURCIA: { nombre: "SEF Región de Murcia", corto: "SEF Murcia" },
+  FEINA_ACTIVA: { nombre: "Feina Activa (Servicio Público de Empleo de Cataluña)", corto: "Feina Activa" },
+  ECYL: { nombre: "ECYL (Servicio Público de Empleo de Castilla y León)", corto: "ECYL" },
 };
 
 /** Dominios de esos servicios: las ofertas se solicitan en su web, no por correo. */
-const DOMINIOS = ["lanbide.eus", "lanbide.euskadi.net", "lanbide.euskadi.eus", "sefcarm.es", "sefoficinavirtual.carm.es", "sefapps.carm.es"];
+const DOMINIOS = ["lanbide.eus", "lanbide.euskadi.net", "lanbide.euskadi.eus", "sefcarm.es", "sefoficinavirtual.carm.es", "sefapps.carm.es",
+  "feinaactiva.gencat.cat", "jcyl.es"];
 
 /** El servicio público que publica la oferta, o null si no es de uno. */
 export function servicioOficial(fuente: string | null | undefined): ServicioOficial | null {

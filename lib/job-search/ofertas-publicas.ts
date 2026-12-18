@@ -10,12 +10,21 @@
  *   · Lanbide (Euskadi): JSONP en Windows-1252, 712 ofertas ese día.
  *   · SEF Murcia: JSON, 264 ofertas, con fecha de fin de plazo. Detrás de un
  *     control antirrobots desde fuera; desde el servidor responde.
+ *   · Feina Activa (SOC, Cataluña), desde el 19 dic 2026: XML con 4.602 ofertas
+ *     ese día, el 99 % con empresa y el 90 % con sueldo. Títulos en catalán.
+ *   · ECYL (Castilla y León), desde el 19 dic 2026: JSON (CC BY 4.0) con 1.282
+ *     ofertas, pero el conjunto sigue listando ofertas ya retiradas: 409 enlazan
+ *     a datosabiertos.jcyl.es (404) y, de las de empleo.jcyl.es, 5 de 12 de una
+ *     muestra daban 404, una del mismo día. Por eso se abre la ficha de cada una
+ *     y se descarta la que no existe. HEAD no sirve: contesta 200 a las muertas.
  *
  * LO QUE NO SE HACE, A PROPÓSITO:
- *   · No se pone empresa. Ninguna de las dos fuentes dice quién contrata, y
- *     con la empresa vacía el proceso que deduce correos de empresa
+ *   · No se pone empresa si la fuente no dice quién contrata. Con la empresa
+ *     vacía el proceso que deduce correos de empresa
  *     (scripts/vps/extract-emails-fast.sh) no las toca. Poner "vía Lanbide"
- *     habría acabado deduciendo un correo de Lanbide y mandándole CVs.
+ *     habría acabado deduciendo un correo de Lanbide y mandándole CVs. De Feina
+ *     Activa solo se guarda si es un nombre de verdad: ni "Oficina de Treball
+ *     del SOC" ni "Empresa sector…" ni organismos públicos.
  *   · No se pone correo de contacto. El de Murcia es de una oficina del SEF y
  *     solo para quien está inscrito fuera de Murcia, poniendo el número de
  *     oferta y el DNI en el asunto. Nuestro envío automático no hace eso: se
@@ -29,7 +38,7 @@ import { getPool } from "@/lib/db";
 import { decodificar, tituloLegible } from "@/lib/cursos/plazas/fuentes";
 import { detectCategoria } from "@/lib/job-search/sync-worker";
 
-export type FuenteOfertas = "lanbide" | "sef-murcia";
+export type FuenteOfertas = "lanbide" | "sef-murcia" | "feina-activa" | "ecyl";
 
 export interface OfertaPublica {
   id: string;
@@ -42,6 +51,9 @@ export interface OfertaPublica {
   publicada: Date | null;
   /** Fin de plazo; si la fuente no lo da, null y se pone uno prudente al guardar. */
   caduca: Date | null;
+  /** Solo si la fuente dice de verdad quién contrata. */
+  empresa?: string | null;
+  salario?: string | null;
 }
 
 const FUENTES: Record<FuenteOfertas, { url: string; sourceName: string; minimo: number }> = {
@@ -55,6 +67,16 @@ const FUENTES: Record<FuenteOfertas, { url: string; sourceName: string; minimo: 
     url: "https://sefapps.carm.es/sefApps/rest/ofertas/ofertas",
     sourceName: "SEF_MURCIA",
     minimo: 40,
+  },
+  "feina-activa": {
+    url: "https://feinaactiva.gencat.cat/api/offers/offers-xml",
+    sourceName: "FEINA_ACTIVA",
+    minimo: 1000,
+  },
+  ecyl: {
+    url: "https://analisis.datosabiertos.jcyl.es/api/explore/v2.1/catalog/datasets/ofertas-de-empleo/exports/json/?lang=es&timezone=Europe%2FMadrid",
+    sourceName: "ECYL",
+    minimo: 150,
   },
 };
 
@@ -135,23 +157,138 @@ export function leerSefMurcia(texto: string): OfertaPublica[] {
   });
 }
 
+/** Un campo de un bloque XML, con las entidades (&apos; &#233;…) ya convertidas. */
+function campoXml(bloque: string, etiqueta: string): string | null {
+  const m = bloque.match(new RegExp(`<${etiqueta}>([\\s\\S]*?)</${etiqueta}>`));
+  if (!m) return null;
+  return limpio(m[1]
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d))
+    .replace(/&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&"));
+}
+
+/**
+ * Nombres que no son quien contrata: la oficina del SOC (789 ofertas el 19 dic
+ * 2026), las anónimas ("Empresa sector climatització", 711) y los organismos
+ * públicos. Con ellos el extractor de correos buscaría el de la administración.
+ */
+const NO_ES_EMPRESA = /^(oficina de treball|empresa\b|important\b|entitat\b|entidad\b|centre de formaci|generalitat|ajuntament|ayuntamiento|consell comarcal|diputaci|departament\b|servei p[úu]blic|soc\b)/i;
+
+/** Sueldo de Feina Activa (bruto): por debajo de 6.000 es al mes. */
+function sueldo(min: string | null, max: string | null): string | null {
+  const n = [Number(min), Number(max)].filter(x => Number.isFinite(x) && x > 0);
+  if (!n.length) return null;
+  const bajo = Math.min(...n), alto = Math.max(...n);
+  const unidad = alto > 6000 ? "€/año" : "€/mes";
+  return bajo === alto ? `${bajo} ${unidad}` : `${bajo} - ${alto} ${unidad}`;
+}
+
+export function leerFeinaActiva(texto: string): OfertaPublica[] {
+  return texto.split("<ad>").slice(1).flatMap(ad => {
+    const codigo = campoXml(ad, "id");
+    const titulo = campoXml(ad, "title");
+    const url = campoXml(ad, "url");
+    // Código postal español: fuera quedan las de Andorra, Países Bajos…
+    if (!codigo || !titulo || !url?.startsWith("https://") || !/^\d{5}$/.test(campoXml(ad, "postcode") ?? "")) return [];
+    const empresa = campoXml(ad, "company");
+    const detalles = ([
+      ["Experiencia", campoXml(ad, "experience")],
+      ["Requisitos", campoXml(ad, "requirements")],
+      ["Estudios", campoXml(ad, "studies")],
+      ["Contrato", campoXml(ad, "contract")],
+      ["Jornada", campoXml(ad, "workingHours")],
+    ] as const).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`);
+    return [{
+      id: `feina-activa-${codigo}`,
+      sourceName: FUENTES["feina-activa"].sourceName,
+      titulo: tituloLegible(titulo),
+      descripcion: [campoXml(ad, "content"), ...detalles].filter(Boolean).join("\n"),
+      ciudad: capitalizarLugar(campoXml(ad, "city")),
+      provincia: capitalizarLugar(campoXml(ad, "region")),
+      url,
+      publicada: fechaDMA(campoXml(ad, "date")),
+      caduca: null,
+      empresa: empresa && !NO_ES_EMPRESA.test(empresa) ? empresa : null,
+      salario: sueldo(campoXml(ad, "salaryMin"), campoXml(ad, "salaryMax")),
+    }];
+  });
+}
+
+export function leerEcyl(texto: string): OfertaPublica[] {
+  const filas = JSON.parse(texto) as Record<string, any>[];
+  return filas.flatMap(r => {
+    const codigo = limpio(r.identificador);
+    const titulo = limpio(r.titulo);
+    const url = limpio(r.enlace_al_contenido);
+    const provincia = limpio(r.provincia);
+    // "Otra": fuera de Castilla y León y sin localidad; la mitad son de la red EURES, que ya entra aparte.
+    if (!codigo || !titulo || !url?.startsWith("https://") || !provincia || provincia === "Otra") return [];
+    const f = String(r.fecha_publicacion ?? "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return [{
+      id: `ecyl-${codigo}`,
+      sourceName: FUENTES.ecyl.sourceName,
+      titulo: tituloLegible(titulo),
+      descripcion: htmlATexto(r.descripcion),
+      ciudad: limpio(r.localidad_asset0),
+      provincia,
+      url,
+      publicada: f ? new Date(Date.UTC(+f[1], +f[2] - 1, +f[3])) : null,
+      caduca: null,
+    }];
+  });
+}
+
 const LECTORES: Record<FuenteOfertas, (t: string) => OfertaPublica[]> = {
   lanbide: leerLanbide,
   "sef-murcia": leerSefMurcia,
+  "feina-activa": leerFeinaActiva,
+  ecyl: leerEcyl,
 };
+
+const AGENTE = "BuscayCurra/1.0 (+https://buscaycurra.es; datos abiertos de empleo)";
+
+/** ¿Sigue publicada? Solo un 404 o 410 claro la descarta: si la web no contesta, se queda. */
+async function fichaPublicada(url: string): Promise<boolean> {
+  try {
+    const res = await fetch(url, { headers: { "User-Agent": AGENTE }, signal: AbortSignal.timeout(20_000), cache: "no-store" });
+    await res.body?.cancel();
+    return res.status !== 404 && res.status !== 410;
+  } catch {
+    return true;
+  }
+}
+
+/** Abre la ficha de cada oferta, unas pocas a la vez, y deja solo las que existen. */
+export async function soloPublicadas(ofertas: OfertaPublica[], aLaVez = 6,
+  comprobar: (url: string) => Promise<boolean> = fichaPublicada): Promise<OfertaPublica[]> {
+  const vivas: boolean[] = [];
+  let siguiente = 0;
+  await Promise.all(Array.from({ length: aLaVez }, async () => {
+    while (siguiente < ofertas.length) {
+      const i = siguiente++;
+      vivas[i] = await comprobar(ofertas[i].url);
+    }
+  }));
+  return ofertas.filter((_, i) => vivas[i]);
+}
 
 export async function descargarOfertas(fuente: FuenteOfertas): Promise<OfertaPublica[]> {
   const res = await fetch(FUENTES[fuente].url, {
-    headers: { "User-Agent": "BuscayCurra/1.0 (+https://buscaycurra.es; datos abiertos de empleo)" },
+    headers: { "User-Agent": AGENTE },
     signal: AbortSignal.timeout(90_000),
     cache: "no-store",
   });
   if (!res.ok) throw new Error(`${fuente}: HTTP ${res.status}`);
   const texto = decodificar(new Uint8Array(await res.arrayBuffer()));
-  if (/^\s*</.test(texto)) throw new Error(`${fuente}: devolvió una página en vez de datos (¿control antirrobots?)`);
+  // Feina Activa es XML: ahí "<" al principio es lo normal.
+  if (fuente !== "feina-activa" && /^\s*</.test(texto)) throw new Error(`${fuente}: devolvió una página en vez de datos (¿control antirrobots?)`);
+  if (fuente === "feina-activa" && !/^\s*(<\?xml[^>]*>\s*)?<ofertes>/.test(texto)) throw new Error(`${fuente}: no devolvió el XML de ofertas`);
   const ofertas = LECTORES[fuente](texto);
   const vistos = new Set<string>();
-  return ofertas.filter(o => (vistos.has(o.id) ? false : (vistos.add(o.id), true)));
+  const unicas = ofertas.filter(o => (vistos.has(o.id) ? false : (vistos.add(o.id), true)));
+  return fuente === "ecyl" ? soloPublicadas(unicas) : unicas;
 }
 
 /** Días que se da por viva una oferta sin fecha de fin, si deja de sincronizarse. */
@@ -166,17 +303,17 @@ export async function guardarOfertas(fuente: FuenteOfertas, ofertas: OfertaPubli
     const caduca = o.caduca ?? new Date(inicio.getTime() + VIDA_SIN_PLAZO_DIAS * 86400000);
     const { rows } = await pool.query<{ es_nueva: boolean }>(
       `INSERT INTO "JobListing" (id, title, company, description, sector, city, province, "sourceUrl", "sourceName",
-                                 "isActive", "scrapedAt", "createdAt", "updatedAt", "expiresAt", country, categoria)
-       VALUES ($1, $2, '', $3, 'OTRO'::"JobSector", $4, $5, $6, $7, true, $8::timestamptz,
-               COALESCE($9::timestamptz, $8::timestamptz), $8::timestamptz, $10::timestamptz, 'es', $11)
+                                 "isActive", "scrapedAt", "createdAt", "updatedAt", "expiresAt", country, categoria, salary)
+       VALUES ($1, $2, $12, $3, 'OTRO'::"JobSector", $4, $5, $6, $7, true, $8::timestamptz,
+               COALESCE($9::timestamptz, $8::timestamptz), $8::timestamptz, $10::timestamptz, 'es', $11, $13)
        ON CONFLICT (id) DO UPDATE SET
-         title = EXCLUDED.title, description = EXCLUDED.description, city = EXCLUDED.city,
-         province = EXCLUDED.province, "sourceUrl" = EXCLUDED."sourceUrl", "isActive" = true,
+         title = EXCLUDED.title, company = EXCLUDED.company, description = EXCLUDED.description, city = EXCLUDED.city,
+         province = EXCLUDED.province, "sourceUrl" = EXCLUDED."sourceUrl", "isActive" = true, salary = EXCLUDED.salary,
          "scrapedAt" = EXCLUDED."scrapedAt", "updatedAt" = EXCLUDED."updatedAt", "expiresAt" = EXCLUDED."expiresAt",
          categoria = COALESCE("JobListing".categoria, EXCLUDED.categoria)
        RETURNING (xmax = 0) AS es_nueva`,
       [o.id, o.titulo, o.descripcion.slice(0, 8000), o.ciudad, o.provincia, o.url, o.sourceName, inicio,
-       o.publicada, caduca, detectCategoria(o.titulo)]
+       o.publicada, caduca, detectCategoria(o.titulo), (o.empresa ?? "").slice(0, 200), o.salario ?? null]
     );
     if (rows[0]?.es_nueva) nuevas++;
   }

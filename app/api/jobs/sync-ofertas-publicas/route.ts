@@ -1,5 +1,5 @@
 /**
- * /api/jobs/sync-ofertas-publicas — Ofertas de Lanbide y del SEF de Murcia.
+ * /api/jobs/sync-ofertas-publicas — Ofertas de Lanbide, SEF Murcia, Feina Activa (Cataluña) y ECYL (Castilla y León).
  *
  * Desde el crontab del servidor (scripts/vps/sync-ofertas-publicas.sh), dos
  * veces al día: las ofertas públicas cierran plazo en pocos días. Cada fuente
