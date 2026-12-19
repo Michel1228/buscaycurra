@@ -37,6 +37,8 @@ const OFERTAS = [
   ["prueba-guzzi-3", "Camarero/a de barra", "Cafetería Inventada"],
 ];
 const IDS = OFERTAS.map((o) => o[0]);
+// La trampa: lo suyo, pero en Tudela de Duero (Valladolid). No tiene que salir (19 dic 2026: salía).
+const TRAMPA = "prueba-guzzi-duero";
 
 const chat = (s, message, history = []) => fetch(`${WEB}/api/gusi/chat`, {
   method: "POST", headers: { Authorization: `Bearer ${s.access_token}`, "Content-Type": "application/json" },
@@ -54,11 +56,14 @@ export async function probarGuzziConoce({ apunta, carpeta }) {
   if (yaTenia) { await db.end(); apunta(G, "preparar el CV de pruebas", false, "la cuenta de pruebas ya tiene un CV: no lo toco"); return; }
   try {
     await db.query("INSERT INTO user_cvs (user_id, nombre, html, form_data) VALUES ($1, 'CV de pruebas de Guzzi', '<p>pruebas</p>', $2)", [yo, CV]);
-    for (const [id, titulo, empresa] of OFERTAS) {
+    const sembrar = [...OFERTAS.map((o) => [...o, "Tudela, Navarra", "Navarra"]),
+      [TRAMPA, "Carretillero/a de Duero", "Bodegas Inventadas", "Tudela de Duero, Valladolid", "Valladolid"]];
+    for (const [id, titulo, empresa, ciudad, provincia] of sembrar) {
       await db.query(
         `INSERT INTO "JobListing" (id, title, company, description, sector, city, province, "sourceUrl", "sourceName", "isActive", "createdAt", country)
-         VALUES ($1, $2, $3, 'Oferta inventada para el banco de pruebas.', 'OTRO'::"JobSector", 'Tudela, Navarra', 'Navarra', 'https://example.com/oferta', 'PRUEBA_GUZZI', true, now(), 'es')
-         ON CONFLICT (id) DO UPDATE SET "isActive" = true, "createdAt" = now()`, [id, titulo, empresa]);
+         VALUES ($1, $2, $3, 'Oferta inventada para el banco de pruebas.', 'OTRO'::"JobSector", $4, $5, 'https://example.com/oferta', 'PRUEBA_GUZZI', true, now(), 'es')
+         ON CONFLICT (id) DO UPDATE SET "isActive" = true, "createdAt" = now(), city = EXCLUDED.city, province = EXCLUDED.province`,
+        [id, titulo, empresa, ciudad, provincia]);
     }
 
     // 1. Chat: «Búscame trabajo en Tudela», sin decir de qué.
@@ -66,8 +71,8 @@ export async function probarGuzziConoce({ apunta, carpeta }) {
     const ids1 = (r1.jobs || []).map((j) => String(j.id).replace(/^db-/, ""));
     const suyas = ids1.filter((id) => IDS.includes(id)).length;
     apunta(G, "chat: «Búscame trabajo en Tudela» busca por su CV sin preguntar «¿de qué?»",
-      r1.action === "search_results" && suyas >= 2 && /por lo que has hecho/i.test(r1.reply || ""),
-      `${r1.action}: ${suyas} de las 3 de su CV · «${String(r1.reply || r1.error || "").slice(0, 120).replace(/\n/g, " ")}»`);
+      r1.action === "search_results" && suyas >= 2 && !ids1.includes(TRAMPA) && /por lo que has hecho/i.test(r1.reply || ""),
+      `${r1.action}: ${suyas} de las 3 de su CV${ids1.includes(TRAMPA) ? " y UNA DE TUDELA DE DUERO" : ""} ·«${String(r1.reply || r1.error || "").slice(0, 120).replace(/\n/g, " ")}»`);
 
     // 2. Chat con la IA: «lee mi currículum».
     const r2 = await chat(s, "Lee mi currículum, que sabes a lo que me he dedicado. ¿A qué me he dedicado?");
@@ -103,8 +108,9 @@ export async function probarGuzziConoce({ apunta, carpeta }) {
     const rt = await fetch(`${WEB}/api/ofertas/para-ti?ciudad=Tudela`, { headers: { Authorization: `Bearer ${s.access_token}` }, signal: AbortSignal.timeout(60000) });
     const t = await rt.json().catch(() => ({}));
     const deTudela = (t.ofertas || []).filter((o) => IDS.includes(o.id)).length;
-    apunta(G, "llamada: «búscame trabajo en Tudela» sin puesto trae lo de su CV", t.estado === "ok" && deTudela >= 2,
-      `${t.estado}: ${deTudela} de las 3 · puestos ${(t.puestos || []).join(", ")}`);
+    const duero = (t.ofertas || []).some((o) => o.id === TRAMPA);
+    apunta(G, "llamada: «búscame trabajo en Tudela» sin puesto trae lo de su CV (y nada de Tudela de Duero)", t.estado === "ok" && deTudela >= 2 && !duero,
+      `${t.estado}: ${deTudela} de las 3${duero ? " y UNA DE TUDELA DE DUERO" : ""} ·puestos ${(t.puestos || []).join(", ")}`);
 
     // 5. Lo nuevo al abrir el chat: un aviso de alerta sin leer con las tres ofertas.
     const K = cred("PRUEBAS_SUPABASE_SECRET");
@@ -140,7 +146,7 @@ export async function probarGuzziConoce({ apunta, carpeta }) {
     if (avisoId) await fetch(`${SB}/rest/v1/notificaciones?id=eq.${avisoId}`, { method: "DELETE", headers: { apikey: cred("PRUEBAS_SUPABASE_SECRET"), Authorization: `Bearer ${cred("PRUEBAS_SUPABASE_SECRET")}` } }).catch(() => {});
     await fetch(`${SB}/rest/v1/gusi_conversations?user_id=eq.${yo}`, { method: "DELETE", headers: { apikey: cred("PRUEBAS_SUPABASE_SECRET"), Authorization: `Bearer ${cred("PRUEBAS_SUPABASE_SECRET")}` } }).catch(() => {});
     await db.query("DELETE FROM user_cvs WHERE user_id = $1 AND nombre = 'CV de pruebas de Guzzi'", [yo]).catch(() => {});
-    await db.query(`DELETE FROM "JobListing" WHERE id = ANY($1) AND "sourceName" = 'PRUEBA_GUZZI'`, [IDS]).catch(() => {});
+    await db.query(`DELETE FROM "JobListing" WHERE id = ANY($1) AND "sourceName" = 'PRUEBA_GUZZI'`, [[...IDS, TRAMPA]]).catch(() => {});
     await db.end();
   }
 }

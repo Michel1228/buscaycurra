@@ -59,7 +59,10 @@ export async function ofertasParaTi(cv: unknown, ciudadPerfil: string | null | u
     );
     if (rows[0]?.p) provincias.push(rows[0].p);
   }
-  const enCiudad = [`%${ciudad}%`];
+  // La ciudad entera, no un trozo: con «%Tudela%» a un carretillero de Tudela (Navarra) le
+  // salían ofertas de Tudela de Duero (Valladolid) (19 dic 2026). Vienen como «Tudela» o
+  // «Tudela, Navarra»; lo de su provincia entra igual por la provincia.
+  const enCiudad = [ciudad, `${ciudad},%`, `${ciudad} (%`, `${ciudad}/%`];
   const enZona = [...enCiudad, ...provincias.map((p) => `%${p}%`)];
 
   const { rows } = await pool.query<{ id: string; title: string; company: string | null; city: string | null; salary: string | null; sourceName: string | null; sector: string | null;
