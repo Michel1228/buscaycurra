@@ -30,13 +30,17 @@ android {
         applicationId "es.buscaycurra.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 11
+        // 12 y no 11: el 11 se subió a Play con los vídeos de los tutoriales dentro y ese
+        // código ya no se puede volver a usar (19 dic 2026).
+        versionCode 12
         versionName "1.0.10"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
-            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+            // <dir>tutoriales: los vídeos de /tutoriales (8,6 MB) los sirve la web; la app carga
+            // buscaycurra.es y dentro no hacían nada más que pesar (19 dic 2026).
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~:<dir>tutoriales'
         }
     }
     buildTypes {
