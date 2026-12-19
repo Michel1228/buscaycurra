@@ -16,12 +16,14 @@
  * llamada. Con personas de verdad tiene que ser una clave de pago (la gratuita deja a
  * Google usar lo que se dice). Vuelta atrás: quitar la variable y reiniciar.
  * Tope anti-abuso: 12 llamadas al día. Quien avisa de que cuelga y sigue hablando
- * puede pasarse de minutos como mucho hasta ese tope.
+ * puede pasarse de minutos como mucho hasta ese tope. Solo cuentan los intentos que
+ * reciben pase, y los admins no tienen tope: el 19 dic las pruebas gastaron los 12 de
+ * Michel y su llamada se cerraba con «Vas demasiado rápido».
  */
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getUsuario, correoSinVerificar, type AuthUser } from "@/lib/auth-server";
-import { checkUserRateLimit, RATE_LIMIT_MESSAGE } from "@/lib/rate-limit-user";
+import { checkUserRateLimit, devolverIntento } from "@/lib/rate-limit-user";
 import { planEfectivoDeUsuario, type PlanTier } from "@/lib/plan-limits";
 import { configuracionLlamada, MINUTOS_LLAMADA, MINUTOS_SESION, TOPE_GRATIS_DIA, URL_VOZ } from "@/lib/guzzi/llamada";
 import { apartar, cabeEnCupoGratis, devolver, segundosQueQuedan } from "@/lib/guzzi/minutos-llamada";
@@ -30,6 +32,8 @@ export const dynamic = "force-dynamic";
 
 const lista = (v?: string) => (v || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
 const NO_AHORA = "Ahora no se puede llamar a Guzzi. Prueba en un rato o escríbele.";
+const LLAMADAS_DIA = 12;
+const TOPE_DIA = `Hoy ya has llamado ${LLAMADAS_DIA} veces a Guzzi, que es el máximo por día. Mañana puedes volver a llamarle; mientras, escríbele aquí y te contesta igual.`;
 
 const esAdmin = (u: AuthUser) => !!u.email && lista(process.env.ADMIN_EMAILS).includes(u.email.toLowerCase());
 
@@ -80,14 +84,24 @@ export async function POST(req: NextRequest) {
     if (deGratis) return NextResponse.json({ error: "Ya has hecho tu llamada de prueba de este mes.", ventajas: "llamada" }, { status: 402 });
     return NextResponse.json({ error: `Ya has hablado tus ${minutos} minutos de este mes con Guzzi. El día 1 se recargan; mientras, escríbele.` }, { status: 402 });
   }
-  if (!(await checkUserRateLimit("llamada-guzzi", u.id, 12, 86400))) return NextResponse.json({ error: RATE_LIMIT_MESSAGE }, { status: 429 });
+  const conTope = !esAdmin(u);
+  if (conTope && !(await checkUserRateLimit("llamada-guzzi", u.id, LLAMADAS_DIA, 86400))) {
+    console.log(`[llamada-guzzi] tope del día ${u.id.slice(0, 8)}`);
+    return NextResponse.json({ error: TOPE_DIA }, { status: 429 });
+  }
+  // Si al final no hay pase, el intento no cuenta.
+  const sinPase = async (error: string, status: number) => {
+    console.log(`[llamada-guzzi] sin pase ${u.id.slice(0, 8)} ${status}`);
+    if (conTope) await devolverIntento("llamada-guzzi", u.id);
+    return NextResponse.json({ error }, { status });
+  };
 
   const segundos = Math.min(MINUTOS_SESION * 60, quedan);
   if (deGratis && !(await cabeEnCupoGratis(segundos, TOPE_GRATIS_DIA))) {
-    return NextResponse.json({ error: "Hoy ya no quedan llamadas de prueba. Vuelve mañana o escríbele a Guzzi." }, { status: 503 });
+    return sinPase("Hoy ya no quedan llamadas de prueba. Vuelve mañana o escríbele a Guzzi.", 503);
   }
   const id = await apartar(u.id, segundos);
-  if (!id) return NextResponse.json({ error: NO_AHORA }, { status: 503 });
+  if (!id) return sinPase(NO_AHORA, 503);
   const ahora = Date.now();
   const setup = configuracionLlamada();
   try {
@@ -106,13 +120,13 @@ export async function POST(req: NextRequest) {
     if (!r.ok || !j.name) {
       console.error("[llamada-guzzi] pase HTTP", r.status, String(j.error?.message || "").slice(0, 200));
       await devolver(u.id, id);
-      return NextResponse.json({ error: NO_AHORA }, { status: 503 });
+      return sinPase(NO_AHORA, 503);
     }
     console.log(`[llamada-guzzi] empieza ${u.id.slice(0, 8)} plan=${plan} segundos=${segundos}`);
     return NextResponse.json({ id, pase: j.name, url: URL_VOZ, setup, segundos });
   } catch (e) {
     console.error("[llamada-guzzi] pase:", (e as Error).message);
     await devolver(u.id, id);
-    return NextResponse.json({ error: NO_AHORA }, { status: 503 });
+    return sinPase(NO_AHORA, 503);
   }
 }

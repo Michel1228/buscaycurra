@@ -2139,6 +2139,22 @@ test("llamar a Guzzi: silenciar corta el micro y colgar devuelve los minutos", (
   return voz.includes("t.enabled = !si") && voz.includes("audioStreamEnd")
     && pantalla.includes('"Silenciar"') && pantalla.includes(">Colgar<") && pantalla.includes('accion: "colgar"');
 });
+// 19 dic 2026: la llamada de Michel «se colgaba sola». Era el tope de 12 al día, gastado por
+// las pruebas con su cuenta, y la pantalla solo decía «Vas demasiado rápido».
+test("llamar a Guzzi: el tope del día no es para admins, no cuenta intentos sin pase y dice por qué", () => {
+  const ruta = leerFuente("app/api/gusi/llamada/route.ts");
+  return ruta.includes("const conTope = !esAdmin(u)") && ruta.includes("devolverIntento(\"llamada-guzzi\", u.id)")
+    && !ruta.includes("RATE_LIMIT_MESSAGE") && /error: TOPE_DIA/.test(ruta)
+    && (ruta.match(/return sinPase\(/g) || []).length >= 4
+    && leerFuente("lib/rate-limit-user.ts").includes("r.decr(");
+});
+// 19 dic 2026: Apple rechazó la 1.0.9 de iPhone porque se cerraba al abrir. Codemagic pasó solo
+// a Xcode 27, y con el kit de iOS 27 una app sin escenas (UIScene) no arranca.
+test("el iPhone se compila con Xcode fijado y para si el kit de iOS 27 llega sin escenas", () => {
+  const cm = leerFuente("codemagic.yaml");
+  return !/^\s*xcode:\s*latest/m.test(cm) && /^\s*xcode:\s*26\.\d/m.test(cm)
+    && cm.includes("Comprobar el kit de iOS") && cm.includes("UIApplicationSceneManifest");
+});
 // Michel: «el permiso yo se lo he dado» y la llamada no tenía micrófono en la app de
 // Android. Capacitor pide RECORD_AUDIO y MODIFY_AUDIO_SETTINGS a la vez y solo concede
 // si salen los dos: sin declarar el segundo, Android lo deniega sin preguntar (18 dic 2026).

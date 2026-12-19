@@ -58,5 +58,12 @@ export async function checkUserRateLimit(
   }
 }
 
+/** Devuelve un intento contado que al final no se usó (por ejemplo, si falla el servicio de fuera). */
+export async function devolverIntento(action: string, userId: string): Promise<void> {
+  const r = getRedis();
+  if (!r) return;
+  try { await r.decr(`rl:${action}:${userId}`); } catch { /* sin Redis no hay contador */ }
+}
+
 /** Respuesta JSON estándar cuando se supera el tope (para usar con NextResponse). */
 export const RATE_LIMIT_MESSAGE = "Vas demasiado rápido. Espera un momento y vuelve a intentarlo.";
