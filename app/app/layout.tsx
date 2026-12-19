@@ -6,12 +6,14 @@
  * verificado. La navegación va aparte, en el layout raíz (AppNavWrapper).
  */
 import ConfirmaCorreo from "@/components/ConfirmaCorreo";
+import AvisosMovil from "@/components/AvisosMovil";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
       {children}
       <ConfirmaCorreo />
+      <AvisosMovil />
     </>
   );
 }

@@ -2038,17 +2038,44 @@ test("el Guzzi del chat se queda al hablar y se mueve según la tarea", () => {
 // overflow-clip no deja que un hijo de un flex se estreche como hacía
 // overflow-hidden: sin min-w-0, la fila de atajos estiraba el chat a 1.896 px en
 // un móvil de 360 y Guzzi y el botón de llamar quedaban fuera de la pantalla.
-// Y descolgar siempre a mano, como en Meta AI: también con Guzzi plegado.
-test("el chat de Guzzi cabe en un móvil en vertical y siempre se puede llamar", () => {
+// Y descolgar siempre a mano, como en Meta AI: también con Guzzi plegado. Un solo botón, el de
+// la cabecera, que siempre se ve (19 dic 2026, Michel: «salen dos teléfonos, lo duplicaste»).
+test("el chat de Guzzi cabe en un móvil en vertical y siempre se puede llamar, con un solo botón", () => {
   const fuentes = ["app/app/gusi/page.tsx", "components/GusiChat.tsx"].map(leerFuente).join("\n");
   const clips = fuentes.split("\n").filter((l) => l.includes("overflow-clip"));
   const esc = leerFuente("components/guzzi/EscenarioGuzzi.tsx");
-  const inicio = esc.indexOf("const ahora: TareaGuzzi");
-  const plegada = esc.slice(inicio, esc.indexOf("return (", inicio + 200));
+  const chat = leerFuente("components/GusiChat.tsx");
   return clips.length >= 3 && clips.every((c) => c.includes("min-w-0"))
-    && /\{alLlamar && \(\s*<button[^>]*onClick=\{alLlamar\} aria-label="Llamar a Guzzi"/.test(plegada)
+    && !esc.includes('aria-label="Llamar a Guzzi"') && !/alLlamar/.test(esc + chat)
+    && (chat.match(/aria-label="Llamar a Guzzi"/g) || []).length === 1
     && /flex flex-wrap items-center gap-2 mt-2/.test(esc)
-    && /<Phone className="w-4 h-4" aria-hidden="true" \/>Llamar/.test(leerFuente("components/GusiChat.tsx"));
+    && /<Phone className="w-4 h-4" aria-hidden="true" \/>Llamar/.test(chat);
+});
+
+// AVISOS DE GUZZI EN EL MÓVIL (19 dic 2026). Van por Firebase (lib/push-nativo.ts) a la app de
+// Android 1.0.10. La web solo pide el token a esa versión o posteriores: las anteriores no llevan
+// google-services.json y se cerrarían. Por eso la versión que anuncia la app (appendUserAgent)
+// tiene que ser la de build.gradle, y la configuración de Firebase no va al repositorio público.
+// En el móvil el aviso es de Guzzi y abre su chat. Las pruebas de verdad: pruebas/avisos-movil.mjs.
+test("avisos de Guzzi en el móvil: Firebase solo en la app 1.0.10+, misma versión en todas partes, nada secreto en el repositorio", () => {
+  const cap = leerFuente("capacitor.config.ts");
+  const gradle = leerFuente("android/app/build.gradle");
+  const manifiesto = leerFuente("android/app/src/main/AndroidManifest.xml");
+  const avisos = leerFuente("components/AvisosMovil.tsx");
+  const envio = leerFuente("lib/push-sender.ts");
+  const alertas = leerFuente("app/api/push/send-alerts/route.ts");
+  const ua = cap.match(/appendUserAgent: "BuscayCurra-Android\/([\d.]+)"/)?.[1];
+  const version = gradle.match(/versionName "([\d.]+)"/)?.[1];
+  return !!ua && ua === version
+    && /^android\/app\/google-services\.json$/m.test(leerFuente(".gitignore"))
+    && manifiesto.includes('android.permission.POST_NOTIFICATIONS')
+    && /default_notification_icon"\s+android:resource="@drawable\/ic_aviso"/.test(manifiesto)
+    && leerFuente("android/app/src/main/res/drawable/ic_aviso.xml").includes("<vector")
+    && /return a > 1 \|\| \(a === 1 && \(b > 0 \|\| c >= 10\)\);/.test(avisos)
+    && envio.search(/sub\.endpoint\.startsWith\("fcm:"\)/) > -1
+    && envio.search(/sub\.endpoint\.startsWith\("fcm:"\)/) < envio.search(/initVapid\(\);\s+await webpush/)
+    && /startsWith\("fcm:"\)\s*\?\s*\{ title: `🐛 Guzzi: \$\{titulo\}`, body: cuerpo, url: "\/app\/gusi" \}/.test(alertas)
+    && !/BEGIN PRIVATE KEY|AIza[0-9A-Za-z_-]{30}/.test(leerFuente("lib/push-nativo.ts") + avisos);
 });
 
 // CHAT DE ALTO FIJO (18 dic 2026). Con minHeight la página crecía con la conversación y en
@@ -2076,8 +2103,7 @@ test("la llamada con Guzzi suena seguida: colchón, orden, puerta de eco y chat 
     && v.includes('ws.binaryType = "arraybuffer";') && !/ws\.onmessage = async/.test(v)
     && /if \(suenaGuzzi && !puertaEco\(r, f\)\) f = 0;/.test(v)
     && conf.includes('startOfSpeechSensitivity: "START_SENSITIVITY_LOW"')
-    && /const listaMensajes = useMemo\(\(\) => mensajes\.map\(/.test(chat) && /\{listaMensajes\}/.test(chat)
-    && /aria-label="Llamar a Guzzi"[^>]*\n?[^>]*className="inline-flex/.test(leerFuente("components/guzzi/EscenarioGuzzi.tsx"));
+    && /const listaMensajes = useMemo\(\(\) => mensajes\.map\(/.test(chat) && /\{listaMensajes\}/.test(chat);
 });
 
 // TUTORIALES (18 dic 2026). Cada vídeo que anuncia /tutoriales tiene que estar

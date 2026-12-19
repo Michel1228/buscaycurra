@@ -33,6 +33,16 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+
+        <!-- AVISOS DE GUZZI (19 dic 2026). El icono pequeño de un aviso tiene que ser una
+             silueta blanca: con el icono de la app, Android pinta un cuadrado gris. El canal
+             "guzzi" lo crea la web al pedir permiso (components/AvisosMovil.tsx). -->
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_aviso" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/verde_marca" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="guzzi" />
     </application>
 
     <!-- Permissions -->
@@ -52,6 +62,10 @@
          este, Android lo deniega sin preguntar y la llamada falla aunque la
          persona haya dado el micrófono. No es peligroso: no sale ningún aviso. -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+
+    <!-- AVISOS DE GUZZI (19 dic 2026). Desde Android 13 hay que pedir permiso para enseñar
+         notificaciones; sin declararlo, el sistema lo deniega sin preguntar. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- UBICACION PARA LA CAMARA DE GUZZI (oct 2026). Sin declararla, Capacitor la
          pide y Android la deniega sin preguntar: la camara buscaba alrededor de la

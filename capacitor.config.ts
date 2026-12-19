@@ -35,7 +35,9 @@ const config: CapacitorConfig = {
     webContentsDebuggingEnabled: false,
     // Desde la 1.0.9 (18 dic 2026): la web sabe que esta app ya deja el micrófono a la
     // llamada con Guzzi (MODIFY_AUDIO_SETTINGS). Las anteriores lo deniegan siempre.
-    appendUserAgent: "BuscayCurra-Android/1.0.9",
+    // Desde la 1.0.10 (19 dic 2026): lleva Firebase y puede recibir los avisos de Guzzi
+    // (components/AvisosMovil.tsx). Con las anteriores la web ni lo intenta.
+    appendUserAgent: "BuscayCurra-Android/1.0.10",
   },
   ios: {
     contentInset: "always",

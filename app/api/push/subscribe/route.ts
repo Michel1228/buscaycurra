@@ -33,13 +33,33 @@ export async function POST(request: NextRequest) {
     const body = await request.json() as {
       endpoint: string;
       keys: { p256dh: string; auth: string };
+      fcm?: string;
     };
+
+    const pool = getPool();
+
+    // App de Android: llega el token de Firebase del teléfono (components/AvisosMovil.tsx).
+    // Un teléfono es de quien tiene la sesión abierta: si antes había otra cuenta en él,
+    // deja de recibir sus avisos aquí.
+    if (body.fcm !== undefined) {
+      if (typeof body.fcm !== "string" || !/^[\w:-]{20,4096}$/.test(body.fcm)) {
+        return NextResponse.json({ error: "Token inválido" }, { status: 400 });
+      }
+      const endpoint = `fcm:${body.fcm}`;
+      await pool.query(`DELETE FROM push_subscriptions WHERE endpoint = $1 AND user_id <> $2`, [endpoint, user.id]);
+      await pool.query(
+        `INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth)
+         VALUES ($1, $2, '', '')
+         ON CONFLICT (user_id, endpoint) DO NOTHING`,
+        [user.id, endpoint]
+      );
+      return NextResponse.json({ success: true });
+    }
 
     if (!body.endpoint || !body.keys?.p256dh || !body.keys?.auth) {
       return NextResponse.json({ error: "Suscripción inválida" }, { status: 400 });
     }
 
-    const pool = getPool();
     await pool.query(
       `INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth)
        VALUES ($1, $2, $3, $4)

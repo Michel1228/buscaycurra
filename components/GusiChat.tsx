@@ -20,6 +20,7 @@ import EscenarioGuzzi, { escenarioPlegadoGuardado, type TareaGuzzi } from "@/com
 import VentajasEsencial, { type MotivoLimite } from "@/components/guzzi/VentajasEsencial";
 import { usarLlamadaGuzzi, PantallaLlamada, reloj } from "@/components/guzzi/LlamadaGuzzi";
 import ChatSendPanel from "@/components/ChatSendPanel";
+import { PreguntaAvisos } from "@/components/AvisosMovil";
 import { confirmarEnvioADireccion } from "@/lib/confirmar-direccion";
 import { ciudadParaBuscarEmpresa } from "@/lib/job-search/ciudad-oferta";
 import { dondeEstoy } from "@/lib/origen/donde-estoy";
@@ -1157,8 +1158,7 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
           {/* Guzzi se queda siempre en el chat: grande al entrar y, al hablar, en una franja haciendo lo que hace. */}
           {modoIncrustado && logueado && (
             <EscenarioGuzzi dePago={!!plan && plan !== "free"} plegado={!verEscenario} tarea={tareaGuzzi}
-              alPlegar={() => setVerEscenario(false)} alAbrir={() => setVerEscenario(true)}
-              alLlamar={llamada.info.activo ? llamada.llamar : undefined} />
+              alPlegar={() => setVerEscenario(false)} alAbrir={() => setVerEscenario(true)} />
           )}
 
           {/* ── Área de mensajes ── */}
@@ -1166,6 +1166,7 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
             role="log" aria-live="polite"
             style={{ background: "#0f1117" }}>
             {listaMensajes}
+            <PreguntaAvisos logueado={!!logueado} />
             {/* Typing indicator */}
             {cargando && !enDirecto && (
               <div className="flex justify-start gap-2.5">

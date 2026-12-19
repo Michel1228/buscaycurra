@@ -53,6 +53,13 @@ function claveGroq() {
   catch { return ""; }
 }
 
+// Los avisos en el móvil: la cuenta de servicio de Firebase del fichero de credenciales, en
+// base64 como en producción (lib/push-nativo.ts). En pruebas solo llega a tokens inventados.
+export function claveFcm() {
+  try { return readFileSync("C:/Users/miche/OneDrive/Escritorio/CREDENCIALES/firebase-buscaycurra-app-fcm.json").toString("base64"); }
+  catch { return ""; }
+}
+
 function claveVoz() {
   const r = spawnSync(PYTHON, ["-I", "-c", "import keyring,sys; sys.stdout.write(keyring.get_password('HUBI','hubi_google') or '')"], { encoding: "utf-8" });
   return (r.stdout || "").trim();
@@ -94,6 +101,8 @@ export async function asegurarWebPruebas(carpeta) {
     NEXT_PUBLIC_ADMIN_EMAIL: "admin-pruebas@example.com",
     BYC_ENTORNO: "pruebas",
     ADMIN_SECRET: secreto,
+    ALERTS_SECRET: secreto,
+    FCM_CUENTA_SERVICIO: claveFcm(),
     GUZZI_LLAMADA: "1",
     GUZZI_LLAMADA_PILOTO: "*",
     GEMINI_API_KEY_VOZ: clave,

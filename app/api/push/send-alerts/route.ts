@@ -409,7 +409,11 @@ export async function GET(request: NextRequest) {
 
       for (const sub of userSubs) {
         try {
-          await sendPush(sub, { title: titulo, body: cuerpo, url: pushUrl });
+          // En el móvil el aviso es de Guzzi y abre su chat, que enseña estas ofertas
+          // («Mientras no estabas…», /api/gusi/novedades lee la campanita de abajo).
+          await sendPush(sub, sub.endpoint.startsWith("fcm:")
+            ? { title: `🐛 Guzzi: ${titulo}`, body: cuerpo, url: "/app/gusi" }
+            : { title: titulo, body: cuerpo, url: pushUrl });
           enviadas++;
         } catch (pushErr) {
           const code = (pushErr as { statusCode?: number }).statusCode;

@@ -68,6 +68,9 @@ android/keystore.properties
 *.jks
 *.keystore
 android/.idea/
+# Configuración de Firebase de la app (19 dic 2026): lleva la clave de API del proyecto.
+# La copia está en el fichero de credenciales local; Android se compila en este ordenador.
+android/app/google-services.json
 android/.kotlin/
 
 # Scripts sueltos de auditoría, depuración y pruebas en la raíz, y sus capturas

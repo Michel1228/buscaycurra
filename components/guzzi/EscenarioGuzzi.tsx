@@ -23,7 +23,7 @@
  */
 
 import { useEffect, useState } from "react";
-import { Phone, Volume2 } from "lucide-react";
+import { Volume2 } from "lucide-react";
 import GuzziAvatar, { type EstadoGuzzi } from "@/components/GuzziAvatar";
 import { decir, parar, textoDe, type FraseGuzzi } from "@/lib/guzzi/voz-cabeza";
 
@@ -38,7 +38,10 @@ export function escenarioPlegadoGuardado(): boolean {
   try { return localStorage.getItem(CLAVE) === "plegado"; } catch { return false; }
 }
 
-export default function EscenarioGuzzi({ dePago, plegado, tarea, alPlegar, alAbrir, alLlamar }: {
+// LLAMAR, SOLO EN LA CABECERA DEL CHAT (19 dic 2026, Michel: «salen dos teléfonos… los dos
+// llaman por igual, lo duplicaste»). La cabecera está siempre a la vista, también con
+// Guzzi plegado: aquí ya no va ningún botón de llamar.
+export default function EscenarioGuzzi({ dePago, plegado, tarea, alPlegar, alAbrir }: {
   dePago: boolean;
   /** Franja pequeña: la conversación ya ha empezado. */
   plegado: boolean;
@@ -46,8 +49,6 @@ export default function EscenarioGuzzi({ dePago, plegado, tarea, alPlegar, alAbr
   tarea: TareaGuzzi | null;
   alPlegar: () => void;
   alAbrir: () => void;
-  /** Llamar a Guzzi y hablar con él en tiempo real (solo si está encendido). */
-  alLlamar?: () => void;
 }) {
   const frase: FraseGuzzi = dePago ? "presentacion" : "saludo";
   const [hablando, setHablando] = useState(false);
@@ -91,14 +92,6 @@ export default function EscenarioGuzzi({ dePago, plegado, tarea, alPlegar, alAbr
         <div className="flex items-center gap-3 max-w-2xl mx-auto">
           <GuzziAvatar size={64} estado={ahora.estado} habla={false} />
           <p className="flex-1 min-w-0 text-[13px] truncate" style={{ color: tarea ? "#d9f99d" : "#94a3b8" }}>{ahora.texto}</p>
-          {/* Descolgar siempre a mano, como en Meta AI: plegado también se llama. */}
-          {alLlamar && (
-            <button type="button" onClick={alLlamar} aria-label="Llamar a Guzzi" title="Llamar a Guzzi y hablar con él"
-              className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition hover:brightness-110"
-              style={{ background: "linear-gradient(180deg, #d9f99d, #a3e635)", color: "#0b1406" }}>
-              <Phone size={16} aria-hidden="true" />
-            </button>
-          )}
           <button type="button" onClick={() => { alAbrir(); escuchar(); }}
             aria-label={dePago ? "Escuchar la presentación de Guzzi" : "Escuchar a Guzzi"} title="Escuchar a Guzzi"
             className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition hover:opacity-80"
@@ -133,14 +126,6 @@ export default function EscenarioGuzzi({ dePago, plegado, tarea, alPlegar, alAbr
                 : { background: "linear-gradient(180deg, #d9f99d, #a3e635)", color: "#0b1406" }}>
               {pideToque ? "▶ Pulsa para oírlo" : hablando ? "■ Parar" : "▶ Escuchar"}
             </button>
-            {alLlamar && (
-              <button type="button" onClick={() => { if (hablando) { parar(); setHablando(false); } alLlamar(); }}
-                aria-label="Llamar a Guzzi" title="Llamar a Guzzi y hablar con él"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:brightness-110"
-                style={{ background: "#1e212b", color: "#d9f99d", border: "1px solid rgba(163,230,53,0.45)" }}>
-                <Phone size={13} aria-hidden="true" />Llamar
-              </button>
-            )}
             <button type="button" onClick={() => plegar(true)}
               className="px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition hover:opacity-80"
               style={{ color: "#64748b" }}>

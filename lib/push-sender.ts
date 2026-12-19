@@ -1,4 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
+import { enviarAlMovil } from "@/lib/push-nativo";
+
 const webpush = require("web-push") as {
   setVapidDetails: (subject: string, pub: string, priv: string) => void;
   sendNotification: (
@@ -28,6 +30,10 @@ export interface PushSub {
 }
 
 export async function sendPush(sub: PushSub, payload: { title: string; body: string; url?: string }) {
+  // Teléfono con la app de Android: va por Firebase, no por el push del navegador.
+  if (sub.endpoint.startsWith("fcm:")) {
+    return enviarAlMovil(sub.endpoint.slice(4), { title: payload.title, body: payload.body, url: payload.url ?? "/app/buscar" });
+  }
   initVapid();
   await webpush.sendNotification(
     { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },

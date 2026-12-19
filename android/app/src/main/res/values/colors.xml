@@ -3,4 +3,6 @@
     <!-- El mismo casi negro de la app (android.backgroundColor en capacitor.config.ts y el fondo de oleaje de
          app/globals.css). Es lo que se ve detrás de la barra de estado y de la de navegación: ver styles.xml. -->
     <color name="fondo_app">#06090b</color>
+    <!-- El verde de la marca, en los avisos de Guzzi (AndroidManifest.xml). -->
+    <color name="verde_marca">#22c55e</color>
 </resources>
