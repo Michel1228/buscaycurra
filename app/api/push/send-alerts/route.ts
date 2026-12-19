@@ -19,6 +19,7 @@ import { fichasDePlaza } from "@/lib/cursos/plazas/emparejar";
 import { buscarPlazas } from "@/lib/cursos/plazas/db";
 import { patronesDelCv, regexDePatrones, exclusionesDelCv, puestosDelCv } from "@/lib/job-search/puestos-del-cv";
 import { consultaConMargen } from "@/lib/consulta-guardada";
+import { ACCENT_FROM, ACCENT_TO, quitarTildesComoLaBase, formasDeCiudad } from "@/lib/job-search/ciudad-busqueda";
 
 export const dynamic = "force-dynamic";
 
@@ -110,6 +111,28 @@ function getCiudadPatterns(location: string): string[] {
   
   return [...new Set(patterns)]; // dedup
 }
+
+// LA ZONA DE LA ALERTA, SIN TILDES Y POR EL ÍNDICE (19 dic 2026). Se comparaba
+// LOWER(city) LIKE '%malaga%': la ciudad de la alerta iba sin tildes y la de la
+// oferta con ellas ("Málaga"), así que Málaga, Gijón, Córdoba o Xàtiva (176 de
+// 939 alertas) casi nunca casaban. Y con LOWER() la base no usa el índice
+// trigram: cada consulta del inventario tardaba unos 11 s, la cortaba el límite
+// de 15 s (53 cortes en una pasada) y salían 1-4 avisos de cada 100 alertas.
+// Con la expresión del índice (idx_joblisting_city_unaccent_trgm), 1,2 s
+// medido en producción. "Burriana, Castellón" se busca como Burriana.
+const SIN_TILDES = (col: string) => `translate(${col}, '${ACCENT_FROM}', '${ACCENT_TO}')`;
+
+function zonaDeLaAlerta(location: string): string[] {
+  const ciudad = location.split(",")[0].trim() || location.trim();
+  const vistas = new Set<string>();
+  return [...formasDeCiudad(ciudad), ...getCiudadPatterns(ciudad).map(quitarTildesComoLaBase)]
+    .filter((f) => { const k = f.toLowerCase(); if (!f || vistas.has(k)) return false; vistas.add(k); return true; })
+    .map((f) => `%${f}%`);
+}
+
+/** Ciudad o provincia de la oferta en la zona ($n es la lista de zonaDeLaAlerta). */
+const condicionZona = (n: number) =>
+  `(${SIN_TILDES("city")} ILIKE ANY($${n}::text[]) OR ${SIN_TILDES("province")} ILIKE ANY($${n}::text[]))`;
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL || "http://placeholder",
@@ -230,13 +253,13 @@ export async function GET(request: NextRequest) {
         kw: `%${a.keyword.toLowerCase()}%`,
         puesto,
         sinNada: !a.keyword.trim() && !puesto,
-        locNorm: a.location ? a.location.toLowerCase().trim().normalize("NFD").replace(/[̀-ͯ]/g, "") : "",
+        zona: a.location?.trim() ? zonaDeLaAlerta(a.location) : [],
       };
     });
 
     const jobsMap = new Map<number, Array<{ id: string; title: string; company: string; city: string; sourceUrl: string }>>();
     if (alertasEntries.length > 0) {
-      const batchParams: (string | Date)[] = [];
+      const batchParams: (string | Date | string[])[] = [];
       const batchClauses: string[] = [];
       const batchDesde = new Date(Date.now() - 3 * 3600 * 1000);
       let bpIdx = 1;
@@ -258,18 +281,10 @@ export async function GET(request: NextRequest) {
         }
 
         let geoParts = "";
-        if (entry.alerta.location) {
-          const locPat = `%${entry.locNorm}%`;
-          geoParts = `AND (LOWER(city) LIKE $${bpIdx} OR LOWER(province) LIKE $${bpIdx}`;
-          batchParams.push(locPat);
+        if (entry.zona.length) {
+          geoParts = `AND ${condicionZona(bpIdx)}`;
+          batchParams.push(entry.zona);
           bpIdx++;
-          const expandidas = getCiudadPatterns(entry.alerta.location);
-          for (const c of expandidas) {
-            geoParts += ` OR LOWER(city) LIKE $${bpIdx} OR LOWER(province) LIKE $${bpIdx}`;
-            batchParams.push(`%${c}%`);
-            bpIdx++;
-          }
-          geoParts += ")";
         }
 
         batchClauses.push(
@@ -326,7 +341,7 @@ export async function GET(request: NextRequest) {
         if (elegible) {
           try {
             const kw = `%${alerta.keyword.toLowerCase()}%`;
-            const invParams: string[] = [puesto ? puesto.re : kw, alerta.user_id];
+            const invParams: (string | string[])[] = [puesto ? puesto.re : kw, alerta.user_id];
             // Sin palabra, por los puestos de su CV; con palabra, como siempre.
             let invPuesto = "(LOWER(title) LIKE $1 OR LOWER(description) LIKE $1)";
             if (puesto) {
@@ -334,15 +349,10 @@ export async function GET(request: NextRequest) {
               if (puesto.excluir) { invParams.push(puesto.excluir); invPuesto += ` AND title !~* $${invParams.length}`; }
             }
             let invGeo = "";
-            if (alerta.location) {
-              const locNorm = alerta.location.toLowerCase().trim().normalize("NFD").replace(/[̀-ͯ]/g, "");
-              const pats = [`%${locNorm}%`, ...getCiudadPatterns(alerta.location).map((c) => `%${c}%`)];
-              const partes: string[] = [];
-              for (const p of pats) {
-                invParams.push(p);
-                partes.push(`LOWER(city) LIKE $${invParams.length} OR LOWER(province) LIKE $${invParams.length}`);
-              }
-              invGeo = `AND (${partes.join(" OR ")})`;
+            const { zona } = alertasEntries[alertaIdx];
+            if (zona.length) {
+              invParams.push(zona);
+              invGeo = `AND ${condicionZona(invParams.length)}`;
             }
             const inv = await pool.query<{ id: string; title: string; company: string; city: string; sourceUrl: string }>(
               `SELECT id, title, company, city, "sourceUrl"

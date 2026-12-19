@@ -29,6 +29,8 @@ const { chromium } = req("playwright");
 const UA_ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
 const TOKEN_INVENTADO = (n) => `pruebaBanco${n}:APA91b${"x".repeat(140)}`;
 const OFERTA = "prueba-avisos-1";
+// [id, ciudad de la oferta, provincia, días desde que se publicó]
+const ZONAS = [["prueba-avisos-2", "Málaga", "Málaga", 0], ["prueba-avisos-3", "Burriana", "Castellón", 0], ["prueba-avisos-4", "Gijón", "Asturias", 5]];
 
 // Las mismas tablas que producción (pg_dump del 19 dic 2026), por si la base de pruebas no las tiene.
 const TABLAS = `
@@ -186,6 +188,16 @@ export async function probarAvisosMovil({ apunta, carpeta, secreto }) {
       // Sin enviar nunca, va la primera de la tanda (ORDER BY last_sent_at NULLS FIRST).
       await db.query("INSERT INTO job_alerts (user_id, keyword, location) VALUES ($1, 'prueba de avisos', 'Tudela')", [yo]);
       await db.query("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES ($1, $2, '', '')", [yo, "fcm:" + tD]);
+      // La zona de la alerta (19 dic 2026): con el código de antes, Málaga (tilde en la oferta),
+      // «Burriana, Castellón» y Gijón (sin ofertas nuevas: tira del inventario) no recibían nada.
+      for (const [id, ciudad, provincia, dias] of ZONAS) {
+        await db.query(`INSERT INTO "JobListing" (id, title, company, description, sector, city, province, "sourceUrl", "sourceName", "isActive", "createdAt", country)
+          VALUES ($1, 'Camarero/a prueba de avisos', 'Bar Inventado', 'Oferta inventada para el banco de pruebas.', 'OTRO'::"JobSector", $2, $3, 'https://example.com/oferta', 'PRUEBA_AVISOS', true, now() - make_interval(days => $4), 'es')
+          ON CONFLICT (id) DO UPDATE SET "isActive" = true, "createdAt" = now() - make_interval(days => $4), city = $2, province = $3`, [id, ciudad, provincia, dias]);
+      }
+      for (const lugar of ["Málaga", "Burriana, Castellón", "Gijón"]) {
+        await db.query("INSERT INTO job_alerts (user_id, keyword, location) VALUES ($1, 'prueba de avisos', $2)", [otro, lugar]);
+      }
       const rs = await fetch(`${WEB}/api/push/send-alerts`, { headers: { Authorization: `Bearer ${secreto}` }, signal: AbortSignal.timeout(240000) });
       const js = await rs.json().catch(() => ({}));
       const borrado = (await filas("fcm:" + tD)).length === 0;
@@ -197,14 +209,18 @@ export async function probarAvisosMovil({ apunta, carpeta, secreto }) {
       const enChat = (nov.jobs || []).some((j) => String(j.id).replace(/^db-/, "") === OFERTA);
       apunta(G, "y la oferta queda en la campanita y en el chat de Guzzi («Mientras no estabas»)", enCampana && enChat,
         `campanita: ${enCampana ? "sí" : "no"} («${campana?.[0]?.titulo || ""}») · chat: ${enChat ? "sí" : "no"}`);
+      const avisosOtro = await rest(`?user_id=eq.${otro}&tipo=eq.alerta_empleo&select=datos`).then((r) => r.json());
+      const llegan = ZONAS.map(([id, ciudad]) => [ciudad, avisosOtro.some((a) => String(a?.datos?.job_ids || "").split(",").includes(id))]);
+      apunta(G, "la oferta llega con tilde (Málaga), con «Ciudad, Provincia» y del inventario (Gijón)", llegan.every(([, si]) => si),
+        llegan.map(([c, si]) => `${c}: ${si ? "sí" : "NO"}`).join(" · "));
     }
   } finally {
     await nav?.close();
     await db.query("DELETE FROM push_subscriptions WHERE endpoint LIKE 'fcm:pruebaBanco%'").catch(() => {});
     await db.query("DELETE FROM job_alerts WHERE keyword = 'prueba de avisos'").catch(() => {});
-    await db.query("DELETE FROM alert_sent_jobs WHERE job_id = $1", [OFERTA]).catch(() => {});
-    await db.query(`DELETE FROM "JobListing" WHERE id = $1 AND "sourceName" = 'PRUEBA_AVISOS'`, [OFERTA]).catch(() => {});
-    await rest(`?user_id=eq.${yo}&tipo=eq.alerta_empleo`, { method: "DELETE" }).catch(() => {});
+    await db.query("DELETE FROM alert_sent_jobs WHERE job_id LIKE 'prueba-avisos-%'").catch(() => {});
+    await db.query(`DELETE FROM "JobListing" WHERE id LIKE 'prueba-avisos-%' AND "sourceName" = 'PRUEBA_AVISOS'`).catch(() => {});
+    await rest(`?user_id=in.(${yo},${otro})&tipo=eq.alerta_empleo`, { method: "DELETE" }).catch(() => {});
     await fetch(`${SB}/rest/v1/gusi_conversations?user_id=in.(${yo},${otro})`, { method: "DELETE", headers: { apikey: K, Authorization: `Bearer ${K}` } }).catch(() => {});
     await db.end();
   }

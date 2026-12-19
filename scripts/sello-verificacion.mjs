@@ -2078,6 +2078,16 @@ test("avisos de Guzzi en el móvil: Firebase solo en la app 1.0.10+, misma versi
     && !/BEGIN PRIVATE KEY|AIza[0-9A-Za-z_-]{30}/.test(leerFuente("lib/push-nativo.ts") + avisos);
 });
 
+// LA ZONA DE LAS ALERTAS (19 dic 2026). LOWER(city) LIKE '%malaga%' no casaba con "Málaga" y no
+// usaba el índice: 11 s por consulta, cortes a los 15 s y 1-4 avisos de cada 100 alertas.
+test("alertas de ofertas: la ciudad sin tildes y por el índice, en las nuevas y en el inventario", () => {
+  const alertas = leerFuente("app/api/push/send-alerts/route.ts");
+  return !/^(?!\s*\/\/).*LOWER\((city|province)\) LIKE/m.test(alertas)
+    && /translate\(\$\{col\}, '\$\{ACCENT_FROM\}', '\$\{ACCENT_TO\}'\)/.test(alertas)
+    && (alertas.match(/condicionZona\((bpIdx|invParams\.length)\)/g) || []).length === 2
+    && /location\.split\(","\)\[0\]/.test(alertas);
+});
+
 // CHAT DE ALTO FIJO (18 dic 2026). Con minHeight la página crecía con la conversación y en
 // el móvil la cabecera (Llamar, Nueva) se iba por arriba. Solo se desplazan los mensajes.
 test("el chat de Guzzi no crece con la conversación: cabecera y caja de escribir siempre a la vista", () => {
