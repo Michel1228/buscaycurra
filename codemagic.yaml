@@ -24,7 +24,13 @@ workflows:
         # https://help.codemagic.io/articles/6636894916
         APP_STORE_CONNECT_ALTOOL_ADDITIONAL_ARGUMENTS: "--apple-id 6775232067"
       node: 22
-      xcode: latest
+      # FIJADO en 26.5 (19 dic 2026). Con «latest» Codemagic pasó solo a Xcode 27 y la
+      # 1.0.9 salió con el kit de iOS 27 (24B8118): Apple la rechazó porque se cerraba al
+      # abrir. Con el kit de iOS 27 una app sin escenas (UIScene) no arranca, y la plantilla
+      # de Capacitor 8.3 no las tiene. La 1.0.8, aprobada, se hizo con 23F81a (Xcode 26.5).
+      # Para pasar a Xcode 27 antes hay que subir Capacitor a 8.5 o más (trae SceneDelegate)
+      # y probarlo en un iPhone: el paso «Comprobar el kit de iOS» lo exige.
+      xcode: 26.5
       cocoapods: default
     scripts:
       - name: Instalar dependencias Node
@@ -35,6 +41,17 @@ workflows:
         script: |
           rm -rf ios
           npx cap add ios --packagemanager cocoapods
+      - name: Comprobar el kit de iOS
+        # La 1.0.9 (build 26) se cerraba al abrir: kit de iOS 27 sin escenas (UIScene).
+        # Si vuelve a pasar, que falle aquí y no en la revisión de Apple.
+        script: |
+          xcodebuild -version
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "Kit de iOS: $SDK"
+          if [ "${SDK%%.*}" -ge 27 ] && ! grep -rq "UIApplicationSceneManifest" ios/App/App/Info.plist; then
+            echo "ERROR: kit de iOS $SDK sin UIScene: la app se cerraría al abrir. Fija xcode: 26.5 o sube Capacitor a 8.5+."
+            exit 1
+          fi
       - name: Habilitar gesto iOS de volver atras (swipe back)
         script: |
           # Guideline 4 de Apple: activar el gesto de deslizar desde el borde para volver.
