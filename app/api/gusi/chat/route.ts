@@ -20,6 +20,9 @@ import { respuestaOfertasMostradas, textoEnvioAutomatico, TEXTO_INFO_AU_PAIR, si
 import { detectIntent, extractJobTerm, extractAddress, extractCompanyFromContact } from "@/lib/guzzi/intents";
 import { textoNegociosLocales, propuestaPendiente, negociosElegidos } from "@/lib/guzzi/envio-local";
 import { pideSiguientePaso, respuestaSiguientePaso, cvConContenido, pistaDeCurso } from "@/lib/guzzi/siguiente-paso";
+import { cvDeUsuario, perfilParaGuzzi, textoDelCv } from "@/lib/guzzi/perfil-usuario";
+import { ofertasParaTi } from "@/lib/job-search/ofertas-para-ti";
+import { patronesDelCv, puestosDelCv } from "@/lib/job-search/puestos-del-cv";
 import { extraerCorreo, empresaDelCorreo, empresaDelTexto, puestoDelTexto, textoPropuesta, propuestaCorreoPendiente, respuestaAPropuesta, type PropuestaCorreo } from "@/lib/guzzi/envio-correo";
 import { anotarOficio, expandirPuesto, expresionesDePalabraEntera, tituloCoincide } from "@/lib/job-search/sinonimos-puesto";
 import { aliasCiudad } from "@/lib/guzzi/ciudades-pais";
@@ -151,7 +154,8 @@ function parseCVData(raw: string): CVParsed | null {
 }
 
 // `temas`: el conocimiento que toca para esta conversación (ver lib/guzzi/prompts.ts).
-function buildSystemPrompt(cvData?: string, pais?: string, auPairData?: Record<string, unknown> | null, temas = ""): string {
+// `perfil`: lo que Guzzi sabe de la persona (CV entero y su actividad, lib/guzzi/perfil-usuario).
+function buildSystemPrompt(cvData?: string, pais?: string, auPairData?: Record<string, unknown> | null, temas = "", perfil = ""): string {
   // `pais`: dónde está la persona (lo manda el chat, lib/origen/donde-estoy.ts).
   const paisInfo = pais && pais !== "ES"
     ? `\nLa persona está en ${nombreDePais(pais)}. Si no dice otro país, adapta tus consejos al mercado laboral de allí (salarios, requisitos, idioma).`
@@ -173,15 +177,16 @@ function buildSystemPrompt(cvData?: string, pais?: string, auPairData?: Record<s
     auPairContext = `\n--- PERFIL AU PAIR DEL USUARIO ---\nNombre: ${nombre}\nEdad: ${edad}\nCiudad: ${ciudad}\nIdiomas: ${idiomas}\nExperiencia con niños: ${experiencia}\nPaís preferido: ${paisDestino}\nFotos subidas: ${fotos}\nCarta Dear Family: ${auPairData.letter_text ? "✅ Creada" : "❌ Pendiente"}\n-----------------------------\n\nCuando el usuario pida "generar carta au pair" o "carta dear family", usa estos datos para personalizarla.\nCuando pida "buscar au pair" o "busco trabajo de au pair", busca ofertas de tipo au pair/nanny/niñera.\n`;
   }
 
-  if (!cvData) return PROMPT_BASE + temas + paisInfo + auPairContext;
+  const bloquePerfil = perfil ? `\n${perfil}` : "";
+  if (!cvData) return PROMPT_BASE + temas + paisInfo + bloquePerfil + auPairContext;
 
   const cv = parseCVData(cvData);
-  if (!cv || !cv.resumenTexto) return PROMPT_BASE + temas + paisInfo + auPairContext;
+  if (!cv || !cv.resumenTexto) return PROMPT_BASE + temas + paisInfo + bloquePerfil + auPairContext;
 
   return `${PROMPT_BASE}${temas}${paisInfo}
---- DATOS REALES DEL CV DEL USUARIO (usa esto en TODAS tus respuestas) ---
+${perfil || `--- DATOS REALES DEL CV DEL USUARIO (usa esto en TODAS tus respuestas) ---
 ${cv.resumenTexto}
-------------------------------------------------------------------------
+------------------------------------------------------------------------`}
 ${auPairContext}
 Cuando el usuario pregunte qué trabajo buscar - sugiérele ofertas de "${cv.ultimoPuesto || cv.sector || "su sector"}" SIEMPRE primero en "${cv.ciudad || "su zona"}" y sus alrededores (máx 30km). NUNCA sugieras Madrid o Barcelona a menos que el usuario lo pida explícitamente. Si no encuentras en su zona, DÍSELO claramente antes de ofrecer otras ciudades.
 Cuando mejores el CV - usa exactamente los datos de arriba, no los inventes.
@@ -1174,32 +1179,10 @@ async function responder(req: NextRequest): Promise<NextResponse> {
     let cvData = cvDataFromClient;
     let auPairProfile: Record<string, unknown> | null = null;
     if (userId) {
-      try {
-        const { getPool } = await import("@/lib/db");
-        const pool = getPool();
-        // 1. Buscar en user_cvs (CV subido a Guzzi)
-        const row = await pool.query(
-          "SELECT form_data FROM user_cvs WHERE user_id = $1 ORDER BY updated_at DESC LIMIT 1",
-          [userId]
-        );
-        if (row.rows[0]?.form_data) {
-          cvData = JSON.stringify(row.rows[0].form_data);
-        }
-        // 2. Si no hay en user_cvs, buscar en CV (editor de currículum Prisma)
-        if (!cvData || cvData === "{}") {
-          const cvRow = await pool.query(
-            `SELECT "formData" FROM "CV" WHERE "userId" = $1 ORDER BY "updatedAt" DESC LIMIT 1`,
-            [userId]
-          );
-          if (cvRow.rows[0]?.formData) {
-            cvData = typeof cvRow.rows[0].formData === "string"
-              ? cvRow.rows[0].formData
-              : JSON.stringify(cvRow.rows[0].formData);
-          }
-        }
-      } catch {
-        // Si falla la BD, usar el cvData del cliente como fallback
-      }
+      // El CV del editor o, si no tiene, el de la tabla antigua (lib/guzzi/perfil-usuario).
+      // Si falla la base, se queda el que manda el chat.
+      const delServidor = await cvDeUsuario(userId);
+      if (delServidor) cvData = JSON.stringify(delServidor);
 
       // Cargar perfil Au Pair desde Supabase
       try {
@@ -1222,13 +1205,16 @@ async function responder(req: NextRequest): Promise<NextResponse> {
     const cvParsed = cvData ? parseCVData(cvData) : null;
     // El CV tal cual, para recomendar cursos (lib/guzzi/siguiente-paso.ts).
     const cvObjeto = (() => { try { return cvConContenido(cvData ? JSON.parse(cvData) : null); } catch { return null; } })();
+    // El CV entero en texto (lib/guzzi/perfil-usuario): lo que la IA lee de la persona.
+    const cvCrudo = (() => { try { return cvData ? JSON.parse(cvData) as Record<string, unknown> : null; } catch { return null; } })();
+    const cvEnTexto = textoDelCv(cvCrudo);
     const groqKey = process.env.GROQ_API_KEY;
 
 
 
     // -- Modo preparación de entrevista ---------------------------------------
     if (mode === "prep_entrevista") {
-      const ctx = cvData ? `Datos del candidato:\n${cvParsed?.resumenTexto || cvData.slice(0, 400)}` : "";
+      const ctx = cvData ? `Datos del candidato:\n${cvEnTexto || cvParsed?.resumenTexto || cvData.slice(0, 400)}` : "";
       const content = `Entrevista: "${message}". ${ctx}`;
       const reply = await callGroq(PROMPT_ENTREVISTA, content, 800)
         || await callOpenAI(PROMPT_ENTREVISTA, content, 800)
@@ -1309,7 +1295,7 @@ El candidato tiene mucha experiencia.
           action: "need_empresa_puesto",
         });
       }
-      const ctx = cvData ? `Datos del candidato: ${cvParsed?.resumenTexto || cvData.slice(0, 400)}` : "";
+      const ctx = cvData ? `Datos del candidato:\n${cvEnTexto || cvParsed?.resumenTexto || cvData.slice(0, 400)}` : "";
       const content = `Empresa: ${cartaEmpresa}. Puesto: ${cartaPuesto}. ${ctx}`;
       const reply = await callGroq(PROMPT_CARTA, content, 800)
         || await callOpenAI(PROMPT_CARTA, content, 800)
@@ -1987,6 +1973,29 @@ ${cartaIA}
         }
       }
 
+      // «Búscame trabajo en Tudela» sin decir de qué (19 dic 2026): lo de su CV, todos
+      // sus puestos y no solo el último, como «Ofertas para ti» de la portada. Antes le
+      // preguntaba «¿de qué?» teniendo el CV delante. Si no hay nada, sigue como siempre.
+      if (!extractedJob && !paisPedido && ciudadBusqueda && cvCrudo && patronesDelCv(cvCrudo).length) {
+        const ciudadCorta = ciudadBusqueda.split(",")[0].replace(/\d+/g, "").trim();
+        const paraTi = await ofertasParaTi({ ...cvCrudo, ciudad: ciudadBusqueda }, ciudadBusqueda, 5).catch(() => []);
+        if (paraTi.length) {
+          const jobs = paraTi.map((o) => ({
+            id: `db-${o.id}`, titulo: o.titulo, empresa: empresaVisible(o.empresa), ubicacion: o.ubicacion || ciudadCorta,
+            salario: o.salario || "Ver en oferta", fuente: o.fuente || "BuscayCurra", url: o.url || "", match: 0,
+          }));
+          const suyos = puestosDelCv(cvCrudo).slice(0, 3).map((p) => p.toLowerCase()).join(", ");
+          return NextResponse.json({
+            // Sin la cabecera «🔍 N ofertas de X» de buildJobsText: aquí no hay un solo puesto.
+            reply: `🔍 Por lo que has hecho (**${suyos}**), esto es lo que hay ahora en **${ciudadCorta}** y alrededores:\n\n`
+              + buildJobsText(suyos, ciudadCorta, jobs).replace(/^🔍[^\n]*\n\n/, "")
+              + "\n\nSi buscas otra cosa, dime de qué y te lo miro.",
+            jobs,
+            action: "search_results",
+          });
+        }
+      }
+
       // Si el usuario menciona una ciudad pero NO un puesto, no usar el puesto del CV
       if (!puestoBusqueda) {
         return NextResponse.json({
@@ -2297,9 +2306,12 @@ ${cartaIA}
 
     // -- Chat normal con IA ---------------------------------------------------
     const anterioresDeLaPersona = history.filter((m) => m.role === "user" && m.text).slice(-3).map((m) => m.text);
+    // Lo que sabe de la persona: el CV entero y lo que hace en BuscayCurra (19 dic 2026:
+    // con cinco líneas del CV contestaba «no tengo acceso a tu currículum»).
+    const perfil = await perfilParaGuzzi(userId, cvCrudo).catch(() => null);
     const systemPrompt = buildSystemPrompt(cvData, pais, auPairProfile,
       temasParaLaConversacion(message, anterioresDeLaPersona) + (mode === "entrevista" ? PROMPT_MODO_CV : "")
-      + await contextoDelPlan(userId, accesoGuzzi));
+      + await contextoDelPlan(userId, accesoGuzzi), perfil?.texto || "");
     // El plan gratuito de Groq admite 8.000 tokens por minuto CONTANDO la
     // respuesta, y las listas de ofertas de Guzzi son largas: con los 14
     // últimos mensajes enteros no cabía. Se recortan los largos y se quitan

@@ -27,6 +27,7 @@ import { checkUserRateLimit, devolverIntento } from "@/lib/rate-limit-user";
 import { planEfectivoDeUsuario, type PlanTier } from "@/lib/plan-limits";
 import { configuracionLlamada, MINUTOS_LLAMADA, MINUTOS_SESION, TOPE_GRATIS_DIA, URL_VOZ } from "@/lib/guzzi/llamada";
 import { apartar, cabeEnCupoGratis, devolver, segundosQueQuedan } from "@/lib/guzzi/minutos-llamada";
+import { perfilParaGuzzi } from "@/lib/guzzi/perfil-usuario";
 
 export const dynamic = "force-dynamic";
 
@@ -103,7 +104,9 @@ export async function POST(req: NextRequest) {
   const id = await apartar(u.id, segundos);
   if (!id) return sinPase(NO_AHORA, 503);
   const ahora = Date.now();
-  const setup = configuracionLlamada();
+  // Guzzi conoce a quien llama: su CV y su actividad (lib/guzzi/perfil-usuario). Si falla, llama igual.
+  const perfil = await perfilParaGuzzi(u.id).catch(() => null);
+  const setup = configuracionLlamada(perfil?.texto || "", perfil?.nombre || "");
   try {
     const r = await fetch("https://generativelanguage.googleapis.com/v1beta/auth_tokens", {
       method: "POST",

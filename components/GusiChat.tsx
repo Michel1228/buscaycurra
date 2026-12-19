@@ -220,6 +220,34 @@ export default function GusiChat({ modoIncrustado }: { modoIncrustado?: boolean 
       }
     });
 
+    // LO NUEVO DESDE LA ÚLTIMA VEZ (19 dic 2026, Michel: «si ha llegado una oferta nueva,
+    // que te la mande»). Las ofertas de sus alertas que aún no ha visto: Guzzi se las
+    // enseña al abrir el chat y se marcan como leídas en la campanita para no repetirlas.
+    async function contarNovedades(cliente: typeof sb) {
+      try {
+        const { data: { session } } = await cliente.auth.getSession();
+        if (!session) return;
+        const cabecera = { Authorization: `Bearer ${session.access_token}` };
+        const r = await fetch("/api/gusi/novedades", { headers: cabecera });
+        if (!r.ok) return;
+        const d = await r.json() as { ids?: string[]; jobs?: Oferta[]; puestos?: string[] };
+        if (d.jobs?.length) {
+          const n = d.jobs.length;
+          const de = d.puestos?.length ? ` de **${d.puestos.join(", ").toLowerCase()}**` : " de lo tuyo";
+          setMensajes(prev => [...prev, {
+            role: "gusi",
+            text: `🔔 Mientras no estabas te ha${n === 1 ? "" : "n"} llegado **${n} oferta${n === 1 ? "" : "s"} nueva${n === 1 ? "" : "s"}**${de}. ¿Te mando el CV a alguna?`,
+            action: "search_results", jobs: d.jobs,
+          }]);
+        }
+        for (const id of d.ids || []) {
+          fetch("/api/notifications", {
+            method: "PATCH", headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" }, body: JSON.stringify({ notifId: id }),
+          }).catch(() => {});
+        }
+      } catch { /* sin novedades: el chat sigue igual */ }
+    }
+
     // Check inicial con retry progresivo (3 intentos, delays crecientes)
     async function checkAuth() {
       try {
@@ -252,6 +280,7 @@ export default function GusiChat({ modoIncrustado }: { modoIncrustado?: boolean 
 
 Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
           }
+          contarNovedades(sb);
         } else {
           setMensajes([{ role: "gusi", text: "¡Hola! Soy Guzzi, tu asistente de empleo de BuscayCurra.\n\n⚠️ **Primero necesitas una cuenta** para que pueda ayudarte.\n\nEs gratis y tarda 30 segundos:\n👉 **Regístrate** o **inicia sesión**" }]);
         }

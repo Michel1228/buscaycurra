@@ -8,7 +8,7 @@
 //   node pruebas/banco.mjs                tipos + sello + llamada con Google de mentira (no gasta nada)
 //   node pruebas/banco.mjs --real         … y una llamada de verdad con Google (gasta cupo gratis)
 //   node pruebas/banco.mjs --produccion   … y la clave de voz de producción (sin entrar con ninguna cuenta)
-//   node pruebas/banco.mjs --solo=llamada solo una parte (tipos, sello, llamada, ofertas, produccion)
+//   node pruebas/banco.mjs --solo=llamada solo una parte (tipos, sello, llamada, guzzi, ofertas, produccion)
 //
 // El informe (informe.md) y las capturas van a Escritorio\Pruebas BuscayCurra.
 import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
@@ -51,8 +51,9 @@ if (toca("sello")) {
   apunta("sello", "todas las comprobaciones del sello", r.status === 0 && falla === "0", `${pasa ?? "?"} bien, ${falla ?? "?"} mal${malos.length ? ": " + malos.join(" | ") : ""}`);
 }
 
-// 3. En la web de pruebas: la llamada con Guzzi y las ofertas de los servicios públicos.
-if (toca("llamada") || toca("ofertas")) {
+// 3. En la web de pruebas: la llamada con Guzzi, lo que Guzzi sabe de su usuario y las ofertas
+//    de los servicios públicos.
+if (toca("llamada") || toca("guzzi") || toca("ofertas")) {
   const { asegurarWebPruebas } = await import("./web-pruebas.mjs");
   let web = null;
   try {
@@ -63,6 +64,12 @@ if (toca("llamada") || toca("ofertas")) {
       const { probarLlamada } = await import("./llamada.mjs");
       await probarLlamada({ apunta, carpeta: CARPETA, real: REAL })
         .catch((e) => apunta("llamada", "las pruebas de la llamada se pudieron hacer", false, e.message.slice(0, 300)));
+    }
+    if (toca("guzzi")) {
+      titulo("Guzzi conoce a su usuario (CV y actividad, en el chat y en la llamada)");
+      const { probarGuzziConoce } = await import("./guzzi-conoce.mjs");
+      await probarGuzziConoce({ apunta, carpeta: CARPETA })
+        .catch((e) => apunta("guzzi", "las pruebas de Guzzi se pudieron hacer", false, e.message.slice(0, 300)));
     }
     if (toca("ofertas")) {
       titulo("Ofertas de los servicios públicos de empleo");

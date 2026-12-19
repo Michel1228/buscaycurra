@@ -30,9 +30,16 @@ export async function GET(req: NextRequest) {
     const cv = rows[0]?.form_data ?? null;
     if (!patronesDelCv(cv).length) return NextResponse.json({ estado: "sin-cv", ofertas: [], puestos: [] });
 
-    const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
-    const { data: perfil } = await sb.from("profiles").select("ciudad").eq("id", userId).maybeSingle();
-    const lista = await ofertasParaTi(cv, perfil?.ciudad, 6);
+    // ?ciudad=: en otra ciudad que la suya (Guzzi en la llamada: «búscame trabajo en Tudela»).
+    const otraCiudad = (req.nextUrl.searchParams.get("ciudad") || "").trim().slice(0, 80);
+    let lista;
+    if (otraCiudad) {
+      lista = await ofertasParaTi({ ...cv, ciudad: otraCiudad }, otraCiudad, 6);
+    } else {
+      const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+      const { data: perfil } = await sb.from("profiles").select("ciudad").eq("id", userId).maybeSingle();
+      lista = await ofertasParaTi(cv, perfil?.ciudad, 6);
+    }
 
     return NextResponse.json({
       estado: lista.length ? "ok" : "sin-ofertas",

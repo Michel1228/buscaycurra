@@ -46,6 +46,13 @@ export function cookies(s) {
   return trozos.length === 1 ? [{ name: nombre, value: valor, url: WEB }] : trozos.map((x, i) => ({ name: `${nombre}.${i}`, value: x, url: WEB }));
 }
 
+// La IA del chat en pruebas: la clave GRATUITA de Groq del fichero de credenciales (solo en
+// memoria). Sin ella Guzzi contesta con frases fijas y no se puede probar lo que sabe.
+function claveGroq() {
+  try { return readFileSync("C:/Users/miche/OneDrive/Escritorio/CREDENCIALES/todas_las_credenciales.txt", "utf-8").match(/gsk_[A-Za-z0-9]{20,}/)?.[0] || ""; }
+  catch { return ""; }
+}
+
 function claveVoz() {
   const r = spawnSync(PYTHON, ["-I", "-c", "import keyring,sys; sys.stdout.write(keyring.get_password('HUBI','hubi_google') or '')"], { encoding: "utf-8" });
   return (r.stdout || "").trim();
@@ -90,6 +97,7 @@ export async function asegurarWebPruebas(carpeta) {
     GUZZI_LLAMADA: "1",
     GUZZI_LLAMADA_PILOTO: "*",
     GEMINI_API_KEY_VOZ: clave,
+    GROQ_API_KEY: claveGroq(),
   };
   delete env.PGPORT; delete env.PGHOST;
   mkdirSync(carpeta, { recursive: true });

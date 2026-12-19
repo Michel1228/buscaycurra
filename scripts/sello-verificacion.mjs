@@ -2155,6 +2155,44 @@ test("el iPhone se compila con Xcode fijado y para si el kit de iOS 27 llega sin
   return !/^\s*xcode:\s*latest/m.test(cm) && /^\s*xcode:\s*26\.\d/m.test(cm)
     && cm.includes("Comprobar el kit de iOS") && cm.includes("UIApplicationSceneManifest");
 });
+// 19 dic 2026: en una llamada, Guzzi le dijo a Michel «no tengo acceso a tu currículum» y a
+// «búscame trabajo en Tudela» contestó «¿de qué?». A la llamada no le llegaba nada de la
+// persona y al chat, cinco líneas del CV. La prueba con la base, en pruebas/guzzi-conoce.mjs.
+test("Guzzi conoce a su usuario: el CV entero en el chat y en la llamada, sin teléfono, correo ni apellidos", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { unlinkSync } = await import("node:fs");
+  const salida = ".sello-perfil-guzzi.cjs";
+  const fallos = [];
+  try {
+    execFileSync("npx", ["esbuild", "lib/guzzi/perfil-usuario.ts", "--bundle", "--format=cjs", "--platform=node",
+      "--external:pg", `--outfile=${salida}`, "--log-level=error"], { stdio: "pipe", shell: true });
+    const m = await import(`../${salida}?${Date.now()}`);
+    const t = m.textoDelCv?.({ nombre: "Ana", apellidos: "Secreta", email: "ana@example.com", telefono: "611223344",
+      fotoUrl: "https://example.com/foto.png", ciudad: "Tudela",
+      experiencia: [{ puesto: "Camarera", empresa: "Bar Uno", fechas: "2015" }, { puesto: "Carretillera", empresa: "Almacén Dos", fechas: "2020-2023" }],
+      formacion: [{ titulo: "Carné de carretillero", centro: "Centro Tres" }], idiomas: [{ idioma: "Inglés", nivel: "B1" }] }) || "";
+    for (const x of ["Ana", "Tudela", "Camarera", "Bar Uno", "Carretillera", "Almacén Dos", "Carné de carretillero", "Inglés B1"]) {
+      if (!t.includes(x)) fallos.push(`no lleva «${x}»`);
+    }
+    for (const x of ["Secreta", "ana@example.com", "611223344", "foto.png"]) if (t.includes(x)) fallos.push(`se cuela «${x}»`);
+    if (t.indexOf("Carretillera") > t.indexOf("Camarera")) fallos.push("lo antiguo va antes que lo reciente");
+    if (m.textoDelCv?.(null) !== "") fallos.push("sin CV inventa algo");
+  } catch (e) {
+    fallos.push(`no se pudo probar: ${e.message.slice(0, 120)}`);
+  } finally {
+    try { unlinkSync(salida); } catch { /* no se llegó a crear */ }
+  }
+  const chat = leerFuente("app/api/gusi/chat/route.ts");
+  const ruta = leerFuente("app/api/gusi/llamada/route.ts");
+  const llamada = leerFuente("lib/guzzi/llamada.ts");
+  if (!chat.includes("perfilParaGuzzi(userId, cvCrudo)") || !chat.includes("perfil?.texto")) fallos.push("el chat no lleva el perfil");
+  if (!chat.includes("ofertasParaTi({ ...cvCrudo, ciudad: ciudadBusqueda }")) fallos.push("«búscame trabajo en X» no busca por el CV");
+  if (!ruta.includes("configuracionLlamada(perfil?.texto")) fallos.push("la llamada no lleva el perfil");
+  if (/required:\s*\["puesto"\]/.test(llamada) || !llamada.includes("if (!puesto) return porSuCv(ciudad)")) fallos.push("la llamada no busca sin puesto");
+  if (leerFuente("lib/guzzi/perfil-usuario.ts").includes('"formData"')) fallos.push("vuelve a pedir la columna formData, que no existe");
+  if (fallos.length) console.log("   ", fallos.join(" | "));
+  return fallos.length === 0;
+});
 // Michel: «el permiso yo se lo he dado» y la llamada no tenía micrófono en la app de
 // Android. Capacitor pide RECORD_AUDIO y MODIFY_AUDIO_SETTINGS a la vez y solo concede
 // si salen los dos: sin declarar el segundo, Android lo deniega sin preguntar (18 dic 2026).
@@ -3368,6 +3406,7 @@ const RUTAS_SIN_CORREO_VERIFICADO = {
     "empresas/oferta-guzzi GET", // solo dice si le sale el redactor de ofertas del piloto; redactar (POST) sí lo exige (17 dic 2026)
     "empresas/voz/sesion GET", // solo dice si le sale hablar con Guzzi; el pase (POST) sí lo exige (17 dic 2026)
     "gusi/llamada GET", // solo dice si le sale llamar a Guzzi y cuántos minutos le quedan; el pase (POST) sí lo exige (18 dic 2026)
+    "gusi/novedades GET", // las ofertas de sus alertas que aún no ha visto, para que Guzzi se las enseñe; marcarlas (PATCH notifications) va aparte (19 dic 2026)
     "cv-sender/envio GET", // ver uno de sus envíos, con la carta y el CV (21 nov 2026)
     "dashboard GET", "empresas/zona GET", "empresas/zona POST", "entrevistas/empresa GET", "entrevistas/sector GET", "ett/search POST",
     "gusi/conversations/[id] GET", "gusi/conversations GET", "gusi/cv GET",

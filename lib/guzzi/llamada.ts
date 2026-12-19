@@ -11,7 +11,12 @@
  * - Minutos al mes por plan: MINUTOS_LLAMADA. El gratis tiene una llamada de prueba;
  *   cuando la gasta, le salen las ventajas de Esencial.
  * - Una herramienta: buscar_ofertas, que se hace en el navegador con la búsqueda
- *   de la app. Al modelo no le llega ningún dato de la persona: solo lo que ella dice.
+ *   de la app. Sin puesto, busca por su CV (/api/ofertas/para-ti).
+ * - Guzzi CONOCE a la persona (19 dic 2026). Antes al modelo no le llegaba nada de ella
+ *   y a Michel le contestó «no tengo acceso a tu currículum». Ahora el pase lleva su CV
+ *   y su actividad (lib/guzzi/perfil-usuario), sin teléfono, correo ni apellidos. Con
+ *   personas de verdad, la clave de voz tiene que ser de pago (la gratuita deja a Google
+ *   usar lo que se habla): hoy la llamada solo está encendida para los admins.
  */
 
 import { configuracionVoz, MINUTOS_SESION, URL_VOZ } from "@/lib/empresas/voz";
@@ -46,7 +51,7 @@ Cómo hablas:
 
 Qué haces:
 1. Ayudas a buscar trabajo: qué puesto, dónde, cómo mejorar el CV, cómo preparar una entrevista y por dónde moverse.
-2. Si quiere ver ofertas, llama a buscar_ofertas con el puesto y la ciudad que ha dicho. Lee como mucho tres: puesto, empresa y ciudad, y el sueldo solo si viene. Dile que se las dejas en el chat para verlas y mandar el CV.
+2. Si quiere ver ofertas, llama a buscar_ofertas con el puesto y la ciudad que ha dicho. Si no dice de qué, no le preguntes: deja el puesto vacío y se busca por lo de su CV. Lee como mucho tres: puesto, empresa y ciudad, y el sueldo solo si viene. Dile que se las dejas en el chat para verlas y mandar el CV.
 3. Si buscar_ofertas no trae nada, dilo y propón otra ciudad cercana o un puesto parecido.
 4. No inventes ofertas, empresas, sueldos ni datos. Si no lo sabes, dilo.
 5. En la llamada no mandas CVs ni haces nada en su cuenta: eso se hace en la app, y se lo dices.
@@ -62,18 +67,23 @@ export const HERRAMIENTA_BUSCAR = {
   parameters: {
     type: "OBJECT",
     properties: {
-      puesto: { type: "STRING", description: "El puesto o una palabra clave, por ejemplo «camarero»." },
+      puesto: { type: "STRING", description: "El puesto o una palabra clave, por ejemplo «camarero». Vacío si no ha dicho de qué: entonces se busca por los puestos de su CV." },
       ciudad: { type: "STRING", description: "Ciudad o provincia. Vacío si le da igual." },
     },
-    required: ["puesto"],
   },
 };
 
-/** La de la voz de empresas (modelo, voz, escucha), con las instrucciones y la herramienta de la llamada. */
-export function configuracionLlamada() {
+/**
+ * La de la voz de empresas (modelo, voz, escucha), con las instrucciones y la herramienta de
+ * la llamada. `perfil`: lo que sabe de la persona (lib/guzzi/perfil-usuario); `nombre`, para saludarle.
+ */
+export function configuracionLlamada(perfil = "", nombre = "") {
+  const saludo = nombre
+    ? `\n\nSe llama ${nombre}: salúdale por su nombre, por ejemplo «¡Hola, ${nombre}! Soy Guzzi. ¿Qué trabajo buscamos hoy?».`
+    : "";
   return {
     ...configuracionVoz(),
-    systemInstruction: { parts: [{ text: INSTRUCCIONES_LLAMADA }] },
+    systemInstruction: { parts: [{ text: INSTRUCCIONES_LLAMADA + saludo + (perfil ? `\n\n${perfil}` : "") }] },
     tools: [{ functionDeclarations: [HERRAMIENTA_BUSCAR] }],
   };
 }
@@ -88,7 +98,7 @@ export async function buscarOfertas(args: unknown): Promise<{ ofertas: OfertaLla
   const a = (args && typeof args === "object" ? args : {}) as { puesto?: unknown; ciudad?: unknown };
   const puesto = String(a.puesto ?? "").trim().slice(0, 80);
   const ciudad = String(a.ciudad ?? "").trim().slice(0, 80);
-  if (!puesto) return { ofertas: [], respuesta: { error: "Falta el puesto: pregúntaselo." } };
+  if (!puesto) return porSuCv(ciudad);
   const p = new URLSearchParams({ keyword: puesto, limit: "5" });
   if (ciudad) p.set("location", ciudad);
   const r = await fetch(`/api/jobs/search?${p}`, { signal: AbortSignal.timeout(20000) });
@@ -101,6 +111,23 @@ export async function buscarOfertas(args: unknown): Promise<{ ofertas: OfertaLla
       // El sueldo, solo si es creíble (los imposibles de Adzuna no se leen).
       ofertas: ofertas.map((o) => ({ puesto: o.titulo, empresa: o.empresa, ciudad: o.ubicacion, sueldo: sueldoCreible(o.salario) || "" })),
       ...(d.error ? { aviso: d.error } : {}),
+    },
+  };
+}
+
+/** Sin puesto: las ofertas de lo suyo según el CV (las de «Ofertas para ti»), en la ciudad que diga o en la suya. */
+async function porSuCv(ciudad: string): Promise<{ ofertas: OfertaLlamada[]; respuesta: Record<string, unknown> }> {
+  const r = await fetch(`/api/ofertas/para-ti${ciudad ? `?ciudad=${encodeURIComponent(ciudad)}` : ""}`, { signal: AbortSignal.timeout(20000) });
+  const d = await r.json().catch(() => ({})) as { estado?: string; puestos?: string[]; ofertas?: Array<Omit<OfertaLlamada, "match">> };
+  if (d.estado === "sin-cv") return { ofertas: [], respuesta: { error: "No tiene CV en BuscayCurra: pregúntale de qué quiere trabajar y dile que puede subir el CV en la app." } };
+  const ofertas: OfertaLlamada[] = (d.ofertas || []).slice(0, 5).map((o) => ({ ...o, match: 0 }));
+  return {
+    ofertas,
+    respuesta: {
+      buscado: `lo de su CV: ${(d.puestos || []).join(", ")}`,
+      total: ofertas.length,
+      ofertas: ofertas.map((o) => ({ puesto: o.titulo, empresa: o.empresa, ciudad: o.ubicacion, sueldo: sueldoCreible(o.salario) || "" })),
+      ...(ofertas.length ? {} : { aviso: "Ahora no hay ofertas de lo suyo en esa zona: propón otra ciudad cercana o un puesto parecido." }),
     },
   };
 }
