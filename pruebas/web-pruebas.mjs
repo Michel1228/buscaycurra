@@ -7,6 +7,7 @@
 // - Si ya hay una web en el 3100 con la llamada encendida, se usa esa.
 import { readFileSync, createWriteStream, mkdirSync } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import path from "node:path";
 
 export const WEB = "http://localhost:3100";
@@ -58,17 +59,19 @@ async function llamadaEncendida(s) {
 }
 
 /**
- * Deja la web de pruebas lista. Devuelve { parar }: para la web solo si la ha arrancado ella.
- * `carpeta` es donde va su registro (web-pruebas.log).
+ * Deja la web de pruebas lista. Devuelve { parar, secreto }: para la web solo si la ha arrancado
+ * ella. `secreto` es su ADMIN_SECRET (nuevo en cada arranque, para las rutas de sincronización);
+ * si la web ya estaba abierta no se sabe y va vacío. `carpeta` es donde va su registro.
  */
 export async function asegurarWebPruebas(carpeta) {
   const s = await sesion("cand-esencial@example.com");
   const ya = await llamadaEncendida(s);
-  if (ya === true) return { parar: () => {}, nueva: false };
+  if (ya === true) return { parar: () => {}, nueva: false, secreto: "" };
   if (ya === false) throw new Error("Ya hay una web en el 3100 pero sin la llamada encendida. Ciérrala y vuelve a probar.");
 
   const clave = claveVoz();
   if (!clave) throw new Error("No encuentro la clave de voz de HUBI en el almacén de Windows (HUBI / hubi_google).");
+  const secreto = randomBytes(16).toString("hex");
   const env = {
     ...process.env,
     NEXT_PUBLIC_SUPABASE_URL: SB,
@@ -83,6 +86,7 @@ export async function asegurarWebPruebas(carpeta) {
     ADMIN_EMAILS: "admin-pruebas@example.com",
     NEXT_PUBLIC_ADMIN_EMAIL: "admin-pruebas@example.com",
     BYC_ENTORNO: "pruebas",
+    ADMIN_SECRET: secreto,
     GUZZI_LLAMADA: "1",
     GUZZI_LLAMADA_PILOTO: "*",
     GEMINI_API_KEY_VOZ: clave,
@@ -98,7 +102,7 @@ export async function asegurarWebPruebas(carpeta) {
   while (Date.now() < limite) {
     await new Promise((ok) => setTimeout(ok, 3000));
     if (p.exitCode !== null) throw new Error(`La web de pruebas no arranca (mira ${path.join(carpeta, "web-pruebas.log")})`);
-    if (await llamadaEncendida(s)) return { parar, nueva: true };
+    if (await llamadaEncendida(s)) return { parar, nueva: true, secreto };
   }
   parar();
   throw new Error("La web de pruebas no ha arrancado en 5 minutos.");

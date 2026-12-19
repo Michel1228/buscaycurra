@@ -47,8 +47,9 @@
 # contenedor no existe o esta parado lo levanta, y avisa por correo al caer y al volver.
 */5 * * * * /usr/bin/flock -n /tmp/vigilante-app.lock bash /root/vigilante-app.sh >> /root/vigilante-app.log 2>&1
 # Ofertas de los servicios publicos de empleo (scripts/vps/sync-ofertas-publicas.sh):
-# Lanbide, SEF Murcia, Feina Activa y ECYL. A las 07:15 y 15:15 UTC: las ofertas publicas cierran plazo pronto.
-15 7,15 * * * /usr/bin/flock -n /tmp/ofertas-publicas.lock bash /root/sync-ofertas-publicas.sh >> /root/sync-ofertas-publicas.log 2>&1
+# Lanbide, SEF Murcia, Feina Activa y ECYL. A las 11:20 y 16:20 UTC (antes 07:15: chocaba con
+# sync-fuentes-recuperadas y el 19 dic la base cortó Feina Activa a medias).
+20 11,16 * * * /usr/bin/flock -n /tmp/ofertas-publicas.lock bash /root/sync-ofertas-publicas.sh >> /root/sync-ofertas-publicas.log 2>&1
 40 */3 * * * /usr/bin/flock -n /tmp/sugerencias-cv.lock bash /root/sugerencias-cursos-cv.sh >> /root/sugerencias-cursos-cv.log 2>&1
 # Caducidad de carnes: lunes a viernes; la web solo avisa entre las 10 y las 12 de Madrid.
 30 8,9 * * 1-5 /usr/bin/flock -n /tmp/avisos-carnes.lock bash /root/avisos-carnes.sh >> /root/avisos-carnes.log 2>&1

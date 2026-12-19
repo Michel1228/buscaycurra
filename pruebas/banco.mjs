@@ -8,7 +8,7 @@
 //   node pruebas/banco.mjs                tipos + sello + llamada con Google de mentira (no gasta nada)
 //   node pruebas/banco.mjs --real         … y una llamada de verdad con Google (gasta cupo gratis)
 //   node pruebas/banco.mjs --produccion   … y la clave de voz de producción (sin entrar con ninguna cuenta)
-//   node pruebas/banco.mjs --solo=llamada solo una parte (tipos, sello, llamada, produccion)
+//   node pruebas/banco.mjs --solo=llamada solo una parte (tipos, sello, llamada, ofertas, produccion)
 //
 // El informe (informe.md) y las capturas van a Escritorio\Pruebas BuscayCurra.
 import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
@@ -51,18 +51,27 @@ if (toca("sello")) {
   apunta("sello", "todas las comprobaciones del sello", r.status === 0 && falla === "0", `${pasa ?? "?"} bien, ${falla ?? "?"} mal${malos.length ? ": " + malos.join(" | ") : ""}`);
 }
 
-// 3. La llamada con Guzzi, en la web de pruebas.
-if (toca("llamada")) {
-  titulo(`Llamada con Guzzi${REAL ? " (simulada y REAL)" : " (simulada)"}`);
+// 3. En la web de pruebas: la llamada con Guzzi y las ofertas de los servicios públicos.
+if (toca("llamada") || toca("ofertas")) {
   const { asegurarWebPruebas } = await import("./web-pruebas.mjs");
-  const { probarLlamada } = await import("./llamada.mjs");
   let web = null;
   try {
-    console.log("  … arrancando la web de pruebas (la primera vez tarda un par de minutos)");
+    console.log("\n  … arrancando la web de pruebas (la primera vez tarda un par de minutos)");
     web = await asegurarWebPruebas(CARPETA);
-    await probarLlamada({ apunta, carpeta: CARPETA, real: REAL });
+    if (toca("llamada")) {
+      titulo(`Llamada con Guzzi${REAL ? " (simulada y REAL)" : " (simulada)"}`);
+      const { probarLlamada } = await import("./llamada.mjs");
+      await probarLlamada({ apunta, carpeta: CARPETA, real: REAL })
+        .catch((e) => apunta("llamada", "las pruebas de la llamada se pudieron hacer", false, e.message.slice(0, 300)));
+    }
+    if (toca("ofertas")) {
+      titulo("Ofertas de los servicios públicos de empleo");
+      const { probarOfertasPublicas } = await import("./ofertas-publicas.mjs");
+      await probarOfertasPublicas({ apunta, secreto: web.secreto })
+        .catch((e) => apunta("ofertas", "las pruebas de las ofertas se pudieron hacer", false, e.message.slice(0, 300)));
+    }
   } catch (e) {
-    apunta("llamada", "las pruebas de la llamada se pudieron hacer", false, e.message.slice(0, 300));
+    apunta("web", "la web de pruebas arranca", false, e.message.slice(0, 300));
   } finally {
     web?.parar();
   }

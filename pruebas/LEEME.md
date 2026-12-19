@@ -21,6 +21,7 @@ El informe se guarda en `Escritorio\Pruebas BuscayCurra\informe.md`, junto con l
 | sello | Las comprobaciones de los arreglos de siempre (`scripts/sello-verificacion.mjs`). |
 | llamada | Llamar a Guzzi como en la app de Android 1.0.9 y en el navegador: se abre la pantalla, Guzzi habla, te oye, busca ofertas en la base, se cuelga y queda en el chat. Y cuando algo falla (Google sin cupo, corte, el servidor no da pase, micrófono sin permiso, app vieja), que el chat diga por qué en vez de colgarse sin más. |
 | llamada real | Con `--real`: la misma llamada con Google de verdad y una voz sintética en español. |
+| ofertas | Que Lanbide se sincroniza entera y que, si la base corta el guardado de una oferta (lo que pasó con Feina Activa el 19 dic), se reintenta y no se queda ninguna atrás. |
 | produccion | Con `--produccion`: que la clave de voz del servidor tenga cupo hoy. No entra con ninguna cuenta. |
 
 ## Dónde corre

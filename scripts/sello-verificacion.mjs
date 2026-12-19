@@ -7266,7 +7266,9 @@ test("las ofertas públicas entran sin empresa inventada ni correo, y solo se re
     // 19 dic 2026: la empresa ya no va escrita a mano como '' porque Feina Activa
     // sí la dice; las fuentes que no la dicen siguen guardándola vacía.
     const sinEmpresaNiCorreo = /VALUES \(\$1, \$2, \$12,/.test(insert) && src.includes('(o.empresa ?? "")') && !insert.includes("contactEmail");
-    const retiradaSegura = /if \(ofertas\.length < FUENTES\[fuente\]\.minimo\)[\s\S]{0,200}retiradaOmitida: true/.test(src);
+    // 19 dic 2026: tampoco se retira nada si alguna oferta no se pudo guardar (base cortada).
+    const retiradaSegura = /if \(ofertas\.length < FUENTES\[fuente\]\.minimo \|\| fallidas > 0\)[\s\S]{0,200}retiradaOmitida: true/.test(src)
+      && src.includes('REINTENTABLES = new Set(["57014"');
     const emails = leerFuente("scripts/vps/extract-emails-fast.sh");
     const cron = /^[^#].*sync-ofertas-publicas\.sh/m.test(leerFuente("scripts/vps/crontab.txt"));
     if (!lectores) console.log("     ↳ los lectores no dan lo esperado");

@@ -294,14 +294,35 @@ export async function descargarOfertas(fuente: FuenteOfertas): Promise<OfertaPub
 /** Días que se da por viva una oferta sin fecha de fin, si deja de sincronizarse. */
 const VIDA_SIN_PLAZO_DIAS = 30;
 
+/**
+ * La base corta cada orden a los 15 s (lib/db.ts). El 19 dic a las 07:15 UTC, con otra
+ * sincronización a la vez, una oferta de Feina Activa se pasó y se paró todo: 3.206 se
+ * quedaron sin actualizar. Si la cortan (57014), o por un bloqueo (40P01, 55P03), se
+ * reintenta con pausa; si aun así no entra, se sigue con las demás.
+ */
+const REINTENTABLES = new Set(["57014", "40P01", "55P03"]);
+async function conReintentos<T>(hacer: () => Promise<T>, veces = 3): Promise<T> {
+  for (let i = 1; ; i++) {
+    try { return await hacer(); } catch (e) {
+      if (i >= veces || !REINTENTABLES.has((e as { code?: string }).code ?? "")) throw e;
+      await new Promise((ok) => setTimeout(ok, 5000 * i));
+    }
+  }
+}
+/** Si la base va tan mal que fallan más que estas, se para (y lo dice). */
+const MAX_SIN_GUARDAR = 50;
+
 export async function guardarOfertas(fuente: FuenteOfertas, ofertas: OfertaPublica[], inicio: Date): Promise<{
-  guardadas: number; nuevas: number; retiradas: number; retiradaOmitida: boolean;
+  guardadas: number; nuevas: number; retiradas: number; retiradaOmitida: boolean; fallidas: number;
 }> {
   const pool = getPool();
   let nuevas = 0;
+  let fallidas = 0;
   for (const o of ofertas) {
     const caduca = o.caduca ?? new Date(inicio.getTime() + VIDA_SIN_PLAZO_DIAS * 86400000);
-    const { rows } = await pool.query<{ es_nueva: boolean }>(
+    let rows: { es_nueva: boolean }[];
+    try {
+      ({ rows } = await conReintentos(() => pool.query<{ es_nueva: boolean }>(
       `INSERT INTO "JobListing" (id, title, company, description, sector, city, province, "sourceUrl", "sourceName",
                                  "isActive", "scrapedAt", "createdAt", "updatedAt", "expiresAt", country, categoria, salary)
        VALUES ($1, $2, $12, $3, 'OTRO'::"JobSector", $4, $5, $6, $7, true, $8::timestamptz,
@@ -314,18 +335,26 @@ export async function guardarOfertas(fuente: FuenteOfertas, ofertas: OfertaPubli
        RETURNING (xmax = 0) AS es_nueva`,
       [o.id, o.titulo, o.descripcion.slice(0, 8000), o.ciudad, o.provincia, o.url, o.sourceName, inicio,
        o.publicada, caduca, detectCategoria(o.titulo), (o.empresa ?? "").slice(0, 200), o.salario ?? null]
-    );
+      )));
+    } catch (e) {
+      fallidas++;
+      if (fallidas === 1) console.error(`[ofertas-publicas] ${fuente}: no se guardó ${o.id}:`, (e as Error).message);
+      if (fallidas > MAX_SIN_GUARDAR) throw new Error(`${fuente}: más de ${MAX_SIN_GUARDAR} ofertas sin guardar (${(e as Error).message})`);
+      continue;
+    }
     if (rows[0]?.es_nueva) nuevas++;
   }
+  const guardadas = ofertas.length - fallidas;
 
-  // Solo se retira lo que ya no publica una fuente que ha respondido entera.
-  if (ofertas.length < FUENTES[fuente].minimo) {
-    return { guardadas: ofertas.length, nuevas, retiradas: 0, retiradaOmitida: true };
+  // Solo se retira lo que ya no publica una fuente que ha respondido entera, y si se han
+  // guardado todas: una que no entró no se ha refrescado y se retiraría sin motivo.
+  if (ofertas.length < FUENTES[fuente].minimo || fallidas > 0) {
+    return { guardadas, nuevas, retiradas: 0, retiradaOmitida: true, fallidas };
   }
-  const { rowCount } = await pool.query(
+  const { rowCount } = await conReintentos(() => pool.query(
     `UPDATE "JobListing" SET "isActive" = false, "updatedAt" = NOW()
       WHERE "sourceName" = $1 AND "isActive" AND "scrapedAt" < $2::timestamptz`,
     [FUENTES[fuente].sourceName, inicio]
-  );
-  return { guardadas: ofertas.length, nuevas, retiradas: rowCount ?? 0, retiradaOmitida: false };
+  ));
+  return { guardadas, nuevas, retiradas: rowCount ?? 0, retiradaOmitida: false, fallidas };
 }
