@@ -54,6 +54,14 @@ test('solo acepta buzones de contacto permitidos y rechaza el correo comercial d
   assert.equal(crawler.elegirCorreo(['info@kpmg.es'], 'kpmg.es', 'es'), 'info@kpmg.es');
   assert.equal(crawler.elegirCorreo(['hr@empresa.com'], 'empresa.com', 'es'), 'hr@empresa.com');
   assert.equal(crawler.elegirCorreo(['christian@empresa.es'], 'empresa.es', 'es'), null);
+  // Correos de personas que empiezan como una raíz corta.
+  assert.equal(crawler.elegirCorreo(['hrodriguez@empresa.es'], 'empresa.es', 'es'), null);
+  assert.equal(crawler.elegirCorreo(['cvazquez@empresa.es'], 'empresa.es', 'es'), null);
+  assert.equal(crawler.elegirCorreo(['informatica@empresa.es'], 'empresa.es', 'es'), null);
+  // Variantes legítimas.
+  assert.equal(crawler.elegirCorreo(['rrhh.madrid@empresa.es'], 'empresa.es', 'es'), 'rrhh.madrid@empresa.es');
+  assert.equal(crawler.elegirCorreo(['recursos.humanos@empresa.es'], 'empresa.es', 'es'), 'recursos.humanos@empresa.es');
+  assert.equal(crawler.elegirCorreo(['info2@empresa.es'], 'empresa.es', 'es'), 'info2@empresa.es');
 });
 
 test('descarta correos de ejemplo como name@capgemini.com', () => {

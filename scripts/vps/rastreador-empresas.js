@@ -320,9 +320,15 @@ function correoNombraOtroPais(local, country) {
   });
 }
 
+// La raíz tiene que ser una palabra entera: la primera de la parte local
+// (rrhh.madrid, empleo-bcn, info2) o la parte local entera sin separadores
+// (recursos.humanos). Con «empieza por», hrodriguez@ y cvazquez@ (correos de
+// personas) pasaban por «hr» y «cv» (revisión del 20 dic 2026).
 function raizPermitida(local) {
-  const compact = normalizar(local).replace(/[^a-z]/g, '');
-  return RAICES_CORREO_PERMITIDAS.some((root) => compact.startsWith(root));
+  const normalized = normalizar(local);
+  const primera = normalized.split(/[^a-z]+/).filter(Boolean)[0] || '';
+  const compact = normalized.replace(/[^a-z]/g, '');
+  return RAICES_CORREO_PERMITIDAS.some((root) => primera === root || compact === root);
 }
 
 function correoProhibido(email) {
