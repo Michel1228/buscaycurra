@@ -23,7 +23,7 @@
 # Correo de las ofertas recien entradas (scripts/vps/correos-nuevas.sh): el del texto y el de su empresa, cada 10 min.
 */10 * * * * /usr/bin/flock -n /tmp/correos-nuevas.lock bash /root/correos-nuevas.sh >> /root/correos-nuevas.log 2>&1
 # Rastreador de webs y correos de empresas (20 dic 2026); no instalar en servidor sin revisar el modo --prueba.
-*/15 * * * * /usr/bin/flock -n /tmp/rastreador-empresas.lock nice -n 19 node /root/rastreador-empresas.js 25 >> /root/rastreador-empresas.log 2>&1
+*/30 * * * * /usr/bin/flock -n /tmp/rastreador-empresas.lock nice -n 19 node /root/rastreador-empresas.js 50 >> /root/rastreador-empresas.log 2>&1
 30 5 * * * /usr/bin/flock -n /tmp/limpiar-caducadas.lock nice -n 19 /root/limpiar-caducadas.sh >> /root/limpiar-caducadas.log 2>&1
 # Centinela: 12 comprobaciones contra los datos reales; correo si cambia el resultado (scripts/vps/centinela.sh)
 30 7 * * * /usr/bin/flock -n /tmp/centinela.lock bash /root/centinela.sh >> /root/centinela.log 2>&1

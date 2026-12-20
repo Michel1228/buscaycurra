@@ -10,7 +10,9 @@ const MAX_HTTP_POR_EMPRESA = 12;
 const MAX_PAGINAS = 8;
 const MAX_BYTES = 300 * 1024;
 const MAX_REDIRECTS = 3;
-const MAX_DURACION_MS = 9 * 60 * 1000;
+const MAX_DURACION_MS = 20 * 60 * 1000;
+const TIMEOUT_SELECCION_MS = 180 * 1000;
+const TIMEOUT_GUARDADO_MS = 30 * 1000;
 const SUFIJOS = /\b(GmbH|AG|SE|KG|OHG|e\.G\.|eG|GbR|UG|LLC|Inc\.?|Ltd\.?|Limited|Corp\.?|Corporation|PLC|LLP|S\.L\.U\.?|S\.L\.?|S\.A\.?|SA|SLU?|AB|AS|ApS|Oy|s\.r\.o\.?|B\.V\.?|BV|NV|S\.A\.S\.?|SAS|S\.p\.A\.?|SpA|A\/S|K\/S|I\/S|Pty|Sdn|Co\.?|Company|LDA|e\.V\.?|eV)\b/gi;
 const GENERIC_BASES = new Set([
   'the', 'a', 'an', 'and', 'of', 'in', 'on', 'to', 'en', 'de', 'la', 'el', 'ver',
@@ -325,23 +327,45 @@ function verificarWeb(html, domain, company, country, source, needsCountryCheck 
 function wikidataCoincide(searchJson, entitiesJson, company) {
   const expected = nombreNormalizado(company);
   const matches = [];
+  const propiedadesOrganizacion = [
+    'P452', 'P1128', 'P159', 'P749', 'P1454', 'P414', 'P112', 'P169', 'P355', 'P127',
+  ];
+  const tiposOrganizacion = new Set([
+    'Q4830453', 'Q6881511', 'Q783794', 'Q891723', 'Q43229', 'Q16917',
+    'Q3918', 'Q327333', 'Q2659904', 'Q163740', 'Q1664720', 'Q2085381',
+  ]);
+  const tieneClaims = (claims, propiedad) => Array.isArray(claims?.[propiedad]) && claims[propiedad].length > 0;
+  const valorClaims = (claims, propiedad) => (claims?.[propiedad] || [])
+    .map((claim) => claim.mainsnak?.datavalue?.value?.id)
+    .filter(Boolean);
   for (const result of searchJson?.search || []) {
     const entity = entitiesJson?.entities?.[result.id];
     if (!entity) continue;
+    const claims = entity.claims || {};
+    if (tieneClaims(claims, 'P1082')) continue;
+    const tipos = valorClaims(claims, 'P31');
+    if (tipos.includes('Q5')) continue;
+    const esOrganizacion = propiedadesOrganizacion.some((property) => tieneClaims(claims, property)) ||
+      tipos.some((type) => tiposOrganizacion.has(type));
+    if (!esOrganizacion) continue;
     const names = [
       ...Object.values(entity.labels || {}).map((item) => item.value),
       ...Object.values(entity.aliases || {}).flatMap((items) => items.map((item) => item.value)),
     ];
     if (names.some((name) => nombreNormalizado(name) === expected)) {
-      const urls = entity.claims?.P856 || [];
+      const urls = claims.P856 || [];
       const website = urls.map((claim) => claim.mainsnak?.datavalue?.value)
         .find((value) => typeof value === 'string' && /^https?:\/\//i.test(value));
       if (!website) continue;
-      const countryId = entity.claims?.P17?.[0]?.mainsnak?.datavalue?.value?.id || '';
+      const countryId = claims.P17?.[0]?.mainsnak?.datavalue?.value?.id || '';
       matches.push({ website, country: WIKIDATA_PAIS[countryId] || null, countryId });
     }
   }
-  return matches;
+  const distinctWebsites = new Set(matches.map((match) => {
+    try { return new URL(match.website).hostname.toLowerCase().replace(/^www\./, ''); }
+    catch { return match.website.toLowerCase(); }
+  }));
+  return distinctWebsites.size > 1 ? [] : matches;
 }
 
 function needsCountryCheck(wikidataCountry, offerCountry) {
@@ -569,6 +593,9 @@ async function buscarCorreo(site, company, country, client, state, credibilityFn
 }
 
 async function rastrearEmpresa(company, country, options = {}) {
+  if (typeof options.credibilityFn !== 'function') {
+    throw new Error('Se requiere correoCreibleParaOferta para validar el correo antes de guardarlo');
+  }
   const started = (options.clock || Date.now)();
   const state = { httpCount: 0, deadline: options.deadline || started + MAX_DURACION_MS };
   const client = options.client || crearClienteHttp(options);
@@ -596,8 +623,9 @@ async function rastrearEmpresa(company, country, options = {}) {
     if (!site) {
       return { resultado: rejected ? 'web_no_es_suya' : 'sin_web', fuente: null, dominio: null, email: null, rechazadas: rejected, peticiones: state.httpCount };
     }
-    const credibilityFn = options.credibilityFn || (() => true);
-    const { email, rejected: emailRejected } = await buscarCorreo(site, company, country, client, state, credibilityFn);
+    const { email, rejected: emailRejected } = await buscarCorreo(
+      site, company, country, client, state, options.credibilityFn,
+    );
     return {
       resultado: email ? 'correo' : 'sin_correo', fuente: source, dominio: site.domain,
       email, rechazadas: rejected + emailRejected, peticiones: state.httpCount,
@@ -622,10 +650,10 @@ function sqlSeleccionEmpresas() {
         AND j.country IS NOT NULL AND trim(j.country) <> ''
         AND j."isActive" = true
         AND (j."expiresAt" > now() OR j."expiresAt" IS NULL)
-        AND j."createdAt" >= now() - interval '7 days'
+        AND j."createdAt" >= now() - interval '3 days'
         AND COALESCE(j."contactEmail", '') = ''
         AND lower(trim(j.company)) NOT IN (${placeholders})
-        AND regexp_replace(regexp_replace(lower(translate(trim(j.company), 'áéíóúüñ', 'aeiouun')), '[.]com([.]br)?$', ''), '[^a-z0-9]+', '', 'g')
+        AND regexp_replace(regexp_replace(translate(lower(trim(j.company)), 'áéíóúüñ', 'aeiouun'), '[.]com([.]br)?$', ''), '[^a-z0-9]+', '', 'g')
             NOT IN (${portalNames})
         AND regexp_replace(lower(trim(j.company)), '[^a-z0-9]+', ' ', 'g') !~ '(^banen( |$)| banen$)'
         AND NOT EXISTS (
@@ -688,29 +716,32 @@ function sqlGuardarIntento() {
   `;
 }
 
-function psql(sql, variables = {}, deadline = Date.now() + 10000) {
+function psql(sql, variables = {}, timeoutMs = TIMEOUT_GUARDADO_MS, run = execFileSync) {
   const args = ['exec', '-i', 'buscaycurra-db', 'psql', '-U', 'buscaycurra', '-d', 'buscaycurra',
-    '-v', 'ON_ERROR_STOP=1'];
+    '-tA', '-v', 'ON_ERROR_STOP=1'];
   for (const [key, value] of Object.entries(variables)) args.push('-v', `${key}=${value ?? ''}`);
-  args.push('-c', sql);
-  return execFileSync('docker', args, {
-    encoding: 'utf8', timeout: Math.max(1, Math.min(10000, deadline - Date.now())),
-    stdio: ['ignore', 'pipe', 'pipe'],
+  return run('docker', args, {
+    input: sql, encoding: 'utf8', timeout: timeoutMs,
+    stdio: ['pipe', 'pipe', 'pipe'],
   });
 }
 
 function argumentoLimite(args) {
-  const raw = /^\d+$/.test(args[0] || '') ? Number(args[0]) : 25;
-  return Number.isSafeInteger(raw) && raw > 0 ? raw : 25;
+  const raw = /^\d+$/.test(args[0] || '') ? Number(args[0]) : 50;
+  return Number.isSafeInteger(raw) && raw > 0 ? raw : 50;
 }
 
 async function ejecutar(args = process.argv.slice(2), dependencies = {}) {
   const prueba = args.includes('--prueba');
   const limit = argumentoLimite(args);
+  const runPsql = dependencies.psql || psql;
+  const rastrear = dependencies.rastrearEmpresa || rastrearEmpresa;
   const start = Date.now();
   const deadline = start + MAX_DURACION_MS;
-  if (dependencies.createTable !== false) psql(crearTablaSql(), {}, deadline);
-  const output = psql(sqlSeleccionEmpresas(), { limite: limit }, deadline);
+  if (dependencies.createTable !== false) runPsql(crearTablaSql(), {}, TIMEOUT_GUARDADO_MS);
+  const selectionStart = Date.now();
+  const output = runPsql(sqlSeleccionEmpresas(), { limite: limit }, TIMEOUT_SELECCION_MS);
+  console.log(`Selección de empresas: ${((Date.now() - selectionStart) / 1000).toFixed(1)}s`);
   const companies = JSON.parse(output.trim() || '[]');
   const client = dependencies.client || crearClienteHttp(dependencies);
   const queue = companies.filter((item) =>
@@ -722,7 +753,7 @@ async function ejecutar(args = process.argv.slice(2), dependencies = {}) {
       const item = queue[next++];
       const begin = Date.now();
       const credibilityFn = dependencies.credibilityFn || cargarComprobador();
-      const result = await rastrearEmpresa(item.empresa, item.pais, {
+      const result = await rastrear(item.empresa, item.pais, {
         ...dependencies, client, credibilityFn, deadline,
       });
       stats.rechazadas += result.rechazadas;
@@ -730,19 +761,25 @@ async function ejecutar(args = process.argv.slice(2), dependencies = {}) {
         stats.encontradas += 1;
         stats[result.fuente] += 1;
       }
+      let saveError = '';
       if (!prueba && Date.now() < deadline) {
         const values = {
           empresa: item.empresa, pais: item.pais, resultado: result.resultado,
           fuente: result.fuente, dominio: result.dominio, email: result.email || '',
         };
-        psql(result.resultado === 'correo' ? sqlGuardarResultado() : sqlGuardarIntento(), values, deadline);
+        try {
+          runPsql(result.resultado === 'correo' ? sqlGuardarResultado() : sqlGuardarIntento(),
+            values, Math.min(TIMEOUT_GUARDADO_MS, Math.max(1, deadline - Date.now())));
+        } catch (error) {
+          saveError = `; error al guardar: ${error.message}`;
+        }
       }
       const duration = ((Date.now() - begin) / 1000).toFixed(1);
       const why = Date.now() >= deadline ? 'tiempo agotado'
         : result.resultado === 'correo'
         ? `guardaría ${result.email} (${result.fuente}, ${result.dominio})`
         : `${result.resultado}${result.detalle ? `: ${result.detalle}` : ''}`;
-      console.log(`${item.empresa} (${item.pais}): ${why} — ${duration}s${prueba ? ' [prueba, sin guardar]' : ''}`);
+      console.log(`${item.empresa} (${item.pais}): ${why} — ${duration}s${prueba ? ' [prueba, sin guardar]' : ''}${saveError}`);
     }
   }
   await Promise.all(Array.from({ length: Math.min(4, queue.length) }, () => worker()));
@@ -767,6 +804,9 @@ if (require.main === module) {
 module.exports = {
   MAX_HTTP_POR_EMPRESA,
   MAX_PAGINAS,
+  MAX_DURACION_MS,
+  TIMEOUT_SELECCION_MS,
+  TIMEOUT_GUARDADO_MS,
   argumentoLimite,
   crearClienteHttp,
   crearTablaSql,
@@ -779,9 +819,11 @@ module.exports = {
   esNombreDePortal,
   nombreNormalizado,
   parseLinks,
+  psql,
   robotsDisallowRules,
   robotsImpide,
   rastrearEmpresa,
+  ejecutar,
   sqlGuardarResultado,
   sqlSeleccionEmpresas,
   terminoWikidata,
