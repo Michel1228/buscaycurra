@@ -7525,6 +7525,34 @@ test("correo de las ofertas nuevas cada 10 minutos, con los mismos filtros que d
   return malos.length === 0;
 });
 
+// ── RASTREADOR DE EMPRESAS (20 dic 2026, lo programó Copilot y lo revisó Claude) ──
+//
+// Busca el correo de las empresas que no tenemos. Probado con --prueba contra 100
+// empresas reales: los correos malos que salieron (airesacondicionados@obramat.es,
+// name@capgemini.com, contacto-ecuador@salesland.net, contact@milliman.com) tienen
+// su prueba en scripts/vps/rastreador-empresas.test.mjs.
+test("rastreador de empresas: sus pruebas en verde, psql por la entrada y sin dar correos sin comprobar", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const r = leerFuente("scripts/vps/rastreador-empresas.js");
+  const cron = leerFuente("scripts/vps/crontab.txt");
+  let pruebas = false;
+  try {
+    execFileSync(process.execPath, ["--test", "scripts/vps/rastreador-empresas.test.mjs"], { stdio: "pipe" });
+    pruebas = true;
+  } catch { /* alguna falla */ }
+  const ok = {
+    "sus pruebas pasan": pruebas,
+    "en el crontab cada 30 min y sin pisarse": cron.includes("*/30 * * * * /usr/bin/flock -n /tmp/rastreador-empresas.lock nice -n 19 node /root/rastreador-empresas.js 50"),
+    "el SQL va por la entrada (con -c psql no sustituye :'empresa')": r.includes("input: sql") && !/args\.push\('-c'/.test(r),
+    "sin comprobador no guarda": r.includes("if (typeof options.credibilityFn !== 'function')"),
+    "ni Google ni buscadores": !/google\.|bing\.com|duckduckgo/i.test(r),
+    "reparte lo hallado a las ofertas nuevas de esa empresa": r.includes("INSERT INTO correo_por_empresa"),
+  };
+  const malos = Object.entries(ok).filter(([, v]) => !v).map(([k]) => k);
+  if (malos.length) console.log(`     ↳ ${malos.join(" · ")}`);
+  return malos.length === 0;
+});
+
 // ── ALERTAS DE CURSOS QUE LLEGAN DE VERDAD (8 oct 2026) ───────────────
 //
 // No se había mandado ni una: solo estaban en un workflow de GitHub que en esta

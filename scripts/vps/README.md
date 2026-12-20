@@ -28,7 +28,7 @@ seguía sin ellos.
 | `limpiar-caducadas.sh` | Retira ofertas caducadas (05:30 UTC) |
 | `extract-emails-fast.sh`, `mantenimiento-emails.sh` | Emails de contacto de las ofertas |
 | `correos-nuevas.sh` | Cada 10 min: correo de las ofertas recién entradas (el de su texto y el de su empresa, de la tabla `correo_por_empresa` que rehace el mantenimiento) |
-| `rastreador-empresas.js` | Cada 15 min: busca webs oficiales y correos verificables por empresa y país; revisar en `--prueba` antes de instalar |
+| `rastreador-empresas.js` | Cada 30 min, 50 empresas sin correo (España primero): web oficial por Wikidata o adivinada, comprobada por nombre y país; solo buzones de personal o contacto general. `--prueba` no escribe nada |
 | `enviar-alertas.sh` | Alertas de empleo a los usuarios |
 | `backup-bc.sh`, `restore-bc.sh` | Copia diaria de la base propia (04:00 UTC, 7 días) y su restauración |
 | `sync-plazas-cursos.sh` | Plazas reales de cursos gratis (Lanbide, SEF Murcia, SOC, Consorci, Navarra, ECyL) a `curso_plaza` (06:20 UTC) |
