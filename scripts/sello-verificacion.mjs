@@ -4459,7 +4459,8 @@ test("los portales de empleo no reciben CVs y 'enviado' se marca por oferta y po
     checks["motivoParaNoEnviar (Guzzi, envío local) también lo para"] = ds.includes("if (motivoPortalDeEmpleo(email)) return motivoPortalDeEmpleo(email);");
     checks["el agente automático salta los portales"] = leerFuente("app/api/agente/run/route.ts").includes("esOfertaDePortal({ empresa: oferta.empresa, correo: oferta.emailEmpresa })");
     checks["la propagación de correos del servidor no reparte los de portales"] =
-      ["domestiko.com", "cronoshare.com", "superprof.com", "placements24.com"].every((d) => leerFuente("scripts/vps/propagar-emails.sql").includes(`'${d}'`));
+      ["domestiko.com", "cronoshare.com", "superprof.com", "placements24.com"].every((d) => leerFuente("scripts/vps/correo-por-empresa.sql").includes(`'${d}'`))
+      && leerFuente("scripts/vps/propagar-emails.sql").includes("JOIN correo_por_empresa m");
 
     // 4. Pantalla: tarjeta, ficha, chat de Guzzi y notificaciones ofrecen la web, no el correo.
     const tarjeta = leerFuente("components/JobCard.tsx"), ficha = leerFuente("app/app/ofertas/[id]/OfertaDetalleClient.tsx");
@@ -7488,6 +7489,36 @@ test("el vigilante no se calla con un despliegue colgado, reinicia una vez y el 
     "avisa si sigue caída tras reiniciar": vig.includes("BuscayCurra sigue caída después de reiniciarla"),
     "apunta la memoria": vig.includes(">> /root/memoria-app.log"),
     "el mantenimiento no empieza pasadas las 6:30 UTC": mant.includes("if (( 10#$(date -u +%H%M) >= 630 )); then"),
+  };
+  const malos = Object.entries(ok).filter(([, v]) => !v).map(([k]) => k);
+  if (malos.length) console.log(`     ↳ ${malos.join(" · ")}`);
+  return malos.length === 0;
+});
+
+// ── CORREO DE LAS OFERTAS NUEVAS AL MOMENTO (20 dic 2026, pedido de Michel) ──
+//
+// El correo solo se recogía y repartía de madrugada: lo que entraba de día salía
+// "Sin email aún" hasta el día siguiente (0 de cada 100 ofertas de España de las
+// últimas 6 h tenían correo). Ahora cada 10 minutos, con los mismos SQL que el
+// mantenimiento, sobre lo entrado en las últimas 6 h.
+test("correo de las ofertas nuevas cada 10 minutos, con los mismos filtros que de madrugada", () => {
+  const cron = leerFuente("scripts/vps/crontab.txt");
+  const sh = leerFuente("scripts/vps/correos-nuevas.sh");
+  const mant = leerFuente("scripts/vps/mantenimiento-emails.sh");
+  const extraer = leerFuente("scripts/vps/extraer-desc.sql");
+  const prop = leerFuente("scripts/vps/propagar-emails.sql");
+  const cpe = leerFuente("scripts/vps/correo-por-empresa.sql");
+  const ventana = `"createdAt" > now() - :'ventana'::interval`;
+  const ok = {
+    "en el crontab cada 10 min y sin pisarse": cron.includes("*/10 * * * * /usr/bin/flock -n /tmp/correos-nuevas.lock bash /root/correos-nuevas.sh"),
+    "mira las ofertas de las últimas 6 h con el texto y su empresa": sh.includes('VENTANA="6 hours"') && sh.includes("< /root/extraer-desc.sql") && sh.includes("< /root/propagar-emails.sql"),
+    "los dos SQL miran solo la ventana": extraer.includes(ventana) && prop.includes(ventana),
+    "de madrugada, todas": (mant.match(/-v ventana='100 years'/g) || []).length === 2,
+    "la tabla se rehace tras limpiar y antes de repartir": mant.indexOf("-f /cpe.sql") > mant.indexOf("-f /gen.sql") && mant.indexOf("-f /cpe.sql") < mant.indexOf("for i in $(seq"),
+    "la tabla guarda los filtros de siempre": cpe.includes("HAVING count(DISTINCT lower(company)) > 80") && cpe.includes("'ver en oferta'") && cpe.includes("'superprof.com'"),
+    "se cambia de golpe, sin dejar la tabla vacía": /BEGIN;\r?\nDROP TABLE IF EXISTS correo_por_empresa;\r?\nALTER TABLE correo_por_empresa_nueva RENAME TO correo_por_empresa;/.test(cpe),
+    "reparte por empresa y país desde la tabla": prop.includes("JOIN correo_por_empresa m ON lower(j.company) = m.empresa AND lower(j.country) = m.pais"),
+    "sin cruzar el índice de 'sin correo' (36 s → 11 s)": prop.includes(`AND COALESCE(j."contactEmail", '') = ''`),
   };
   const malos = Object.entries(ok).filter(([, v]) => !v).map(([k]) => k);
   if (malos.length) console.log(`     ↳ ${malos.join(" · ")}`);

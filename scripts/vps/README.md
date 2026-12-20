@@ -27,6 +27,7 @@ seguía sin ellos.
 | `sync-eures-loop.sh`, `sync-europa.sh`, `sync-usajobs-loop.sh`, `sync-arbeitsagentur.sh`, `sync-fuentes-recuperadas.sh` | Resto de fuentes |
 | `limpiar-caducadas.sh` | Retira ofertas caducadas (05:30 UTC) |
 | `extract-emails-fast.sh`, `mantenimiento-emails.sh` | Emails de contacto de las ofertas |
+| `correos-nuevas.sh` | Cada 10 min: correo de las ofertas recién entradas (el de su texto y el de su empresa, de la tabla `correo_por_empresa` que rehace el mantenimiento) |
 | `enviar-alertas.sh` | Alertas de empleo a los usuarios |
 | `backup-bc.sh`, `restore-bc.sh` | Copia diaria de la base propia (04:00 UTC, 7 días) y su restauración |
 | `sync-plazas-cursos.sh` | Plazas reales de cursos gratis (Lanbide, SEF Murcia, SOC, Consorci, Navarra, ECyL) a `curso_plaza` (06:20 UTC) |
