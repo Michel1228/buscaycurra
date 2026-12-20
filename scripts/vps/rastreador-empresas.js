@@ -697,7 +697,7 @@ async function rastrearEmpresa(company, country, options = {}) {
     for (const candidate of wiki) {
       const verified = await verificarDominio(candidate.domain, company, country, 'wikidata',
         candidate.needsCountryCheck, client, state);
-      if (verified) { site = verified; source = 'wikidata'; break; }
+      if (verified) { site = { ...verified, deOtroPais: candidate.needsCountryCheck }; source = 'wikidata'; break; }
       rejected += 1;
     }
     if (!site) {
@@ -712,13 +712,22 @@ async function rastrearEmpresa(company, country, options = {}) {
     if (!site) {
       return { resultado: rejected ? 'web_no_es_suya' : 'sin_web', fuente: null, dominio: null, email: null, rechazadas: rejected, peticiones: state.httpCount };
     }
-    const { email, rejected: emailRejected } = await buscarCorreo(
+    const { email: hallado, rejected: emailRejected } = await buscarCorreo(
       site, company, country, client, state, options.credibilityFn,
     );
+    // MULTINACIONAL DE FUERA (revisión del 20 dic 2026). Si Wikidata dice que la
+    // empresa es de otro país y el correo no es de un dominio del país de la
+    // oferta, es su buzón global o el de otra filial: Milliman dio
+    // contact@milliman.com y TK Elevator info.tkehr@tkelevator.com (Croacia) para
+    // ofertas de España. Mejor ninguno que uno equivocado.
+    const global = Boolean(hallado && site.deOtroPais &&
+      !dominioDelPais(String(hallado).split('@')[1] || '', country));
+    const email = global ? null : hallado;
     return {
       resultado: email ? 'correo' : 'sin_correo', fuente: source, dominio: site.domain,
       email, rechazadas: rejected + emailRejected, peticiones: state.httpCount,
-      detalle: emailRejected ? 'correo descartado por correoCreibleParaOferta' : undefined,
+      detalle: global ? `${hallado} es el buzón global de una empresa de otro país`
+        : emailRejected ? 'correo descartado por correoCreibleParaOferta' : undefined,
     };
   } catch (error) {
     return {

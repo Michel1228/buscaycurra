@@ -330,3 +330,35 @@ test('analiza el desplazamiento --saltar=N', () => {
   assert.equal(crawler.argumentoSaltar(['--saltar=-1']), 0);
   assert.equal(crawler.argumentoSaltar(['--saltar=999999999999999999999']), 0);
 });
+
+// Revisión del 20 dic 2026: Milliman (EE. UU.) dio contact@milliman.com para una
+// oferta de Madrid. El buzón global de una multinacional de fuera no vale; el de
+// su dominio español, sí.
+for (const [correo, esperado] of [['contact@milliman.com', null], ['contacto@milliman.es', 'contacto@milliman.es']]) {
+  test(`multinacional de otro país: ${correo} → ${esperado}`, async () => {
+    const fetchImpl = async (url) => {
+      const parsed = new URL(url);
+      if (parsed.hostname === 'www.wikidata.org' && parsed.searchParams.get('action') === 'wbsearchentities') {
+        return response(JSON.stringify({ search: [{ id: 'Q9' }] }));
+      }
+      if (parsed.hostname === 'www.wikidata.org') {
+        return response(JSON.stringify({ entities: { Q9: {
+          labels: { en: { value: 'Milliman' } }, aliases: {},
+          claims: {
+            P452: [{}], P17: [{ mainsnak: { datavalue: { value: { id: 'Q30' } } } }],
+            P856: [{ mainsnak: { datavalue: { value: 'https://www.milliman.com' } } }],
+          },
+        } } }));
+      }
+      if (parsed.pathname === '/robots.txt') return response('User-agent: *\nDisallow:');
+      if (parsed.hostname.endsWith('milliman.com')) {
+        return response(`<html lang="en"><title>Milliman</title><body>Offices in Spain. ${correo}</body></html>`);
+      }
+      return response('');
+    };
+    const result = await crawler.rastrearEmpresa('Milliman', 'es', {
+      fetchImpl, sleep: sinEsperas, credibilityFn: () => true,
+    });
+    assert.equal(result.email, esperado, JSON.stringify(result));
+  });
+}
