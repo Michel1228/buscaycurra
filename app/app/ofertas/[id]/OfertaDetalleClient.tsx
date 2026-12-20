@@ -65,7 +65,10 @@ export default function OfertaDetalleClient({ oferta: ofertaInicial }: { oferta:
   // Domestiko, Cronoshare...: portales, no quien contrata. El CV no se manda al
   // portal por correo; la oferta se solicita en su web (portales-empleo.ts).
   const portal = !oficial && esOfertaDePortal({ empresa: oferta.empresa, correo: oferta.email_empresa });
-  const aWeb = !!oficial || portal;
+  // Sin el correo de la empresa, directo a inscribirse en la oferta original
+  // (20 dic 2026; ver components/JobCard.tsx). Las de au pair siguen con su envío.
+  const sinCorreo = !oferta.email_empresa && !!oferta.url && !esAuPair;
+  const aWeb = !!oficial || portal || sinCorreo;
 
   // Qué se le dice a ESTA persona de ESTA oferta (marca-envio.ts).
   const [marca, setMarca] = useState<MarcaEnvio>(null);
@@ -172,7 +175,7 @@ export default function OfertaDetalleClient({ oferta: ofertaInicial }: { oferta:
       }
 
       if (!email) {
-        showToast("Aún no tenemos el email de esta empresa. Guarda la oferta y te avisamos cuando lo encontremos.");
+        showToast("Aún no tenemos el correo de esta empresa.");
         setEnviando(false);
         return;
       }

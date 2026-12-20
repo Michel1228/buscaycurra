@@ -13,7 +13,7 @@
 # 7 nov 2026: repetida con sync-careerjet-parallel.sh. # 0 4,10,16,22 * * * bash /root/sync-europa.sh >> /root/sync-europa.log 2>&1
 # Adzuna 19 países — cada 4h (offset 1h de careerjet)
 # Extract emails — cada 2h
-0 5,17 * * * bash /root/extract-emails-fast.sh 300 >> /tmp/extract-emails-cron.log 2>&1
+# 20 dic 2026: APAGADO, lo sustituye rastreador-empresas.js (este ponia correos equivocados, p. ej. Gmv Group -> una constructora). # 0 5,17 * * * bash /root/extract-emails-fast.sh 300 >> /tmp/extract-emails-cron.log 2>&1
 0 */3 * * * bash /root/enviar-alertas.sh >> /tmp/send-alerts.log 2>&1
 0 8,20 * * * bash /root/sync-careerjet-parallel.sh >> /tmp/sync-careerjet.log 2>&1
 0 6 * * * bash /root/sync-arbeitsagentur.sh >> /tmp/sync-arbeitsagentur-cron.log 2>&1

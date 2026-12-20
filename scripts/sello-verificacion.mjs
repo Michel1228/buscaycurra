@@ -7525,6 +7525,25 @@ test("correo de las ofertas nuevas cada 10 minutos, con los mismos filtros que d
   return malos.length === 0;
 });
 
+// ── SIN CORREO, DIRECTO A LA OFERTA (20 dic 2026, pedido de Michel) ──────────
+//
+// La tarjeta y la ficha enseñaban «Enviar CV» y, al no haber correo, «Guarda esta
+// oferta y te avisamos cuando lo encontremos», y nadie avisaba. Ahora, sin correo,
+// el botón es «Inscribirme en la oferta» y lleva a la oferta original.
+test("sin correo de la empresa, tarjeta y ficha llevan directo a inscribirse en la oferta", () => {
+  const tarjeta = leerFuente("components/JobCard.tsx");
+  const ficha = leerFuente("app/app/ofertas/[id]/OfertaDetalleClient.tsx");
+  const ok = {
+    "tarjeta": tarjeta.includes("const sinCorreo = !emailEmpresa && /^https?:\\/\\//i.test(url || \"\");") && tarjeta.includes("const aWeb = !!oficial || portal || sinCorreo;"),
+    "ficha (menos au pair)": ficha.includes("const sinCorreo = !oferta.email_empresa && !!oferta.url && !esAuPair;") && ficha.includes("const aWeb = !!oficial || portal || sinCorreo;"),
+    "ni rastro del «te avisamos» que no avisaba": !/te avisamos cuando lo encontremos/.test(tarjeta + ficha),
+    "Guardados recibe el correo (si no, ninguna guardada dejaba enviar el CV)": leerFuente("app/api/jobs/detail/route.ts").includes("correoCreibleParaOferta(j.contactEmail, j.company, j.country, j.contactEmailConfianza)"),
+  };
+  const malos = Object.entries(ok).filter(([, v]) => !v).map(([k]) => k);
+  if (malos.length) console.log(`     ↳ ${malos.join(" · ")}`);
+  return malos.length === 0;
+});
+
 // ── RASTREADOR DE EMPRESAS (20 dic 2026, lo programó Copilot y lo revisó Claude) ──
 //
 // Busca el correo de las empresas que no tenemos. Probado con --prueba contra 100

@@ -76,7 +76,13 @@ export default function JobCard({
   // Domestiko, Cronoshare...: portales, no quien contrata. El CV no se manda al
   // portal por correo; la oferta se solicita en su web (portales-empleo.ts).
   const portal = !oficial && esOfertaDePortal({ empresa, correo: emailEmpresa });
-  const aWeb = !!oficial || portal;
+  // SIN CORREO, DIRECTO A LA OFERTA (20 dic 2026, Michel: «el acceso directo, lo
+  // más directo posible»). Si no tenemos el correo de la empresa, el botón lleva a
+  // la oferta original para inscribirse allí, en vez de «Enviar CV» y un «te
+  // avisamos» que no avisaba a nadie. Cuando el rastreador de empresas encuentra
+  // su correo, la oferta vuelve a tener «Enviar CV».
+  const sinCorreo = !emailEmpresa && /^https?:\/\//i.test(url || "");
+  const aWeb = !!oficial || portal || sinCorreo;
   // Las de portales (Domestiko...) se leen enteras en NUESTRA ficha (13 nov 2026):
   // desde la lista no se sale a ninguna web de fuera. La única salida, si quiere
   // apuntarse, está al final de la ficha. Las de servicios públicos (Lanbide, SEF)
@@ -310,7 +316,7 @@ export default function JobCard({
       {/* Aviso sin email */}
       {estadoEnvio === "sin-email" && (
         <p className="text-[11px] text-center" style={{ color: "#f0c040" }}>
-          Sin email aún. 📌 Guarda esta oferta y te avisamos cuando lo encontremos.
+          Aún no tenemos el correo de esta empresa.
         </p>
       )}
 

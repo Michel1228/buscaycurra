@@ -8,7 +8,7 @@
 //   node pruebas/banco.mjs                tipos + sello + llamada con Google de mentira (no gasta nada)
 //   node pruebas/banco.mjs --real         … y una llamada de verdad con Google (gasta cupo gratis)
 //   node pruebas/banco.mjs --produccion   … y la clave de voz de producción (sin entrar con ninguna cuenta)
-//   node pruebas/banco.mjs --solo=llamada solo una parte (tipos, sello, llamada, guzzi, avisos, ofertas, produccion)
+//   node pruebas/banco.mjs --solo=llamada solo una parte (tipos, sello, llamada, guzzi, avisos, directo, ofertas, produccion)
 //
 // El informe (informe.md) y las capturas van a Escritorio\Pruebas BuscayCurra.
 import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
@@ -53,7 +53,7 @@ if (toca("sello")) {
 
 // 3. En la web de pruebas: la llamada con Guzzi, lo que Guzzi sabe de su usuario y las ofertas
 //    de los servicios públicos.
-if (toca("llamada") || toca("guzzi") || toca("avisos") || toca("ofertas")) {
+if (toca("llamada") || toca("guzzi") || toca("avisos") || toca("directo") || toca("ofertas")) {
   const { asegurarWebPruebas } = await import("./web-pruebas.mjs");
   let web = null;
   try {
@@ -76,6 +76,12 @@ if (toca("llamada") || toca("guzzi") || toca("avisos") || toca("ofertas")) {
       const { probarAvisosMovil } = await import("./avisos-movil.mjs");
       await probarAvisosMovil({ apunta, carpeta: CARPETA, secreto: web.secreto })
         .catch((e) => apunta("avisos", "las pruebas de los avisos se pudieron hacer", false, e.message.slice(0, 300)));
+    }
+    if (toca("directo")) {
+      titulo("Sin correo de la empresa, directo a inscribirse en la oferta");
+      const { probarInscribirseDirecto } = await import("./inscribirse-directo.mjs");
+      await probarInscribirseDirecto({ apunta, carpeta: CARPETA })
+        .catch((e) => apunta("directo", "las pruebas del acceso directo se pudieron hacer", false, e.message.slice(0, 300)));
     }
     if (toca("ofertas")) {
       titulo("Ofertas de los servicios públicos de empleo");
