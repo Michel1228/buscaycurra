@@ -48,6 +48,38 @@ test('prefiere rrhh, excluye correos prohibidos y dominios ajenos', () => {
   assert.equal(crawler.elegirCorreo(['dpo@abansol.com', 'privacidad@abansol.com'], 'abansol.com'), null);
 });
 
+test('solo acepta buzones de contacto permitidos y rechaza el correo comercial de Obramat', () => {
+  assert.equal(crawler.elegirCorreo(['airesacondicionados@obramat.es'], 'obramat.es', 'es'), null);
+  assert.equal(crawler.elegirCorreo(['ventas@obramat.es'], 'obramat.es', 'es'), null);
+  assert.equal(crawler.elegirCorreo(['info@kpmg.es'], 'kpmg.es', 'es'), 'info@kpmg.es');
+  assert.equal(crawler.elegirCorreo(['hr@empresa.com'], 'empresa.com', 'es'), 'hr@empresa.com');
+  assert.equal(crawler.elegirCorreo(['christian@empresa.es'], 'empresa.es', 'es'), null);
+});
+
+test('descarta correos de ejemplo como name@capgemini.com', () => {
+  for (const local of [
+    'name', 'nombre.apellido', 'tunombre', 'yourname', 'john.doe',
+    'empleo.nombre', 'info.john', 'info.example', 'ejemplo',
+  ]) {
+    assert.equal(crawler.elegirCorreo([`${local}@capgemini.com`], 'capgemini.com', 'es'), null, local);
+  }
+});
+
+test('descarta buzones marcados con otro país y acepta el país de la oferta', () => {
+  assert.equal(crawler.elegirCorreo(
+    ['contacto-ecuador@salesland.net'], 'salesland.net', 'es'), null);
+  assert.equal(crawler.elegirCorreo(
+    ['contacto-ec@salesland.net'], 'salesland.net', 'es'), null);
+  assert.equal(crawler.elegirCorreo(
+    ['info.mx@empresa.com'], 'empresa.com', 'es'), null);
+  assert.equal(crawler.elegirCorreo(
+    ['contacto-espana@empresa.com'], 'empresa.com', 'es'), 'contacto-espana@empresa.com');
+  assert.equal(crawler.elegirCorreo(
+    ['info.es@empresa.com'], 'empresa.com', 'es'), 'info.es@empresa.com');
+  assert.equal(crawler.elegirCorreo(
+    ['info-pt@empresa.com'], 'empresa.com', 'pt'), 'info-pt@empresa.com');
+});
+
 test('decodifica Cloudflare data-cfemail', () => {
   const key = 0x5a;
   const bytes = [...Buffer.from('info@abansol.com')];
@@ -193,6 +225,7 @@ test('SQL de selección aplica ventana, caducidad, país y periodo de intentos',
   assert.match(sql, /"expiresAt" > now\(\) OR j\."expiresAt" IS NULL/);
   assert.match(sql, /interval '14 days'/);
   assert.match(sql, /LIMIT :'limite'::int/);
+  assert.match(sql, /OFFSET :'saltar'::int/);
   assert.match(sql, /translate\(lower\(trim\(j\.company\)\), 'áéíóúüñ', 'aeiouun'\)/);
 });
 
@@ -240,9 +273,11 @@ test('un error al guardar una empresa se registra y no detiene el lote', async (
   const output = [];
   const originalLog = console.log;
   let saveAttempts = 0;
+  let selectionVariables;
   const fakePsql = (sql, variables, timeout) => {
     if (sql.includes('FROM "JobListing"')) {
       assert.equal(timeout, crawler.TIMEOUT_SELECCION_MS);
+      selectionVariables = variables;
       return JSON.stringify([
         { empresa: 'Empresa Uno', pais: 'es', ofertas: 3 },
         { empresa: 'Empresa Dos', pais: 'es', ofertas: 2 },
@@ -255,7 +290,7 @@ test('un error al guardar una empresa se registra y no detiene el lote', async (
   };
   console.log = (line) => output.push(line);
   try {
-    const stats = await crawler.ejecutar(['2'], {
+    const stats = await crawler.ejecutar(['2', '--saltar=120'], {
       createTable: false,
       psql: fakePsql,
       credibilityFn: () => true,
@@ -269,6 +304,7 @@ test('un error al guardar una empresa se registra y no detiene el lote', async (
     console.log = originalLog;
   }
   assert.equal(saveAttempts, 2);
+  assert.deepEqual(selectionVariables, { limite: 2, saltar: 120 });
   assert.equal(output.filter((line) => line.includes('Empresa Uno (es)')).length, 1);
   assert.equal(output.filter((line) => line.includes('Empresa Dos (es)')).length, 1);
   assert.ok(output.some((line) => line.includes('error al guardar: fallo simulado')));
@@ -278,4 +314,11 @@ test('el límite predeterminado es 50', () => {
   assert.equal(crawler.argumentoLimite([]), 50);
   assert.equal(crawler.argumentoLimite(['--prueba']), 50);
   assert.equal(crawler.argumentoLimite(['25', '--prueba']), 25);
+});
+
+test('analiza el desplazamiento --saltar=N', () => {
+  assert.equal(crawler.argumentoSaltar([]), 0);
+  assert.equal(crawler.argumentoSaltar(['--saltar=120', '--prueba']), 120);
+  assert.equal(crawler.argumentoSaltar(['--saltar=-1']), 0);
+  assert.equal(crawler.argumentoSaltar(['--saltar=999999999999999999999']), 0);
 });

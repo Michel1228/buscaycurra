@@ -85,6 +85,58 @@ const PRIORIDAD_CORREO = [
   'bewerbung', 'karriere', 'recrutement', 'lavoro',
   'info', 'contacto', 'contact', 'hola', 'hello', 'oficina', 'administracion', 'general',
 ];
+const RAICES_CORREO_PERMITIDAS = [
+  'recursoshumanos', 'trabajaconnosotros', 'recruitment', 'recruiting',
+  'seleccion', 'curriculum', 'administracion', 'informacion', 'contacto',
+  'empleos', 'empleo', 'talento', 'trabajo', 'bewerbung', 'recrutement',
+  'karriere', 'careers', 'career', 'personal', 'recepcion', 'general',
+  'oficina', 'contact', 'hello', 'hola', 'lavoro', 'rrhh', 'jobs', 'job',
+  'cv', 'hr', 'info',
+];
+const CORREOS_EJEMPLO = new Set([
+  'name', 'nombre', 'tunombre', 'yourname', 'your', 'tu', 'su', 'email',
+  'correo', 'mail', 'usuario', 'user', 'ejemplo', 'example', 'test', 'prueba',
+  'xxx', 'abc', 'john', 'jane', 'juan', 'maria',
+]);
+const PAISES_LOCALES = new Map();
+const CODIGOS_PAIS = new Set((
+  'ad ae af ag ai al am ao aq ar as at au aw ax az ba bb bd be bf bg bh bi bj bl bm bn bo bq br bs bt bv bw by bz ' +
+  'ca cc cd cf cg ch ci ck cl cm cn co cr cu cv cw cx cy cz de dj dk dm do dz ec ee eg eh er es et fi fj fk fm fo fr ' +
+  'ga gb gd ge gf gg gh gi gl gm gn gp gq gr gs gt gu gw gy hk hm hn hr ht hu id ie il im in io iq ir is it je jm jo jp ' +
+  'ke kg kh ki km kn kp kr kw ky kz la lb lc li lk lr ls lt lu lv ly ma mc md me mf mg mh mk ml mm mn mo mp mq mr ms mt ' +
+  'mu mv mw mx my mz na nc ne nf ng ni nl no np nr nu nz om pa pe pf pg ph pk pl pm pn pr ps pt pw py qa re ro rs ru rw ' +
+  'sa sb sc sd se sg sh si sj sk sl sm sn so sr ss st sv sx sy sz tc td tf tg th tj tk tl tm tn to tr tt tv tw tz ua ug ' +
+  'um us uy uz va vc ve vg vi vn vu wf ws xk ye yt za zm zw'
+).split(/\s+/));
+const ALIASES_PAIS = [
+  [['es', 'españa', 'espana', 'spain'], 'es'],
+  [['uk', 'gb', 'reino unido', 'united kingdom', 'britain'], 'gb'],
+  [['usa', 'us', 'estados unidos', 'united states'], 'us'],
+  [['ecuador'], 'ec'], [['mexico', 'méxico'], 'mx'], [['peru', 'perú'], 'pe'],
+  [['chile'], 'cl'], [['colombia'], 'co'], [['argentina'], 'ar'],
+  [['brasil', 'brazil'], 'br'], [['portugal'], 'pt'],
+  [['france', 'francia'], 'fr'], [['italia', 'italy'], 'it'],
+  [['germany', 'alemania'], 'de'], [['latam', 'latinamerica', 'latinoamerica'], 'latam'],
+  [['canada', 'canadá'], 'ca'], [['australia'], 'au'], [['india'], 'in'],
+  [['netherlands', 'paisesbajos', 'paísesbajos', 'holland'], 'nl'],
+  [['switzerland', 'suiza'], 'ch'], [['belgium', 'belgica', 'bélgica'], 'be'],
+  [['austria'], 'at'], [['ireland', 'irlanda'], 'ie'], [['newzealand', 'nuevazelanda'], 'nz'],
+  [['southafrica', 'sudafrica', 'sudáfrica'], 'za'], [['china'], 'cn'],
+  [['japan', 'japon', 'japón'], 'jp'], [['poland', 'polonia'], 'pl'],
+  [['sweden', 'suecia'], 'se'], [['norway', 'noruega'], 'no'],
+  [['denmark', 'dinamarca'], 'dk'], [['finland', 'finlandia'], 'fi'],
+  [['czechia', 'chequia'], 'cz'], [['greece', 'grecia'], 'gr'],
+  [['romania', 'rumania'], 'ro'], [['ukraine', 'ucrania'], 'ua'],
+];
+for (const [aliases, code] of ALIASES_PAIS) {
+  for (const alias of aliases) {
+    const key = String(alias).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    PAISES_LOCALES.set(key.replace(/[\s_-]/g, ''), code);
+  }
+}
+for (const code of CODIGOS_PAIS) {
+  if (!PAISES_LOCALES.has(code)) PAISES_LOCALES.set(code, code);
+}
 const CORREOS_PROHIBIDOS = new Set([
   'dpo', 'privacidad', 'privacy', 'lopd', 'rgpd', 'gdpr', 'protecciondatos',
   'dataprotection', 'legal', 'abuse', 'webmaster', 'prensa', 'press', 'comunicacion',
@@ -246,6 +298,33 @@ function localPart(email) {
   return String(email || '').toLowerCase().split('@')[0] || '';
 }
 
+function paisCanonico(country) {
+  const normalized = normalizar(country).replace(/[\s_-]/g, '');
+  if (normalized === 'uk') return 'gb';
+  if (normalized === 'usa') return 'us';
+  return PAISES_LOCALES.get(normalized) || normalized;
+}
+
+function correoDeEjemplo(local) {
+  const normalized = normalizar(local);
+  if (CORREOS_EJEMPLO.has(normalized)) return true;
+  return normalized.split(/[._+-]+/).some((part) => CORREOS_EJEMPLO.has(part));
+}
+
+function correoNombraOtroPais(local, country) {
+  const offerCountry = paisCanonico(country);
+  const tokens = normalizar(local).split(/[._+-]+/).filter(Boolean);
+  return tokens.some((token, index) => {
+    const target = PAISES_LOCALES.get(token);
+    return target && target !== offerCountry && (index > 0 || !CODIGOS_PAIS.has(token));
+  });
+}
+
+function raizPermitida(local) {
+  const compact = normalizar(local).replace(/[^a-z]/g, '');
+  return RAICES_CORREO_PERMITIDAS.some((root) => compact.startsWith(root));
+}
+
 function correoProhibido(email) {
   const local = localPart(email);
   const tokens = local.split(/[._+-]+/);
@@ -264,13 +343,17 @@ function dominioDelCorreoValido(email, domain) {
       /^(co|com|org|net|ac|gov|edu|or|ne)$/.test(parts[1]) && parts[2].length === 2));
 }
 
-function elegirCorreo(emails, domain) {
+function elegirCorreo(emails, domain, country) {
   const own = [...new Set(emails)].filter((email) =>
-    !correoProhibido(email) && dominioDelCorreoValido(email, domain));
+    !correoProhibido(email) &&
+    !correoDeEjemplo(localPart(email)) &&
+    raizPermitida(localPart(email)) &&
+    !correoNombraOtroPais(localPart(email), country) &&
+    dominioDelCorreoValido(email, domain));
   own.sort((left, right) => {
     const rank = (email) => {
-      const local = localPart(email).replace(/[^a-z0-9]/g, '');
-      const index = PRIORIDAD_CORREO.findIndex((word) => local.includes(word));
+      const local = normalizar(localPart(email)).replace(/[^a-z]/g, '');
+      const index = PRIORIDAD_CORREO.findIndex((word) => local.startsWith(word));
       return index < 0 ? PRIORIDAD_CORREO.length : index;
     };
     return rank(left) - rank(right);
@@ -584,7 +667,7 @@ async function buscarCorreo(site, company, country, client, state, credibilityFn
     const response = await client.obtener(page, state);
     if (response.status >= 200 && response.status < 400) emailLists.push(emailsEnHtml(response.text));
   }
-  const chosen = elegirCorreo(emailLists.flat(), site.domain);
+  const chosen = elegirCorreo(emailLists.flat(), site.domain, country);
   if (!chosen) return { email: null, rejected: 0 };
   if (!credibilityFn(chosen, company, country, null)) {
     return { email: null, rejected: 1 };
@@ -668,6 +751,7 @@ function sqlSeleccionEmpresas() {
       SELECT empresa, pais, ofertas FROM empresas
       ORDER BY (pais = 'es') DESC, ofertas DESC
       LIMIT :'limite'::int
+      OFFSET :'saltar'::int
     ) e;
   `;
 }
@@ -731,16 +815,26 @@ function argumentoLimite(args) {
   return Number.isSafeInteger(raw) && raw > 0 ? raw : 50;
 }
 
+function argumentoSaltar(args) {
+  const flag = args.find((arg) => /^--saltar=/.test(arg));
+  if (!flag) return 0;
+  const raw = flag.slice('--saltar='.length);
+  if (!/^\d+$/.test(raw)) return 0;
+  const value = Number(raw);
+  return Number.isSafeInteger(value) ? value : 0;
+}
+
 async function ejecutar(args = process.argv.slice(2), dependencies = {}) {
   const prueba = args.includes('--prueba');
   const limit = argumentoLimite(args);
+  const offset = argumentoSaltar(args);
   const runPsql = dependencies.psql || psql;
   const rastrear = dependencies.rastrearEmpresa || rastrearEmpresa;
   const start = Date.now();
   const deadline = start + MAX_DURACION_MS;
   if (dependencies.createTable !== false) runPsql(crearTablaSql(), {}, TIMEOUT_GUARDADO_MS);
   const selectionStart = Date.now();
-  const output = runPsql(sqlSeleccionEmpresas(), { limite: limit }, TIMEOUT_SELECCION_MS);
+  const output = runPsql(sqlSeleccionEmpresas(), { limite: limit, saltar: offset }, TIMEOUT_SELECCION_MS);
   console.log(`Selección de empresas: ${((Date.now() - selectionStart) / 1000).toFixed(1)}s`);
   const companies = JSON.parse(output.trim() || '[]');
   const client = dependencies.client || crearClienteHttp(dependencies);
@@ -808,6 +902,7 @@ module.exports = {
   TIMEOUT_SELECCION_MS,
   TIMEOUT_GUARDADO_MS,
   argumentoLimite,
+  argumentoSaltar,
   crearClienteHttp,
   crearTablaSql,
   decodeCloudflareEmail,
