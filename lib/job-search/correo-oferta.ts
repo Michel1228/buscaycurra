@@ -62,6 +62,15 @@ function nombreDelDominio(dominio: string): { nombre: string; pais: string } {
   return { nombre, pais };
 }
 
+/** ¿Es "nombre" una o varias palabras enteras seguidas de la empresa? "knowmadmood" sí; "generali" de "generalitat" no. */
+function sonPalabrasSeguidas(nombre: string, suyas: string[]): boolean {
+  return suyas.some((_, i) => {
+    let resto = nombre;
+    for (let j = i; j < suyas.length && resto && resto.startsWith(suyas[j]); j++) resto = resto.slice(suyas[j].length);
+    return !resto;
+  });
+}
+
 export function correoCreibleParaOferta(
   email: string | null | undefined,
   empresa: string | null | undefined,
@@ -90,8 +99,11 @@ export function correoCreibleParaOferta(
   if (!suyas.length || !nombre) return false;
   // El nombre entero (elcorteingles.es), o el dominio dentro de lo que la distingue:
   // "Comunidad Autónoma de la Región de Murcia" no es comunidad.com.
-  if (nombre === todas.join("") || (nombre.length >= 4 && suyas.join("").includes(nombre))) return true;
-  if (suyas.some((p) => p.length >= 3 && nombre.includes(p))) return true;
+  // Por palabras enteras (22 dic 2026): a trozos, "Generalitat Valenciana" tenía dentro
+  // "generali" y los CV iban a la aseguradora. Y una palabra corta, solo al principio o al
+  // final: "ABB" estaba dentro de gabbianoservizicoop.org.
+  if (nombre === todas.join("") || (nombre.length >= 4 && sonPalabrasSeguidas(nombre, suyas))) return true;
+  if (suyas.some((p) => p.length >= 5 ? nombre.includes(p) : p.length >= 3 && (nombre.startsWith(p) || nombre.endsWith(p)))) return true;
   // Las iniciales llevan también las palabras corrientes: la B de Banco en bbva.
   const iniciales = todas.filter((p) => !ARTICULOS.has(p)).map((p) => p[0]).join("");
   return iniciales.length >= 3 && nombre === iniciales;

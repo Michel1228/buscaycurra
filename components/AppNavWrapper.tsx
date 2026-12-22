@@ -69,7 +69,7 @@ const BARRA_ABAJO = ["/app/bienvenida", "/app/explorar", "GUZZI", "/app/curricul
 // escribir abajo (como WhatsApp dentro de una conversación).
 const SIN_BARRA_ABAJO = ["/app/gusi", "/app/admin"];
 /** Las pantallas de empresa (components/empresas/AreaContratacion.tsx). */
-const RUTAS_EMPRESA = ["/empresas/candidatos", "/empresas/entrevistas", "/empresas/equipo", "/empresas/alta", "/talento"];
+const RUTAS_EMPRESA = ["/empresas/candidatos", "/empresas/entrevistas", "/empresas/equipo", "/empresas/alta", "/empresas/publicar", "/talento"];
 
 /** Iconos SVG premium con color — paleta BuscayCurra */
 const ICON_COLORS: Record<string, string> = {

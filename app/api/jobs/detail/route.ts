@@ -6,7 +6,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPool } from "@/lib/db";
 import { empresaVisible } from "@/lib/job-search/empresa-visible";
-import { correoCreibleParaOferta } from "@/lib/job-search/correo-oferta";
+import { correoParaElCv, enviableSql } from "@/lib/job-search/correo-enviable";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
     const pool = getPool();
     const result = await pool.query(
       `SELECT id, title, company, city, province, salary, description, "sourceUrl", "sourceName", "scrapedAt",
-              "contactEmail", "contactEmailConfianza", country
+              "contactEmail", "contactEmailConfianza", country, ${enviableSql()} AS enviable
        FROM "JobListing" WHERE id = $1 LIMIT 1`,
       [id]
     );
@@ -32,6 +32,7 @@ export async function GET(request: NextRequest) {
     }
 
     const j = result.rows[0];
+    const correo = correoParaElCv({ correo: j.contactEmail, empresa: j.company, pais: j.country, confianza: j.contactEmailConfianza, enviable: j.enviable });
     return NextResponse.json({
       oferta: {
         id: j.id,
@@ -46,9 +47,7 @@ export async function GET(request: NextRequest) {
         // (20 dic 2026). Sin él, la tarjeta de Guardados creía que no había
         // correo y, desde que sin correo se va directo a la oferta, no dejaba
         // enviar el CV a ninguna guardada.
-        ...(correoCreibleParaOferta(j.contactEmail, j.company, j.country, j.contactEmailConfianza)
-          ? { emailEmpresa: j.contactEmail as string, emailConfianza: (j.contactEmailConfianza as string) || undefined }
-          : {}),
+        ...(correo ? { emailEmpresa: correo, emailConfianza: (j.contactEmailConfianza as string) || undefined } : {}),
         // Sin match: aqui no hay CV con que compararla. Antes iba un 85 fijo y
         // todas las guardadas salian con un 85% de compatibilidad inventado.
       },

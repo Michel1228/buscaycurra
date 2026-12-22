@@ -29,6 +29,8 @@ seguía sin ellos.
 | `extract-emails-fast.sh`, `mantenimiento-emails.sh` | Emails de contacto de las ofertas |
 | `correos-nuevas.sh` | Cada 10 min: correo de las ofertas recién entradas (el de su texto y el de su empresa, de la tabla `correo_por_empresa` que rehace el mantenimiento) |
 | `rastreador-empresas.js` | Cada 30 min, 50 empresas sin correo (España primero): web oficial por Wikidata o adivinada, comprobada por nombre y país; solo buzones de personal o contacto general. `--prueba` no escribe nada |
+| `correos-enviables.js` | A qué correos de las ofertas se les puede mandar un CV (tabla `correo_estado`), y por qué. Lo llaman `correos-nuevas.sh` y `mantenimiento-emails.sh`; lo leen la búsqueda, la ficha y el envío |
+| `comprobar-buzones.sh` | Cada 10 min, 10 correos genéricos: pregunta a su servidor si existen (`/api/admin/comprobar-buzones`) |
 | `enviar-alertas.sh` | Alertas de empleo a los usuarios |
 | `backup-bc.sh`, `restore-bc.sh` | Copia diaria de la base propia (04:00 UTC, 7 días) y su restauración |
 | `sync-plazas-cursos.sh` | Plazas reales de cursos gratis (Lanbide, SEF Murcia, SOC, Consorci, Navarra, ECyL) a `curso_plaza` (06:20 UTC) |

@@ -3524,6 +3524,7 @@ const RUTAS_SIN_CORREO_VERIFICADO = {
   servidor: [
     "admin/centinela GET", "admin/contador GET", "admin/fix-profiles GET", "admin/health GET", "admin/metricas GET", "admin/resumen-diario POST",
     "admin/setup-notifications GET", "admin/setup-storage GET", "admin/stats GET", "agente/run POST",
+    "admin/comprobar-buzones POST", // con x-sync-secret, para el cron del servidor (22 dic 2026)
     "admin/memoria GET", // la memoria del proceso, con x-admin-secret, para el vigilante del servidor (30 nov 2026)
     "admin/empresas GET", "admin/empresas POST", // el visto bueno a las empresas: ADMIN_EMAILS con el correo verificado o x-admin-secret
     "auth/bienvenidas-pendientes POST", "auth/recordar-confirmacion POST", "onboarding/recordatorios POST", "email/retention POST", "push/send-alerts GET",
@@ -5232,7 +5233,7 @@ test("la búsqueda cruza ciudad y título, la descripción no se come las del t�
       && tramo(sqlP, "vale AS", "pagina AS").includes('lower("country")');
     const iBegin = r.sqls.indexOf("BEGIN READ ONLY");
     checks["en transacción de solo lectura con 64 MB"] = iBegin >= 0 && r.sqls.includes("SET LOCAL work_mem = '64MB'") && iBegin < r.sqls.findIndex((s) => s.includes("WITH cand"));
-    checks["el texto solo de las de la página, y el total de todas"] = /pagina AS \( SELECT id, "scrapedAt" FROM vale ORDER BY .* LIMIT \$\d+ OFFSET \$\d+ \)/.test(sqlP)
+    checks["el texto solo de las de la página, y el total de todas"] = /pagina AS \( SELECT v\.id, v\."scrapedAt", v\.enviable, t\.turno FROM vale v LEFT JOIN turnos t ON t\.id = v\.id ORDER BY .* LIMIT \$\d+ OFFSET \$\d+ \)/.test(sqlP)
       && sqlP.includes('FROM pagina p JOIN "JobListing" j') && r.cuerpo.total === 20 && r.cuerpo.ofertas?.length === 20;
 
     r = await buscar("keyword=camarero&country=ES");
@@ -5954,7 +5955,7 @@ test("con los rebotes altos se frena lo deducido, y la empresa se busca en la ci
       "cuenta solo la semana y sin las pruebas de Resend": r.rebotes === 1 && r.total === 2 && r.pct === 50,
       // 26 nov 2026: lo que ya llegó sale antes de preguntar al buzón y antes del freno.
       // 30 nov 2026: las genéricas solo con el buzón confirmado, y con el freno ni eso.
-      "el freno solo mira lo genérico y respeta lo que ya llegó": /if \(await direccionQueYaLlego\(email\)\) return null;[\s\S]*esDireccionGenerica\(email\) && \(buzon !== "existe" \|\| await frenoDeRebotesActivo\(\)\)/.test(motivo),
+      "el freno solo mira lo genérico y respeta lo que ya llegó": /if \(await direccionQueYaLlego\(email\)\) return null;[\s\S]*esDireccionGenerica\(email\) && !\(await correoConfirmado\(email\)\) && \(buzon !== "existe" \|\| await frenoDeRebotesActivo\(\)\)/.test(motivo),
       "ciudad limpia para buscar": m.ciudadParaBuscarEmpresa("Madrid, Comunidad de Madrid") === "Madrid" && m.ciudadParaBuscarEmpresa("Vitoria-Gasteiz (Álava)") === "Vitoria-Gasteiz",
       "sin ciudad si no es un sitio": m.ciudadParaBuscarEmpresa("España") === undefined && m.ciudadParaBuscarEmpresa("Remoto") === undefined && m.ciudadParaBuscarEmpresa("") === undefined && m.ciudadParaBuscarEmpresa(undefined) === undefined,
       "las pantallas de ofertas pasan la ciudad": ["components/JobCard.tsx", "components/ChatSendPanel.tsx", "components/GusiChat.tsx", "app/app/ofertas/[id]/OfertaDetalleClient.tsx"].every((f) => leerFuente(f).includes("ciudadParaBuscarEmpresa(") && leerFuente(f).includes("deOferta: true")),
@@ -6001,7 +6002,7 @@ test("un correo deducido de otra empresa u otro país no se ofrece, y el extract
       "un buzón de cualquiera no se juzga por el nombre": vale("barpepe@gmail.com", "Bar Pepe", "es"),
       "lo que escribió la empresa en la oferta vale siempre": vale("rrhh@otra.de", "Lo que sea", "es", "alta"),
       "sin correo, nada": !vale("", "Amazon", "es") && !vale(null, "Amazon", "es"),
-      "la búsqueda, la ficha, para ti y au pair lo comprueban": ["app/api/jobs/search/route.ts", "app/app/ofertas/[id]/page.tsx", "lib/job-search/ofertas-para-ti.ts", "app/api/au-pair/ofertas/route.ts", "app/api/au-pair/agencias/route.ts"].every((f) => leerFuente(f).includes("correoCreibleParaOferta(")),
+      "la búsqueda, la ficha, para ti y au pair lo comprueban": ["app/api/jobs/search/route.ts", "app/app/ofertas/[id]/page.tsx", "lib/job-search/ofertas-para-ti.ts", "app/api/au-pair/ofertas/route.ts", "app/api/jobs/detail/route.ts"].every((f) => leerFuente(f).includes("correoParaElCv(") && leerFuente(f).includes("enviableSql(")) && leerFuente("lib/job-search/correo-enviable.ts").includes("o.enviable === true && correoCreibleParaOferta(") && leerFuente("app/api/au-pair/agencias/route.ts").includes("correoCreibleParaOferta("),
       "el extractor prueba solo los dominios del país": worker.includes("guessTlds(country)") && !/'de', 'fr', 'es', 'it', 'se'/.test(worker),
       "el extractor solo acepta correos del propio dominio y que pasen la comprobación de la app": worker.includes("if (!suyos.length) return null") && worker.includes("correoCreibleParaOferta(email, name, country, null)"),
       "la web tiene que nombrar a la empresa": worker.includes("nombraALaEmpresa(html, name)"),
@@ -6191,7 +6192,7 @@ test("el área de contratación va dentro de la app y con su diseño", () => {
   const checks = {
     [`sin el marco común: ${sinMarco.join(", ")}`]: sinMarco.length === 0,
     [`con su cabecera de antes: ${conCabeceraPropia.join(", ")}`]: conCabeceraPropia.length === 0,
-    "la barra de la app sale en estas pantallas, solo con sesión": /const RUTAS_EMPRESA = \["\/empresas\/candidatos", "\/empresas\/entrevistas", "\/empresas\/equipo", "\/empresas\/alta", "\/talento"\]/.test(nav)
+    "la barra de la app sale en estas pantallas, solo con sesión": /const RUTAS_EMPRESA = \["\/empresas\/candidatos", "\/empresas\/entrevistas", "\/empresas\/equipo", "\/empresas\/alta", "\/empresas\/publicar", "\/talento"\]/.test(nav)
       && nav.includes('const enApp = pathname.startsWith("/app") || (enAreaEmpresa && !!userId);'),
     "las pestañas llevan a las tres partes": ["/empresas/candidatos", "/empresas/entrevistas", "/empresas/equipo"].every((r) => leerFuente("components/empresas/AreaContratacion.tsx").includes(`href: "${r}"`)),
   };
@@ -7592,10 +7593,11 @@ test("sin correo de la empresa, tarjeta y ficha llevan directo a inscribirse en 
   const tarjeta = leerFuente("components/JobCard.tsx");
   const ficha = leerFuente("app/app/ofertas/[id]/OfertaDetalleClient.tsx");
   const ok = {
-    "tarjeta": tarjeta.includes("const sinCorreo = !emailEmpresa && /^https?:\\/\\//i.test(url || \"\");") && tarjeta.includes("const aWeb = !!oficial || portal || sinCorreo;"),
-    "ficha (menos au pair)": ficha.includes("const sinCorreo = !oferta.email_empresa && !!oferta.url && !esAuPair;") && ficha.includes("const aWeb = !!oficial || portal || sinCorreo;"),
+    "tarjeta": tarjeta.includes("const sinCorreo = (!emailEmpresa || correoNoSirve) && /^https?:\\/\\//i.test(url || \"\");") && tarjeta.includes("const aWeb = !!oficial || portal || sinCorreo;"),
+    "ficha (menos au pair)": ficha.includes("const sinCorreo = (!oferta.email_empresa || correoNoSirve) && !!oferta.url && !esAuPair;") && ficha.includes("const aWeb = !!oficial || portal || sinCorreo;"),
     "ni rastro del «te avisamos» que no avisaba": !/te avisamos cuando lo encontremos/.test(tarjeta + ficha),
-    "Guardados recibe el correo (si no, ninguna guardada dejaba enviar el CV)": leerFuente("app/api/jobs/detail/route.ts").includes("correoCreibleParaOferta(j.contactEmail, j.company, j.country, j.contactEmailConfianza)"),
+    "Guardados recibe el correo (si no, ninguna guardada dejaba enviar el CV)": leerFuente("app/api/jobs/detail/route.ts").includes("...(correo ? { emailEmpresa: correo,"),
+    "si al enviar el correo no sirve, el botón pasa a inscribirse": [tarjeta, ficha].every((t) => t.includes("setCorreoNoSirve(true)")) && leerFuente("app/api/cv-sender/send/route.ts").includes("correoNoSirve: true"),
   };
   const malos = Object.entries(ok).filter(([, v]) => !v).map(([k]) => k);
   if (malos.length) console.log(`     ↳ ${malos.join(" · ")}`);
@@ -8905,6 +8907,78 @@ test("la memoria del proceso se ve por dentro, solo con la clave, y el vigilante
     && r.includes("m.heapUsed") && r.includes("number_of_detached_contexts") && !/getPool|query\(/.test(r)
     && v.includes("curl -sf --max-time 5 -H @- http://localhost:8892/api/admin/memoria") && v.includes('$(leer ADMIN_SECRET)')
     && /buscaycurra-nextjs 2>\/dev\/null\) \$NODE_MEM" >> \/root\/memoria-app\.log/.test(v);
+});
+
+// ── ¿SE LE PUEDE ESCRIBIR? UNA SOLA VERDAD (22 dic 2026) ─────────────────────
+//
+// Michel: «no me está dando el correo y me está presentando la oferta… son flujos de
+// gente que perdemos». La oferta decía «Enviar CV» con un info@ adivinado y el envío se
+// negaba al pulsar. Medido: 230.176 ofertas en España, 132.000 con correo, y solo a
+// 28.788 se les podía escribir. Casos reales de ese día.
+test("la oferta y el envío deciden igual a qué correo se puede mandar un CV", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { unlinkSync } = await import("node:fs");
+  const { createRequire } = await import("node:module");
+  const salida = ".sello-correo-enviable.cjs";
+  try {
+    execFileSync("npx", ["esbuild", "lib/job-search/correo-oferta.ts", "--bundle", "--format=cjs", "--platform=node", `--outfile=${salida}`, "--log-level=error"], { stdio: "pipe", shell: true });
+    process.env.CORREO_OFERTA_CJS = `${process.cwd()}/${salida}`;
+    const { motivoDe, ENVIABLE, GENERICAS } = createRequire(import.meta.url)("./vps/correos-enviables.js");
+    const nada = { entregados: new Set(), rebotados: new Set(), buzones: new Map(), deSuWeb: new Set() };
+    const de = (empresa, email, confianza = "media", sabido = {}) => motivoDe({ empresa: empresa.toLowerCase(), pais: "es", email, confianza }, { ...nada, ...sabido });
+    const search = leerFuente("app/api/jobs/search/route.ts");
+    const checks = {
+      "un genérico adivinado espera a comprobarse": de("Prosegur", "info@prosegur.com") === "dudoso" && !ENVIABLE.has("dudoso"),
+      "si lo publica en su web, sí": de("Isprox", "info@isprox.com", "media", { deSuWeb: new Set(["isprox\tes\tinfo@isprox.com"]) }) === "web",
+      "si ya le llegó un CV o su servidor lo confirma, sí": de("Domestiko.com", "jobs@domestiko.com", "media", { entregados: new Set(["jobs@domestiko.com"]) }) === "entregado"
+        && de("Prosegur", "info@prosegur.com", "media", { buzones: new Map([["info@prosegur.com", "existe"]]) }) === "buzon",
+      "si lo escribió la empresa en la oferta, sí": de("Bar Pepe", "rrhh@barpepe.es", "alta") === "oferta" && ENVIABLE.has("oferta"),
+      "de otra empresa o país, no": de("El Corte Inglés", "info@el-corte-ingles.de") === "no_creible" && de("Michael Page", "enquiries@michaelpage.com.au") === "no_creible",
+      "ni si rebotó o no existe, aunque viniera en la oferta": de("Bar Pepe", "rrhh@barpepe.es", "alta", { rebotados: new Set(["rrhh@barpepe.es"]) }) === "rebotado"
+        && de("Bar Pepe", "rrhh@barpepe.es", "alta", { buzones: new Map([["rrhh@barpepe.es", "no-existe"]]) }) === "no_existe",
+      "a marketing o soporte no se manda un CV": de("Knowmad Mood", "marketing@knowmadmood.com") === "no_es_para_cv" && de("Elastic", "support@elastic.com") === "no_es_para_cv",
+      "una dirección propia de selección, sí": de("Eurofirms", "seleccion.zaragoza@eurofirms.es") === "nominal",
+      // «Entregado» no bastaba: el buzón tragaba el correo, pero era de un portal, de soporte,
+      // de otra empresa o de la oficina de otro país. Todos reales, del 22 dic.
+      "aunque se entregue, ni portales ni soporte ni el comité de empresa": [["Cronoshare.com", "jobs@cronoshare.com"], ["Ethos", "support@ethoslife.com"], ["Airbus", "contact.accueil@cseairbus.com"], ["TusClasesParticulares", "info@tusclasesparticulares.com"]]
+        .every(([e, c]) => !ENVIABLE.has(de(e, c, "media", { entregados: new Set([c]) }))),
+      "ni la oficina de otro país, ni el correo de una persona": ["recrutement@alten.com", "lucia.inventada@alten.com", "hr.canada@alten.com"].every((c) => de("Alten", c) === "no_es_para_cv") && motivoDe({ empresa: "alten", pais: "fr", email: "recrutement@alten.com", confianza: "media" }, nada) === "nominal",
+      "Generali no es la Generalitat, ni ABB una cooperativa": de("Generalitat Valenciana", "careers@generali.com") === "no_creible" && de("ABB", "gabbiano@gabbianoservizicoop.org") === "no_creible" && de("Knowmad Mood", "rrhh@knowmadmood.com") !== "no_creible" && de("Grupo Carter", "hola@gruascarter.com") === "nominal",
+      "privacidad y quejas, ni aunque salgan en la oferta": ["lopdgrupoeiffage@eiffage.es", "u003cdpo@starkfuture.com", "reclamaciones@primeit.es"].every((c) => de("X", c, "alta") === "no_es_para_cv"),
+      "los portales, los mismos en el rastreador": (() => { const suyos = leerFuente("scripts/vps/rastreador-empresas.js").match(/const PORTALES = new Set\(\[([^\]]*)/)[1]; const app = leerFuente("lib/job-search/portales-empleo.ts").match(/const NOMBRES_PORTAL[^{]*\{([^}]*)/)[1].replace(/\/\/.*/g, ""); return [...app.matchAll(/([a-z0-9]+):/g)].every((m) => suyos.includes(`'${m[1]}'`)); })(),
+      "el filtro del servidor se compila en cada despliegue": /npx esbuild lib\/job-search\/correo-oferta\.ts [^\n]*--outfile=\/root\/correo-oferta\.nuevo\.cjs/.test(leerFuente("build-deploy.sh")),
+      "la misma lista de genéricos que la web": leerFuente("lib/cv-sender/direccion-generica.ts").includes(String(GENERICAS)),
+      "la búsqueda pone primero las que se pueden solicitar aquí": search.includes("t.turno NULLS LAST, ") && search.includes("PARTITION BY lower(correo)") && search.includes("LEFT JOIN correo_estado ce") && search.includes("totalDirectas:"),
+      "las nuevas cada 10 minutos y todas de madrugada": leerFuente("scripts/vps/correos-nuevas.sh").includes("correos-enviables.js --horas=6") && leerFuente("scripts/vps/mantenimiento-emails.sh").includes("node /root/correos-enviables.js 2>&1"),
+      "comprobar buzones pide el secreto antes de nada": /export async function POST\([^)]*\) \{\s*if \(!secretIguales\(req\.headers\.get\("x-sync-secret"\), process\.env\.ADMIN_SECRET\)\)/.test(leerFuente("app/api/admin/comprobar-buzones/route.ts")),
+      "los buzones, de uno en uno, y se para si el puerto está cortado": /for \(const \{ email \} of rows\)/.test(leerFuente("app/api/admin/comprobar-buzones/route.ts")) && leerFuente("app/api/admin/comprobar-buzones/route.ts").includes('if (cuenta["no-se-sabe"] === 3'),
+    };
+    const malos = Object.entries(checks).filter(([, ok]) => !ok).map(([k]) => k);
+    if (malos.length) console.log(`     ↳ ${malos.join(" · ")}`);
+    return malos.length === 0;
+  } finally {
+    try { unlinkSync(salida); } catch { /* ya no está */ }
+  }
+});
+
+// ── TODAS LAS CASILLAS, CON EL MISMO DISEÑO (22 dic 2026) ────────────────────
+//
+// El alta de empresa tenía la razón social, el NIF, la web y la provincia en blanco: la
+// regla solo pintaba las casillas que decían su tipo. Aquí se mira que cualquier tipo de
+// casilla que use la app esté en la regla (pruebas/casillas.mjs lo mira en pantalla).
+test("ninguna casilla de la app se queda sin el diseño oscuro", async () => {
+  const { readdirSync } = await import("node:fs");
+  const css = leerFuente("app/globals.css").replace(/\r/g, "");
+  const regla = css.slice(css.indexOf("input:not([type]),"), css.indexOf("background: #0f1117 !important;"));
+  const propias = new Set(["checkbox", "radio", "range", "file", "hidden", "submit", "button"]);
+  const sin = [];
+  for (const f of ["app", "components"].flatMap((d) => readdirSync(d, { recursive: true }).map((x) => `${d}/${x}`)).filter((x) => x.endsWith(".tsx"))) {
+    for (const m of leerFuente(f).matchAll(/<input\b[^]*?\btype="([a-z-]+)"/g)) {
+      if (!propias.has(m[1]) && !regla.includes(`input[type="${m[1]}"]`)) sin.push(`${f}: ${m[1]}`);
+    }
+  }
+  if (sin.length) console.log(`     ↳ ${sin.slice(0, 5).join(" · ")}`);
+  return sin.length === 0 && regla.startsWith("input:not([type]),") && css.includes(":root { color-scheme: dark; }");
 });
 
 await Promise.all(pendientes);

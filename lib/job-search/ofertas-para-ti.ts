@@ -17,7 +17,7 @@ import { provinciaEnTexto } from "@/lib/guzzi/plazas-cursos";
 import { provinciaPorCodigoPostal } from "@/lib/guzzi/siguiente-paso";
 import { nombreProvincia } from "@/lib/cursos/plazas/provincias";
 import { nombresDeLaZona } from "@/lib/cursos/para-esa-persona";
-import { correoCreibleParaOferta } from "@/lib/job-search/correo-oferta";
+import { correoParaElCv, enviableSql } from "@/lib/job-search/correo-enviable";
 
 export interface OfertaParaTi {
   id: string;
@@ -66,7 +66,7 @@ export async function ofertasParaTi(cv: unknown, ciudadPerfil: string | null | u
   const enZona = [...enCiudad, ...provincias.map((p) => `%${p}%`)];
 
   const { rows } = await pool.query<{ id: string; title: string; company: string | null; city: string | null; salary: string | null; sourceName: string | null; sector: string | null;
-    descripcion: string | null; sourceUrl: string | null; scrapedAt: Date | null; contactEmail: string | null; contactEmailConfianza: string | null }>(
+    descripcion: string | null; sourceUrl: string | null; scrapedAt: Date | null; contactEmail: string | null; contactEmailConfianza: string | null; enviable: boolean }>(
     `WITH zona AS MATERIALIZED (
        SELECT id, title, company, city, salary, "sourceName", sector, "createdAt",
               left(description, 300) AS descripcion, "sourceUrl", "scrapedAt", "contactEmail", "contactEmailConfianza",
@@ -75,7 +75,8 @@ export async function ofertasParaTi(cv: unknown, ciudadPerfil: string | null | u
         WHERE "isActive" AND lower(country) = 'es' AND ("expiresAt" > NOW() OR "expiresAt" IS NULL)
           AND (city ILIKE ANY($3::text[]) OR province ILIKE ANY($3::text[]))
      )
-     SELECT * FROM zona WHERE title ~* $1 AND ($4::text IS NULL OR title !~* $4)
+     SELECT *, ${enviableSql("zona.")} AS enviable FROM (SELECT *, 'es' AS country FROM zona) zona
+      WHERE title ~* $1 AND ($4::text IS NULL OR title !~* $4)
       ORDER BY en_ciudad DESC, "createdAt" DESC
       LIMIT 60`,
     [regexDePatrones(patrones), enCiudad, enZona, excluir]
@@ -102,7 +103,7 @@ export async function ofertasParaTi(cv: unknown, ciudadPerfil: string | null | u
     salario: r.salary, fuente: r.sourceName, sector: r.sector,
     descripcion: r.descripcion, url: r.sourceUrl, fecha: r.scrapedAt ? new Date(r.scrapedAt).toISOString() : null,
     // Todas son de España (la consulta lo pide): un correo .de o de otra empresa no se da.
-    ...(correoCreibleParaOferta(r.contactEmail, r.company, "es", r.contactEmailConfianza)
+    ...(correoParaElCv({ correo: r.contactEmail, empresa: r.company, pais: "es", confianza: r.contactEmailConfianza, enviable: r.enviable })
       ? { emailEmpresa: r.contactEmail, emailConfianza: r.contactEmailConfianza }
       : { emailEmpresa: null, emailConfianza: null }),
   }));

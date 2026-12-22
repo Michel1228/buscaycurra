@@ -1,5 +1,10 @@
 // Rastrea webs oficiales para completar correos de ofertas sin contacto.
 // POR QUÉ (20 dic 2026): un correo equivocado puede enviar un CV a otra empresa.
+//
+// --conocidas (22 dic 2026): las empresas de España que YA tienen correo, pero uno
+// adivinado al que no se puede escribir (correo_estado). Se mira primero la web de ese
+// mismo dominio y, si la empresa publica un correo, sustituye al adivinado. El de antes
+// queda en empresa_rastreo.email_anterior, para poder deshacerlo.
 'use strict';
 
 const dns = require('node:dns').promises;
@@ -40,6 +45,7 @@ const PORTALES = new Set([
   'jobgether', 'jobgethersrl', 'francetravail', 'cronoshare', 'ernesto', 'sitly',
   'collectivework', 'jobslimnl', 'mercor', 'jobbydoo', 'jobtome', 'yoopies', 'jooble',
   'talantir', 'babysits', 'hosteleo', 'ziprecruiter', 'meteojob',
+  'tusclasesparticulares', 'gendajob',
 ]);
 const RELLENO = [
   'empresa europea', 'empresa', 'company', 'ver en oferta', 'confidencial',
@@ -91,7 +97,7 @@ const RAICES_CORREO_PERMITIDAS = [
   'empleos', 'empleo', 'talento', 'trabajo', 'bewerbung', 'recrutement',
   'karriere', 'careers', 'career', 'personal', 'recepcion', 'general',
   'oficina', 'contact', 'hello', 'hola', 'lavoro', 'rrhh', 'jobs', 'job',
-  'cv', 'hr', 'info',
+  'cv', 'hr', 'info', 'talent', 'escribenos',
 ];
 const CORREOS_EJEMPLO = new Set([
   'name', 'nombre', 'tunombre', 'yourname', 'your', 'tu', 'su', 'email',
@@ -349,13 +355,25 @@ function dominioDelCorreoValido(email, domain) {
       /^(co|com|org|net|ac|gov|edu|or|ne)$/.test(parts[1]) && parts[2].length === 2));
 }
 
-function elegirCorreo(emails, domain, country) {
-  const own = [...new Set(emails)].filter((email) =>
-    !correoProhibido(email) &&
+// Un buzón en otro idioma es de la oficina de otro país: recrutement@ en una oferta de España.
+const IDIOMA_DEL_BUZON = { recrutement: ['fr'], accueil: ['fr'], bonjour: ['fr'], karriere: ['de', 'no', 'nb', 'da'], bewerbung: ['de'], kontakt: ['de', 'pl', 'cs', 'sv', 'no', 'nb', 'da'], lavoro: ['it'] };
+function buzonEnOtroIdioma(local, country) {
+  const suyos = country === 'ca' ? ['en', 'fr'] : IDIOMAS_PAIS[String(country || '').toLowerCase()];
+  return !!suyos && normalizar(local).split(/[^a-z]+/).some((t) => IDIOMA_DEL_BUZON[t] && !IDIOMA_DEL_BUZON[t].some((l) => suyos.includes(l)));
+}
+
+/** ¿Es un buzón de personal o de contacto general, y no de otro país? (también correos-enviables.js) */
+function buzonParaCv(email, country) {
+  return !correoProhibido(email) &&
     !correoDeEjemplo(localPart(email)) &&
     raizPermitida(localPart(email)) &&
     !correoNombraOtroPais(localPart(email), country) &&
-    dominioDelCorreoValido(email, domain));
+    !buzonEnOtroIdioma(localPart(email), country);
+}
+
+function elegirCorreo(emails, domain, country) {
+  const own = [...new Set(emails)].filter((email) =>
+    buzonParaCv(email, country) && dominioDelCorreoValido(email, domain));
   own.sort((left, right) => {
     const rank = (email) => {
       const local = normalizar(localPart(email)).replace(/[^a-z]/g, '');
@@ -693,7 +711,11 @@ async function rastrearEmpresa(company, country, options = {}) {
   let site = null;
   let source = null;
   try {
-    const wiki = await cargarWikidata(company, country, client, state);
+    for (const domain of options.dominioConocido ? [options.dominioConocido, `www.${options.dominioConocido}`] : []) {
+      const verified = await verificarDominio(domain, company, country, 'adivinada', true, client, state);
+      if (verified) { site = { ...verified, domain: options.dominioConocido }; source = 'conocida'; break; }
+    }
+    const wiki = site ? [] : await cargarWikidata(company, country, client, state);
     for (const candidate of wiki) {
       const verified = await verificarDominio(candidate.domain, company, country, 'wikidata',
         candidate.needsCountryCheck, client, state);
@@ -771,6 +793,28 @@ function sqlSeleccionEmpresas() {
   `;
 }
 
+/**
+ * Las de España con un correo al que no se puede escribir y ningún otro que valga, de
+ * más a menos ofertas. Sale de correo_estado, que ya lleva la cuenta: recorriendo las
+ * ofertas tardaba 120 s y así menos de uno. El nombre viene en minúsculas.
+ */
+function sqlSeleccionConocidas() {
+  return `
+    SELECT COALESCE(json_agg(row_to_json(e)), '[]'::json) FROM (
+      SELECT ce.empresa, 'es' AS pais, sum(ce.ofertas)::int AS ofertas,
+             min(split_part(ce.email, '@', 2)) FILTER (WHERE ce.motivo <> 'no_creible') AS dominio,
+             min(ce.email) AS anterior
+        FROM correo_estado ce
+       WHERE ce.pais = 'es' AND NOT ce.enviable AND trim(ce.empresa) <> ''
+         AND NOT EXISTS (SELECT 1 FROM correo_estado b WHERE b.empresa = ce.empresa AND b.pais = 'es' AND b.enviable)
+         AND NOT EXISTS (SELECT 1 FROM empresa_rastreo r WHERE r.empresa = ce.empresa AND r.pais = 'es'
+                            AND r.intentado_en > now() - interval '30 days')
+       GROUP BY ce.empresa ORDER BY 3 DESC, 1
+       LIMIT :'limite'::int OFFSET :'saltar'::int
+    ) e;
+  `;
+}
+
 function crearTablaSql() {
   return `
     CREATE TABLE IF NOT EXISTS empresa_rastreo (
@@ -783,25 +827,32 @@ function crearTablaSql() {
       email text,
       PRIMARY KEY (empresa, pais)
     );
+    ALTER TABLE empresa_rastreo ADD COLUMN IF NOT EXISTS email_anterior text;
   `;
 }
 
-function sqlGuardarResultado() {
+function sqlGuardarResultado(sustituir = false) {
   return `
     UPDATE "JobListing"
        SET "contactEmail" = :'email',
            "contactEmailConfianza" = 'media'
-     WHERE company = :'empresa'
+     WHERE ${sustituir
+    // En minúsculas: ILIKE usa el índice de trigramas; el lower() descarta lo que no sea igual.
+    ? `company ILIKE replace(replace(replace(:'empresa', '\\', '\\\\'), '%', '\\%'), '_', '\\_') AND lower(company) = :'empresa'`
+    : "company = :'empresa'"}
        AND lower(country) = :'pais'
-       AND COALESCE("contactEmail",'') = '';
+       AND (COALESCE("contactEmail",'') = ''${sustituir ? ` OR "contactEmailConfianza" IS DISTINCT FROM 'alta'` : ''});
     INSERT INTO correo_por_empresa (empresa, pais, email)
     VALUES (lower(:'empresa'), :'pais', :'email')
-    ON CONFLICT (empresa, pais) DO NOTHING;
-    INSERT INTO empresa_rastreo (empresa, pais, intentado_en, resultado, fuente, dominio, email)
-    VALUES (:'empresa', :'pais', now(), :'resultado', :'fuente', :'dominio', :'email')
+    ON CONFLICT (empresa, pais) DO ${sustituir ? 'UPDATE SET email = EXCLUDED.email' : 'NOTHING'};
+    INSERT INTO empresa_rastreo (empresa, pais, intentado_en, resultado, fuente, dominio, email, email_anterior)
+    VALUES (:'empresa', :'pais', now(), :'resultado', :'fuente', :'dominio', :'email', NULLIF(:'anterior',''))
     ON CONFLICT (empresa, pais) DO UPDATE
       SET intentado_en = now(), resultado = EXCLUDED.resultado, fuente = EXCLUDED.fuente,
-          dominio = EXCLUDED.dominio, email = EXCLUDED.email;
+          dominio = EXCLUDED.dominio, email = EXCLUDED.email, email_anterior = EXCLUDED.email_anterior;
+    INSERT INTO correo_estado (empresa, pais, email, enviable, motivo)
+    VALUES (lower(:'empresa'), :'pais', lower(:'email'), true, 'web')
+    ON CONFLICT (empresa, pais, email) DO UPDATE SET enviable = true, motivo = 'web', actualizado_en = now();
   `;
 }
 
@@ -841,6 +892,7 @@ function argumentoSaltar(args) {
 
 async function ejecutar(args = process.argv.slice(2), dependencies = {}) {
   const prueba = args.includes('--prueba');
+  const conocidas = args.includes('--conocidas');
   const limit = argumentoLimite(args);
   const offset = argumentoSaltar(args);
   const runPsql = dependencies.psql || psql;
@@ -849,13 +901,13 @@ async function ejecutar(args = process.argv.slice(2), dependencies = {}) {
   const deadline = start + MAX_DURACION_MS;
   if (dependencies.createTable !== false) runPsql(crearTablaSql(), {}, TIMEOUT_GUARDADO_MS);
   const selectionStart = Date.now();
-  const output = runPsql(sqlSeleccionEmpresas(), { limite: limit, saltar: offset }, TIMEOUT_SELECCION_MS);
+  const output = runPsql(conocidas ? sqlSeleccionConocidas() : sqlSeleccionEmpresas(), { limite: limit, saltar: offset }, TIMEOUT_SELECCION_MS);
   console.log(`Selección de empresas: ${((Date.now() - selectionStart) / 1000).toFixed(1)}s`);
   const companies = JSON.parse(output.trim() || '[]');
   const client = dependencies.client || crearClienteHttp(dependencies);
   const queue = companies.filter((item) =>
     !esNombreDePortal(item.empresa) && !RELLENO.includes(String(item.empresa || '').trim().toLowerCase()));
-  const stats = { encontradas: 0, wikidata: 0, adivinada: 0, rechazadas: 0, total: queue.length };
+  const stats = { encontradas: 0, conocida: 0, wikidata: 0, adivinada: 0, rechazadas: 0, total: queue.length };
   let next = 0;
   async function worker() {
     while (next < queue.length && Date.now() - start < MAX_DURACION_MS) {
@@ -863,7 +915,7 @@ async function ejecutar(args = process.argv.slice(2), dependencies = {}) {
       const begin = Date.now();
       const credibilityFn = dependencies.credibilityFn || cargarComprobador();
       const result = await rastrear(item.empresa, item.pais, {
-        ...dependencies, client, credibilityFn, deadline,
+        ...dependencies, client, credibilityFn, deadline, dominioConocido: item.dominio || undefined,
       });
       stats.rechazadas += result.rechazadas;
       if (result.resultado === 'correo') {
@@ -874,10 +926,10 @@ async function ejecutar(args = process.argv.slice(2), dependencies = {}) {
       if (!prueba && Date.now() < deadline) {
         const values = {
           empresa: item.empresa, pais: item.pais, resultado: result.resultado,
-          fuente: result.fuente, dominio: result.dominio, email: result.email || '',
+          fuente: result.fuente, dominio: result.dominio, email: result.email || '', anterior: item.anterior || '',
         };
         try {
-          runPsql(result.resultado === 'correo' ? sqlGuardarResultado() : sqlGuardarIntento(),
+          runPsql(result.resultado === 'correo' ? sqlGuardarResultado(conocidas) : sqlGuardarIntento(),
             values, Math.min(TIMEOUT_GUARDADO_MS, Math.max(1, deadline - Date.now())));
         } catch (error) {
           saveError = `; error al guardar: ${error.message}`;
@@ -892,7 +944,7 @@ async function ejecutar(args = process.argv.slice(2), dependencies = {}) {
     }
   }
   await Promise.all(Array.from({ length: Math.min(4, queue.length) }, () => worker()));
-  console.log(`Resumen: ${stats.encontradas} correos; Wikidata ${stats.wikidata}; adivinadas ${stats.adivinada}; rechazadas ${stats.rechazadas}; ${((Date.now() - start) / 1000).toFixed(1)}s`);
+  console.log(`Resumen${conocidas ? ' (conocidas)' : ''}: ${stats.encontradas} correos; de su dominio ${stats.conocida}; Wikidata ${stats.wikidata}; adivinadas ${stats.adivinada}; rechazadas ${stats.rechazadas}; ${((Date.now() - start) / 1000).toFixed(1)}s`);
   return stats;
 }
 
@@ -911,6 +963,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+  buzonParaCv,
   MAX_HTTP_POR_EMPRESA,
   MAX_PAGINAS,
   MAX_DURACION_MS,
@@ -935,6 +988,7 @@ module.exports = {
   rastrearEmpresa,
   ejecutar,
   sqlGuardarResultado,
+  sqlSeleccionConocidas,
   sqlSeleccionEmpresas,
   terminoWikidata,
   verificarWeb,

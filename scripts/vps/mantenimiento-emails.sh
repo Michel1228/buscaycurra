@@ -41,5 +41,9 @@ for i in $(seq 1 12); do
 done
 log "propagados a otras ofertas de la misma empresa: $TOTAL"
 
+# A cuales de esos correos se les puede mandar un CV (22 dic 2026): lo leen la
+# busqueda, la ficha de la oferta y el envio.
+log "$(node /root/correos-enviables.js 2>&1 | paste -sd' ')"
+
 COB=$(docker exec buscaycurra-db psql -U buscaycurra -d buscaycurra -tAc "SELECT round(100.0*count(*) FILTER (WHERE \"contactEmail\" <> '')/NULLIF(count(*),0),1) FROM \"JobListing\" WHERE \"isActive\"=true AND (\"expiresAt\" > now() OR \"expiresAt\" IS NULL)")
 log "cobertura de email: ${COB}%"

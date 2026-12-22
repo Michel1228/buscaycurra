@@ -67,7 +67,9 @@ export default function OfertaDetalleClient({ oferta: ofertaInicial }: { oferta:
   const portal = !oficial && esOfertaDePortal({ empresa: oferta.empresa, correo: oferta.email_empresa });
   // Sin el correo de la empresa, directo a inscribirse en la oferta original
   // (20 dic 2026; ver components/JobCard.tsx). Las de au pair siguen con su envío.
-  const sinCorreo = !oferta.email_empresa && !!oferta.url && !esAuPair;
+  // Si al enviar resulta que ese correo no recibe, también (22 dic 2026).
+  const [correoNoSirve, setCorreoNoSirve] = useState(false);
+  const sinCorreo = (!oferta.email_empresa || correoNoSirve) && !!oferta.url && !esAuPair;
   const aWeb = !!oficial || portal || sinCorreo;
 
   // Qué se le dice a ESTA persona de ESTA oferta (marca-envio.ts).
@@ -204,8 +206,11 @@ export default function OfertaDetalleClient({ oferta: ofertaInicial }: { oferta:
         if (timerRef.current) clearTimeout(timerRef.current);
         timerRef.current = setTimeout(() => setEnviado(false), 3000);
       } else {
-        const err = await res.json().catch(() => ({})) as { error?: string };
-        showToast(err.error || "Error al enviar CV");
+        const err = await res.json().catch(() => ({})) as { error?: string; correoNoSirve?: boolean };
+        if (err.correoNoSirve && oferta.url && !esAuPair) {
+          setCorreoNoSirve(true);
+          showToast("El correo de esta empresa no recibe mensajes: inscríbete en su oferta. No te ha gastado ningún envío.");
+        } else showToast(err.error || "Error al enviar CV");
       }
     } catch (err) {
       showToast("Error de conexión al enviar CV");
@@ -515,12 +520,12 @@ export default function OfertaDetalleClient({ oferta: ofertaInicial }: { oferta:
         {/* Alojamiento en el país de destino (solo si no es España) */}
         <AlojamientoOferta country={oferta.country} />
 
-        {(oferta.sector || (oferta.email_empresa && !portal)) && (
+        {(oferta.sector || (oferta.email_empresa && !portal && !correoNoSirve)) && (
           <div className="mt-4 pt-4 flex flex-wrap gap-4 text-xs" style={{ borderTop: "1px solid rgba(148,163,184,0.14)", color: "#8b98ad" }}>
             {oferta.sector && (
               <span>Sector: <strong style={{ color: "#94a3b8" }}>{oferta.sector}</strong></span>
             )}
-            {oferta.email_empresa && !portal && (
+            {oferta.email_empresa && !portal && !correoNoSirve && (
               <span className="inline-flex items-center gap-1.5 flex-wrap">
                 Email: <strong style={{ color: "#94a3b8" }}>{oferta.email_empresa}</strong>
                 {/* Distinguir un email real de un patrón deducido: sin esto el

@@ -22,6 +22,7 @@ import { motivoPortalDeEmpleo } from "@/lib/job-search/portales-empleo";
 import { esDireccionGenerica } from "@/lib/cv-sender/direccion-generica";
 import { frenoDeRebotesActivo } from "@/lib/cv-sender/freno-rebotes";
 import { comprobarBuzon } from "@/lib/cv-sender/buzon-existe";
+import { correoConfirmado } from "@/lib/job-search/correo-enviable";
 
 // Dominios reservados para ejemplos o que aparecen como plantilla en webs.
 const DOMINIOS_DE_RELLENO = new Set([
@@ -141,7 +142,10 @@ export async function motivoParaNoEnviar(email: string): Promise<string | null> 
   // la cuenta de Resend al 4 %, donde puede parar todos los correos. Medido con
   // las genéricas de noviembre: así rebotan ~8 % en vez de ~37 %. Y con los
   // rebotes cerca del límite (lib/cv-sender/freno-rebotes.ts), ni siquiera esas.
-  if (esDireccionGenerica(email) && (buzon !== "existe" || await frenoDeRebotesActivo())) {
+  // Las que la propia empresa puso en una oferta o publica en su web son suyas de
+  // verdad: a esas se les escribe (22 dic 2026). Antes se rechazaban igual que las
+  // adivinadas, aunque la empresa pidiera el CV en rrhh@ en el texto de la oferta.
+  if (esDireccionGenerica(email) && !(await correoConfirmado(email)) && (buzon !== "existe" || await frenoDeRebotesActivo())) {
     return `No sabemos si «${email}» existe: su servidor no lo confirma, y a estas direcciones genéricas la mitad de los CV rebotaban. Busca el correo en la web de la empresa o en la oferta. No te ha gastado ningún envío.`;
   }
   return null;

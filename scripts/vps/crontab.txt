@@ -24,6 +24,10 @@
 */10 * * * * /usr/bin/flock -n /tmp/correos-nuevas.lock bash /root/correos-nuevas.sh >> /root/correos-nuevas.log 2>&1
 # Rastreador de webs y correos de empresas (20 dic 2026); no instalar en servidor sin revisar el modo --prueba.
 */30 * * * * /usr/bin/flock -n /tmp/rastreador-empresas.lock nice -n 19 node /root/rastreador-empresas.js 50 >> /root/rastreador-empresas.log 2>&1
+# 22 dic 2026: las de España con un correo adivinado al que no se puede escribir: se busca el que publican en su web.
+15,45 * * * * /usr/bin/flock -n /tmp/rastreador-conocidas.lock nice -n 19 node /root/rastreador-empresas.js 120 --conocidas >> /root/rastreador-conocidas.log 2>&1
+# 22 dic 2026: confirmar los correos genéricos preguntando al servidor de la empresa, 10 cada 10 min (más deprisa cortan el puerto).
+5-59/10 * * * * /usr/bin/flock -n /tmp/comprobar-buzones.lock bash /root/comprobar-buzones.sh >> /root/comprobar-buzones.log 2>&1
 30 5 * * * /usr/bin/flock -n /tmp/limpiar-caducadas.lock nice -n 19 /root/limpiar-caducadas.sh >> /root/limpiar-caducadas.log 2>&1
 # Centinela: 12 comprobaciones contra los datos reales; correo si cambia el resultado (scripts/vps/centinela.sh)
 30 7 * * * /usr/bin/flock -n /tmp/centinela.lock bash /root/centinela.sh >> /root/centinela.log 2>&1
@@ -68,3 +72,7 @@
 30 23 * * * /usr/bin/flock -n /tmp/barrido-careerjet.lock bash /root/sync-careerjet-barrido.sh >> /root/sync-careerjet-barrido.log 2>&1
 # 30 nov 2026: las ofertas vivas, una fila por ciudad, para "ofertas parecidas" (scripts/vps/ofertas-por-ciudad.sql). A la hora mas tranquila.
 30 1 * * * /usr/bin/flock -n /tmp/ofertas-por-ciudad.lock bash /root/ofertas-por-ciudad.sh >> /root/ofertas-por-ciudad.log 2>&1
+# Semana gratis de Esencial (18 dic 2026): campana a los del plan gratis, una vez por persona,
+# y aviso antes del primer cobro. 09:00 UTC = 10:00 en Madrid, de lunes a viernes.
+0 9 * * 1-5 /usr/bin/flock -n /tmp/semana-gratis.lock bash /root/semana-gratis.sh >> /root/semana-gratis.log 2>&1
+5 9 * * 1-5 /usr/bin/flock -n /tmp/fin-prueba.lock bash /root/fin-prueba.sh >> /root/fin-prueba.log 2>&1

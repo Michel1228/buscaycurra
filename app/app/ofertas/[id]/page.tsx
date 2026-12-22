@@ -2,7 +2,7 @@ import { getPool } from "@/lib/db";
 import OfertaDetalleClient, { type OfertaDetalle } from "./OfertaDetalleClient";
 import { Search } from "lucide-react";
 import { jobPostingDe } from "@/lib/seo/job-posting";
-import { correoCreibleParaOferta } from "@/lib/job-search/correo-oferta";
+import { correoParaElCv, enviableSql } from "@/lib/job-search/correo-enviable";
 
 export default async function DetalleOfertaPage({
   params,
@@ -17,7 +17,7 @@ export default async function DetalleOfertaPage({
   const result = await pool.query(
     `SELECT "id", "title", "company", "city", "sourceUrl", "sourceName",
             "description", "salary", "sector", "createdAt", "country",
-            "contactEmail", "contactEmailConfianza", "expiresAt", "province"
+            "contactEmail", "contactEmailConfianza", "expiresAt", "province", ${enviableSql()} AS enviable
      FROM "JobListing" WHERE "id" = $1`,
     [id]
   );
@@ -99,7 +99,7 @@ export default async function DetalleOfertaPage({
     fuente: row.sourceName || "Desconocida",
     url: row.sourceUrl || "",
     // Si el correo deducido es de otra empresa u otro país, mejor no darlo.
-    ...(correoCreibleParaOferta(row.contactEmail, row.company, row.country, row.contactEmailConfianza)
+    ...(correoParaElCv({ correo: row.contactEmail, empresa: row.company, pais: row.country, confianza: row.contactEmailConfianza, enviable: row.enviable })
       ? { email_empresa: row.contactEmail, email_confianza: row.contactEmailConfianza || undefined }
       : { email_empresa: undefined, email_confianza: undefined }),
     sector: row.sector || "OTRO",

@@ -99,7 +99,7 @@ export default function PublicarOfertaPage() {
         </div>
 
       {/* Form */}
-      <div className="max-w-2xl mx-auto px-4 py-8">
+      <div className="max-w-2xl mx-auto">
         {exito ? (
           <div className="card-game p-8 text-center">
             <PartyPopper size={52} strokeWidth={1.3} className="mx-auto mb-4" style={{ color: "#22c55e" }} />

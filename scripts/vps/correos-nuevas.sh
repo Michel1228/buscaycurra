@@ -15,6 +15,8 @@
 #   1. el correo que la empresa escribe en el texto de la oferta
 #   2. el correo de esa empresa en ese pais (tabla correo_por_empresa, que el
 #      mantenimiento rehace cada madrugada con todos los filtros)
+#   3. a cuales se les puede escribir de verdad (tabla correo_estado,
+#      correos-enviables.js, 22 dic 2026): la busqueda las pone primero
 #
 # Crontab (scripts/vps/crontab.txt):
 #   */10 * * * * /usr/bin/flock -n /tmp/correos-nuevas.lock bash /root/correos-nuevas.sh >> /root/correos-nuevas.log 2>&1
@@ -31,3 +33,4 @@ N1=$(echo "$S1" | grep -oP 'UPDATE \K[0-9]+' | tail -1)
 N2=$(echo "$S2" | grep -oP 'UPDATE \K[0-9]+' | tail -1)
 
 echo "$(date '+%F %T') del texto: ${N1:-0} | de su empresa: ${N2:-0}${ERR:+ | $ERR}"
+node /root/correos-enviables.js --horas=6 2>&1 | grep -v " en 0 ofertas"

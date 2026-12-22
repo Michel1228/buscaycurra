@@ -86,6 +86,8 @@ function BuscarPageInner() {
   const [error, setError] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [totalResultados, setTotalResultados] = useState(0);
+  // A cuántas se les puede mandar el CV desde aquí: van primero (22 dic 2026).
+  const [totalDirectas, setTotalDirectas] = useState(0);
   const [hayMas, setHayMas] = useState(false);
   const [fuenteResultados, setFuenteResultados] = useState<string>("");
   // Explica en pantalla por que ha cambiado el pais de la busqueda.
@@ -471,6 +473,7 @@ function BuscarPageInner() {
       const source = serverRes.status === "fulfilled" ? (serverRes.value.source || "") : "";
       setFuenteResultados(source);
       setTotalResultados(serverTotal > 0 ? serverTotal : todas.length);
+      setTotalDirectas(serverRes.status === "fulfilled" ? Number((serverRes.value as { totalDirectas?: number }).totalDirectas) || 0 : 0);
       setHayMas(serverHasMore);
       const cortada = serverRes.status === "fulfilled" ? (serverRes.value as { error?: string }).error : undefined;
       if (cortada && todas.length === 0) setAvisoPais(cortada);
@@ -862,6 +865,11 @@ function BuscarPageInner() {
                     <p className="text-xs" style={{ color: "#8b98ad" }}>
                       {esEnTiempoReal ? `${ofertas.length} ofertas` : `${ofertas.length} de ${totalEsMinimo ? "más de " : ""}${(totalResultados > ofertas.length ? totalResultados : ofertas.length).toLocaleString("es-ES")} ofertas`}
                     </p>
+                    {totalDirectas > 0 && totalDirectas < totalResultados && (
+                      <p className="text-[13px] mt-0.5" style={{ color: "#dbe3ee" }}>
+                        Primero, {totalDirectas === 1 ? <>la <strong style={{ color: "#bef264" }}>1</strong> a la que puedes</> : <>las <strong style={{ color: "#bef264" }}>{totalDirectas.toLocaleString("es-ES")}</strong> a las que puedes</>} mandar tu CV desde aquí. En las demás te inscribes en su web.
+                      </p>
+                    )}
                     {esEnTiempoReal && <p className="text-[10px]" style={{ color: "#8b98ad" }}>Resultados en tiempo real</p>}
                   </div>
                   <div className="flex items-center gap-2">

@@ -32,6 +32,13 @@ else
   exit 1
 fi
 
+# El filtro de correos de las ofertas, para los guiones de /root (22 dic 2026). Se compilaba
+# a mano y llevaba desde el 3 nov sin la lista de portales: los guiones daban por buenos
+# correos de Cronoshare o Superprof que la aplicación ya rechazaba.
+npx esbuild lib/job-search/correo-oferta.ts --bundle --format=cjs --platform=node --outfile=/root/correo-oferta.nuevo.cjs --log-level=error \
+  && mv /root/correo-oferta.nuevo.cjs /root/correo-oferta.cjs && echo "✉️  Filtro de correos al día" \
+  || echo "⚠️  No se pudo compilar /root/correo-oferta.cjs: sigue el anterior"
+
 # Cargar vars de .env.local
 source <(grep -E '^NEXT_PUBLIC_SUPABASE_URL=|^NEXT_PUBLIC_SUPABASE_ANON_KEY=|^NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=|^VAPID_PUBLIC_KEY=|^STRIPE_SECRET_KEY=' .env.local)
 

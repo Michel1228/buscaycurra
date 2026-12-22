@@ -95,7 +95,7 @@ function ReferidosPageInner() {
   return (
     <div className="min-h-screen pt-16" style={{ background: "#0f1117" }}>
       <div className="py-8 px-4">
-        <div className="max-w-2xl mx-auto text-center">
+        <div className="max-w-2xl mx-auto">
           <CabeceraPantalla
             Icono={Gift}
             titulo="Invita a un amigo y ganáis los"

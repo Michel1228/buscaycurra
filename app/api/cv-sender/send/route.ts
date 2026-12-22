@@ -207,7 +207,8 @@ export async function POST(request: NextRequest) {
     }
     const motivoNoEnviar = await motivoParaNoEnviar(companyEmail);
     if (motivoNoEnviar) {
-      return NextResponse.json({ error: motivoNoEnviar }, { status: 400 });
+      // correoNoSirve: la tarjeta cambia a «Inscribirme en la oferta» (22 dic 2026).
+      return NextResponse.json({ error: motivoNoEnviar, correoNoSirve: true }, { status: 400 });
     }
 
     // ── Verificar que el usuario tiene CV ───────────────────────────

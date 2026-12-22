@@ -8,7 +8,7 @@ import { tituloCoincide, expresionesDePalabraEntera } from "@/lib/job-search/sin
 import { comprobarEnSegundoPlano } from "@/lib/job-search/oferta-viva";
 import { salarioMinimoSql } from "@/lib/job-search/salario-sql";
 import { paisPorNombre } from "@/lib/paises";
-import { correoCreibleParaOferta } from "@/lib/job-search/correo-oferta";
+import { correoParaElCv, enviableSql } from "@/lib/job-search/correo-enviable";
 import { empresaVisible } from "@/lib/job-search/empresa-visible";
 import { formasDeCiudad, condicionCiudad } from "@/lib/job-search/ciudad-busqueda";
 
@@ -60,6 +60,11 @@ function rowToOferta(j: Record<string, unknown>, location: string, userSkills: s
     match = Math.round((matched.length / Math.max(userSkills.length, 1)) * 100);
   }
 
+  // Si es de otra empresa u otro país (amazon.de en España), o es un genérico que
+  // nadie ha confirmado, no se da: la oferta lleva directa a inscribirse en su web
+  // (lib/job-search/correo-enviable.ts, 22 dic 2026).
+  const correo = correoParaElCv({ correo: j.contactemail as string, empresa: empresaOriginal, pais: j.country as string, confianza: j.contactemailconfianza as string, enviable: j.enviable });
+
   return {
     id: j.id,
     titulo: title,
@@ -75,10 +80,8 @@ function rowToOferta(j: Record<string, unknown>, location: string, userSkills: s
     // El email ya estaba guardado en la oferta (78% de las vivas lo tienen),
     // pero no se devolvia, asi que la tarjeta lo pedia a /api/company/extract
     // por el nombre de la empresa y, si eso fallaba, mostraba "sin email aun".
-    // Si es de otra empresa u otro país (amazon.de en España), no se da.
-    ...(correoCreibleParaOferta(j.contactemail as string, empresaOriginal, j.country as string, j.contactemailconfianza as string)
-      ? { emailEmpresa: j.contactemail as string, emailConfianza: (j.contactemailconfianza as string) || undefined }
-      : { emailEmpresa: undefined, emailConfianza: undefined }),
+    emailEmpresa: correo,
+    emailConfianza: correo ? (j.contactemailconfianza as string) || undefined : undefined,
   };
 }
 
@@ -356,26 +359,40 @@ export async function GET(request: NextRequest) {
     //    "camarero" en Madrid, de 10,5-16 s a 2,3 s, con las mismas 210. En una
     //    ciudad pequeña (Tudela) va directo por la ciudad: 26 ms.
     // 3. Se ordena, se corta la página y solo de esas se lee el texto.
+    //
+    // PRIMERO LAS QUE SE PUEDEN SOLICITAR AQUÍ (22 dic 2026, Michel): las que tienen
+    // un correo al que sí se puede mandar el CV (correo_estado); después, las que se
+    // solicitan en su web. Dentro de cada grupo, el orden de siempre, pero por turnos:
+    // una oferta de cada empresa, luego otra… Sin turnos, una sola se llevaba un tercio
+    // de los primeros puestos y solo se le puede escribir una vez cada 15 días.
     const paisFuera = !!condicionPais && formasCiudad.length > 0;
-    const orden = (a: string) => `
-        CASE WHEN ${a}"scrapedAt" > NOW() - INTERVAL '7 days' THEN 0
+    const orden = (a: string, turno = `${a}turno NULLS LAST, `) => `
+        ${turno}CASE WHEN ${a}"scrapedAt" > NOW() - INTERVAL '7 days' THEN 0
              WHEN ${a}"scrapedAt" > NOW() - INTERVAL '30 days' THEN 1
              ELSE 2 END,
         md5(${a}id::text || to_char(NOW(), 'YYYYDDD'))`;
     const construirSql = (conds: string[]) => `
       WITH cand AS MATERIALIZED (
-        SELECT id, "scrapedAt"${paisFuera ? ", country" : ""} FROM "JobListing"
+        SELECT id, "scrapedAt", country, company, "contactEmail", "contactEmailConfianza" FROM "JobListing"
          WHERE ${(paisFuera ? conds.filter(c => c !== condicionPais) : conds).join(" AND ")}
       ), vale AS MATERIALIZED (
-        SELECT id, "scrapedAt" FROM cand${paisFuera ? ` WHERE ${condicionPais}` : ""}
+        SELECT id, "scrapedAt",
+               COALESCE(ce.enviable, "contactEmail" <> '' AND "contactEmailConfianza" = 'alta', false) AS enviable, "contactEmail" AS correo
+          FROM cand LEFT JOIN correo_estado ce
+            ON ce.empresa = COALESCE(lower(company), '') AND ce.pais = lower(country) AND ce.email = lower("contactEmail")
+        ${paisFuera ? ` WHERE ${condicionPais}` : ""}
+      ), turnos AS (
+        SELECT id, row_number() OVER (PARTITION BY lower(correo) ORDER BY ${orden("", "")}) AS turno FROM vale WHERE enviable
       ), pagina AS (
-        SELECT id, "scrapedAt" FROM vale ORDER BY ${orden("")} LIMIT $${idx} OFFSET $${idx + 1}
+        SELECT v.id, v."scrapedAt", v.enviable, t.turno FROM vale v LEFT JOIN turnos t ON t.id = v.id
+         ORDER BY ${orden("v.", "t.turno NULLS LAST, ")} LIMIT $${idx} OFFSET $${idx + 1}
       )
       SELECT j.id, j.title, j.company, j.city, j.province, j.salary,
              -- Solo el principio: mapJob() ya recorta a 200 caracteres.
              LEFT(j.description, 300) AS description,
              j."sourceUrl" AS sourceurl, j."sourceName" AS sourcename, j."scrapedAt" AS scrapedat,
              j."contactEmail" AS contactemail, j."contactEmailConfianza" AS contactemailconfianza, j.country,
+             p.enviable, (SELECT count(*) FROM vale WHERE enviable) AS total_directas,
              (SELECT count(*) FROM vale) AS total_encontrado
         FROM pagina p JOIN "JobListing" j ON j.id = p.id
        ORDER BY ${orden("p.")}
@@ -399,7 +416,8 @@ export async function GET(request: NextRequest) {
         const nuevas = await pool.query(
           `SELECT id, title, company, city, province, salary, LEFT(description, 300) AS description,
                   "sourceUrl" AS sourceurl, "sourceName" AS sourcename, "scrapedAt" AS scrapedat,
-                  "contactEmail" AS contactemail, "contactEmailConfianza" AS contactemailconfianza, country
+                  "contactEmail" AS contactemail, "contactEmailConfianza" AS contactemailconfianza, country,
+                  ${enviableSql()} AS enviable
              FROM "JobListing" WHERE ${whereClause}
             ORDER BY "createdAt" DESC
             LIMIT $${idx} OFFSET $${idx + 1}`,
@@ -447,9 +465,10 @@ export async function GET(request: NextRequest) {
            SELECT j.id, j.title, j.company, j.city, j.province, j.salary, LEFT(j.description, 300) AS description,
                   j."sourceUrl" AS sourceurl, j."sourceName" AS sourcename, j."scrapedAt" AS scrapedat,
                   j."contactEmail" AS contactemail, j."contactEmailConfianza" AS contactemailconfianza, j.country,
+                  ${enviableSql("j.")} AS enviable,
                   (SELECT count(*) FROM cand) AS total_encontrado
              FROM cand c JOIN "JobListing" j ON j.id = c.id
-            ORDER BY
+            ORDER BY enviable DESC,
               CASE WHEN c."scrapedAt" > NOW() - INTERVAL '7 days' THEN 0
                    WHEN c."scrapedAt" > NOW() - INTERVAL '30 days' THEN 1
                    ELSE 2 END,
@@ -611,12 +630,13 @@ export async function GET(request: NextRequest) {
           `SELECT id, title, company, city, province, salary, LEFT(description, 300) AS description,
                   "sourceUrl" AS sourceurl, "sourceName" AS sourcename, "scrapedAt" AS scrapedat,
                   "contactEmail" AS contactemail, "contactEmailConfianza" AS contactemailconfianza, country,
+                  ${enviableSql()} AS enviable,
                   COUNT(*) OVER() AS total_encontrado
              FROM "JobListing"
             WHERE "isActive" = true AND ("expiresAt" > NOW() OR "expiresAt" IS NULL)
               AND ${condicionCiudad(1, formasCiudad.length)}
               AND (${orsLoc.join(" OR ")})${condPais}
-            ORDER BY
+            ORDER BY enviable DESC,
               CASE WHEN "scrapedAt" > NOW() - INTERVAL '7 days' THEN 0
                    WHEN "scrapedAt" > NOW() - INTERVAL '30 days' THEN 1
                    ELSE 2 END,
@@ -651,7 +671,7 @@ export async function GET(request: NextRequest) {
       const ofertas = deduped.map(j => rowToOferta(j, location, userSkills));
       // Las que ya no estén en la web de origen se retiran para la próxima búsqueda.
       comprobarEnSegundoPlano(ofertas.map(o => String(o.id)));
-      return NextResponse.json({ ofertas, total: totalDB, page, hasMore: offset + ofertas.length < totalDB, keyword, location, source: "database" });
+      return NextResponse.json({ ofertas, total: totalDB, totalDirectas: Number(dbResult.rows[0]?.total_directas || 0), page, hasMore: offset + ofertas.length < totalDB, keyword, location, source: "database" });
     }
 
     // NUNCA fallback a live-api para busquedas categorizadas

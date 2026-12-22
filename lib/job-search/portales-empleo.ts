@@ -49,6 +49,8 @@ const DOMINIOS_PORTAL: Record<string, number> = {
   "francetravail.fr": 28,
   "studentjob.co.uk": 25,
   "meteojob.com": 17,
+  "tusclasesparticulares.com": 162, // 22 dic 2026: clases particulares, como Superprof
+  "genda.es": 228,                 // 22 dic 2026: portal de empleo ("Genda Job")
 };
 
 /**
@@ -79,6 +81,8 @@ const NOMBRES_PORTAL: Record<string, number> = {
   hosteleo: 84,
   ziprecruiter: 60,
   meteojob: 17,
+  tusclasesparticulares: 162,
+  gendajob: 228,
 };
 
 /** "PLC Banen", "Vapro Banen", "Banen bij X": portales neerlandeses de ofertas. */

@@ -94,34 +94,8 @@ export default function AuPairOfertasRecientes({ modo = "au_pair" }: Props) {
         return;
       }
 
-      let email = oferta.email;
-      let confianza: string | undefined;
-
-      // Si no hay email, intentar extraerlo
-      if (!email || email === "Ver en oferta") {
-        try {
-          const extractRes = await fetch("/api/company/extract", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-            // El campo es "name": con "companyName" la API respondía 400 y esta
-            // búsqueda no encontraba nunca nada (30 sep 2026).
-            body: JSON.stringify({ name: oferta.company }),
-          });
-          const extractData = await extractRes.json() as { empresas?: Array<{ emailRrhh?: string; emailConfianza?: string }> };
-          const primera = extractData.empresas?.[0];
-          if (primera?.emailRrhh) {
-            email = primera.emailRrhh;
-            confianza = primera.emailConfianza;
-          }
-        } catch {}
-      }
-
-      if (!email || email === "Ver en oferta") {
-        setErroresIdx(prev => ({ ...prev, [idx]: "No se pudo obtener el email de contacto" }));
-        setEnviandoIdx(null);
-        return;
-      }
-      if (!(await confirmarEnvioADireccion({ email, empresa: oferta.company, confianza }))) {
+      const email = oferta.email;
+      if (!(await confirmarEnvioADireccion({ email, empresa: oferta.company }))) {
         setEnviandoIdx(null);
         return;
       }
@@ -144,7 +118,11 @@ export default function AuPairOfertasRecientes({ modo = "au_pair" }: Props) {
 
       const data = await res.json();
 
-      if (!res.ok) {
+      if (!res.ok && data.correoNoSirve && oferta.url) {
+        // La empresa no recibe en ese correo: el botón pasa a «Inscribirme».
+        setOfertas(prev => prev.map((o, i) => (i === idx ? { ...o, email: "" } : o)));
+        setErroresIdx(prev => ({ ...prev, [idx]: "Su correo no recibe mensajes: inscríbete en su web. No te ha gastado ningún envío." }));
+      } else if (!res.ok) {
         setErroresIdx(prev => ({ ...prev, [idx]: data.error || "Error al enviar" }));
       } else {
         setEnviadosIdx(prev => new Set([...prev, idx]));
@@ -190,7 +168,7 @@ export default function AuPairOfertasRecientes({ modo = "au_pair" }: Props) {
                 {" · "}
                 <span className="text-[#f1f5f9] font-bold">{stats.empresas}</span> agencias y familias
                 {" · "}
-                <span className="text-[#22c55e]">envío directo desde BuscayCurra</span>
+                <span className="text-[#22c55e]">con tu CV desde aquí o en su web</span>
               </>
             ) : "..."}
           </p>
@@ -247,6 +225,10 @@ export default function AuPairOfertasRecientes({ modo = "au_pair" }: Props) {
                     <span className="flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg font-medium text-[#22c55e]" style={{ background: "rgba(34,197,94,0.08)" }}>
                       <CheckCircle2 className="w-3 h-3" /> Enviado
                     </span>
+                  ) : !o.email ? (
+                    <a href={o.url} target="_blank" rel="noopener noreferrer" className="boton-neon flex items-center gap-1 text-[13px] px-4 !min-h-[40px]">
+                      Inscribirme <ArrowRight className="w-3 h-3" />
+                    </a>
                   ) : (
                     <button
                       onClick={() => enviarCv(i, o)}
@@ -267,7 +249,7 @@ export default function AuPairOfertasRecientes({ modo = "au_pair" }: Props) {
         </div>
       ) : (
         <p className="text-sm text-[#8b98ad] text-center py-4">
-          Cargando ofertas {modo === "live_in_nanny" ? "live-in nanny" : "au pair"}...
+          Ahora mismo no hay ofertas {modo === "live_in_nanny" ? "live-in nanny" : "au pair"}. Vuelve a mirar en unos días.
         </p>
       )}
 

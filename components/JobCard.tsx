@@ -81,7 +81,10 @@ export default function JobCard({
   // la oferta original para inscribirse allí, en vez de «Enviar CV» y un «te
   // avisamos» que no avisaba a nadie. Cuando el rastreador de empresas encuentra
   // su correo, la oferta vuelve a tener «Enviar CV».
-  const sinCorreo = !emailEmpresa && /^https?:\/\//i.test(url || "");
+  // Y si al enviar resulta que ese correo no recibe (22 dic 2026), lo mismo: antes
+  // salía un aviso y ahí se quedaba la persona, sin forma de solicitar la oferta.
+  const [correoNoSirve, setCorreoNoSirve] = useState(false);
+  const sinCorreo = (!emailEmpresa || correoNoSirve) && /^https?:\/\//i.test(url || "");
   const aWeb = !!oficial || portal || sinCorreo;
   // Las de portales (Domestiko...) se leen enteras en NUESTRA ficha (13 nov 2026):
   // desde la lista no se sale a ninguna web de fuera. La única salida, si quiere
@@ -197,8 +200,9 @@ export default function JobCard({
         setEstadoEnvio("ok");
         setTimeout(() => setEstadoEnvio("idle"), 4000);
       } else {
-        const err = await res.json().catch(() => ({})) as { error?: string };
-        alert(err.error || "Error al enviar CV");
+        const err = await res.json().catch(() => ({})) as { error?: string; correoNoSirve?: boolean };
+        if (err.correoNoSirve && /^https?:\/\//i.test(url || "")) setCorreoNoSirve(true);
+        else alert(err.error || "Error al enviar CV");
       }
     } catch {
       alert("Error de conexión al enviar CV");
@@ -262,7 +266,7 @@ export default function JobCard({
             <span>{distancia}</span>
           </div>
         )}
-        {emailEmpresa && !portal && (
+        {emailEmpresa && !portal && !correoNoSirve && (
           <div className="flex items-center gap-1 mt-1 text-[11px]" style={{ color: "#f0c040" }}>
             <span>✉️</span><span>{emailEmpresa}</span>
           </div>
@@ -320,6 +324,11 @@ export default function JobCard({
         </p>
       )}
 
+      {correoNoSirve && (
+        <p role="status" className="text-[11px] leading-snug" style={{ color: "#fcd34d" }}>
+          El correo de esta empresa no recibe mensajes: inscríbete en su oferta. No te ha gastado ningún envío.
+        </p>
+      )}
       {portal && (
         <p className="text-[11px] leading-snug" style={{ color: "#94a3b8" }}>
           La empresa recibe las candidaturas en su propia oferta: léela aquí y Guzzi te prepara el CV antes de apuntarte.
