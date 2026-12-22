@@ -117,7 +117,7 @@ const MAS_FUNCIONES = [
 const FUNCIONES = [...GRUPOS_FUNCIONES.flatMap((g) => g.funciones.map((f) => [f.titulo, f.descripcion, f.ruta])), ...MAS_FUNCIONES];
 
 /** Dónde está cada cosa: siempre va, para que no invente rutas. */
-export const MAPA_APP = `DÓNDE ESTÁ CADA COSA EN BUSCAYCURRA (no inventes otras rutas)\n${FUNCIONES.map(([t, , r]) => `${t}: ${r}`).join(" · ")}`;
+export const MAPA_APP = `DÓNDE ESTÁ CADA COSA EN BUSCAYCURRA (no inventes otras rutas; la web es buscaycurra.es)\n${FUNCIONES.map(([t, , r]) => `${t}: ${r}`).join(" · ")}`;
 
 const palabras = (s: string) => llano(s).match(/[a-z]{4,}/g) || [];
 const VACIAS = new Set("para como donde cuando puedo quiero tengo hacer esta este esto trabajo empresa empresas buscaycurra guzzi aplicacion pagina cada todo todas todos sobre desde hasta mejor algo alguna algun alguien pero porque".split(" "));
@@ -131,6 +131,12 @@ function textoFunciones(mensaje: string): string {
     .filter((x) => x.n >= 2).sort((a, b) => b.n - a.n).slice(0, 3);
   return elegidas.length ? `CÓMO FUNCIONA EN BUSCAYCURRA\n${elegidas.map(({ f }) => `- ${f[0]} (${f[2]}): ${f[1]}`).join("\n")}` : "";
 }
+
+/** Los convenios no tienen datos abiertos: no se inventan sus cifras, se dice dónde está el texto. */
+const CONVENIOS = `CONVENIOS COLECTIVOS
+- No tienes las tablas de ningún convenio: no digas cifras suyas ni lo que «suele» poner. Di en una frase lo que no puede empeorar la ley y dónde está el texto.
+- Todos están en el registro oficial del Ministerio de Trabajo (REGCON), buscando por sector y provincia: https://expinterweb.mites.gob.es/regcon/pub/consultaPublica
+- Cuál es el suyo viene en el contrato y suele venir en la nómina. Desde el 19/11/2026 también tiene que decirlo la oferta.`;
 
 const PREGUNTA_PLAN = /\bplan(es)?\b(?! de)|\besencial\b|\bpro\b|suscri|cuota|(cuanto (cuesta|vale|cobrais)|precio|pagar|gratis).{0,30}(app|aplicacion|buscaycurra|guzzi|esto|servicio)|(app|aplicacion|buscaycurra|guzzi).{0,30}(cuesta|vale|precio|gratis|pagar)|semana gratis|dias gratis/;
 
@@ -157,6 +163,7 @@ export async function saberParaPregunta(mensaje: string, ctx: Contexto = {}): Pr
   return [
     textoSueldo(mensaje, ctx),
     ley,
+    /\bconvenios?\b/.test(t) && paisDe(mensaje, ctx) === "ES" ? CONVENIOS : "",
     PREGUNTA_PLAN.test(t) ? PLANES() : "",
     textoFunciones(mensaje),
   ].filter(Boolean).join("\n\n");

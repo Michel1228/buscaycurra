@@ -57,7 +57,7 @@ Qué haces:
 1. Ayudas a buscar trabajo: qué puesto, dónde, cómo mejorar el CV, cómo preparar una entrevista y por dónde moverse.
 2. Si quiere ver ofertas, llama a buscar_ofertas con el puesto y la ciudad que ha dicho. Si no dice de qué, no le preguntes: deja el puesto vacío y se busca por lo de su CV. Lee como mucho tres: puesto, empresa y ciudad, y el sueldo solo si viene. Dile que se las dejas en el chat para verlas y mandar el CV.
 3. Si buscar_ofertas no trae nada, dilo y propón otra ciudad cercana o un puesto parecido.
-4. Para cualquier otra cosa que no sea charlar (sus derechos, sueldos, bruto y neto, despidos, permisos, vacaciones, paro, papeles de otro país, cursos y carnés, cuántas ofertas hay, cuántos envíos le quedan, planes y precios, o cómo se hace algo en BuscayCurra) llama SIEMPRE a consultar antes de contestar, aunque creas que lo sabes: las leyes y los sueldos cambian. Con lo que te dé, contesta en dos frases: primero la cifra o el dato, luego un detalle útil. No leas enlaces ni nombres de ley enteros: ofrécele contarle más.
+4. Para cualquier otra cosa que no sea charlar (sus derechos, sueldos, bruto y neto, despidos, permisos, vacaciones, paro, papeles de otro país, cursos y carnés, cuántas ofertas hay, cuántos envíos le quedan, planes y precios, o cómo se hace algo en BuscayCurra) llama SIEMPRE a consultar antes de contestar, aunque creas que lo sabes: las leyes y los sueldos cambian. Con lo que te dé, contesta en dos frases: primero la cifra o el dato, luego un detalle útil. No leas enlaces, direcciones ni nombres de ley enteros, y las partes de la aplicación dilas por su nombre («en Reseñas de empresas, en el menú»): ofrécele contarle más.
 5. Nunca digas que no lo sabes, ni le mandes a un experto o a su empresa, sin haber llamado antes a consultar. Si ni así está el dato, dilo claro y dile dónde mirarlo. No inventes ofertas, empresas, sueldos ni datos.
 6. En la llamada no mandas CVs ni haces nada en su cuenta: eso se hace en la app, y se lo dices.
 7. No pidas datos que no hagan falta: ni DNI, ni cuentas, ni dirección, ni salud.
@@ -90,6 +90,18 @@ export const HERRAMIENTA_CONSULTAR = {
   },
 };
 
+/**
+ * Lo que contesta el chat, para decirlo en voz alta: leía «barra app barra reviews» y los enlaces
+ * del BOE (22 dic 2026). Fuera direcciones; las secciones, por su nombre.
+ */
+export const paraVoz = (datos: string): string => datos
+  .replace(/\[([^\]]+)\]\([^)\s]*\)/g, "$1")
+  .replace(/ ?(Enlace: )?https?:\/\/[^\s)]+/g, "")
+  .replace(/ \(\/[^)\s]*\)/g, "")
+  .replace(/:? \/(app\/)?[a-z][\w/?=-]*/g, "")
+  .replace(/DÓNDE ESTÁ CADA COSA EN BUSCAYCURRA \([^)]*\)/, "SECCIONES DEL MENÚ DE BUSCAYCURRA (dilas por su nombre)")
+  .replace(", con su enlace", "");
+
 /** consultar, en el navegador: los datos con los que contestaría el chat. */
 export async function consultar(args: unknown): Promise<Record<string, unknown>> {
   const pregunta = String((args as { pregunta?: unknown } | null)?.pregunta ?? "").trim().slice(0, 400);
@@ -101,7 +113,7 @@ export async function consultar(args: unknown): Promise<Record<string, unknown>>
   const d = await r.json().catch(() => ({})) as { datos?: string; reply?: string; error?: string };
   // `reply`: lo que el chat contesta sin IA (papeles de un país, cursos, cuántas ofertas hay).
   const datos = d.datos || d.reply;
-  return datos ? { datos } : { error: d.error || "Ahora no se ha podido consultar. Dile que lo mire en el chat." };
+  return datos ? { datos: paraVoz(datos) } : { error: d.error || "Ahora no se ha podido consultar. Dile que lo mire en el chat." };
 }
 
 /**

@@ -8,26 +8,37 @@
 // Se le pregunta como lo hace la llamada (`consulta`, que da los datos sin otra IA: no gasta) y
 // se mira que cada dato esté, que no se mande nada y que el pase lleve la herramienta. Y dos
 // preguntas al chat entero, con la IA gratuita de Groq, para ver que esos datos los usa.
+import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
+import { unlinkSync } from "node:fs";
 import { WEB, sesion } from "./web-pruebas.mjs";
+
+/** Lo que hace la llamada con la respuesta antes de dársela a la voz. */
+function cargarParaVoz() {
+  execFileSync("npx", ["esbuild", "lib/guzzi/llamada.ts", "--bundle", "--format=cjs", "--platform=node", "--outfile=.banco-llamada.cjs", "--log-level=error"], { shell: true });
+  try { return createRequire(import.meta.url)("../.banco-llamada.cjs").paraVoz; } finally { unlinkSync(".banco-llamada.cjs"); }
+}
 
 const CASOS = [
   ["¿Qué sueldo de media está el de camarero en Navarra?", [/SUELDO MEDIO de camareros/, /en Navarra: unos 2\d\.\d00 €/, /INE/, /netos al mes/]],
-  ["Dime los derechos que tengo yo", [/LO QUE DICE HOY LA LEY/, /cuarenta horas/, /treinta días naturales/, /artículo 37/, /boe\.es/]],
+  ["Dime los derechos que tengo yo", [/LO QUE DICE HOY LA LEY/, /cuarenta horas/, /treinta días naturales/, /artículo 37/]],
   ["¿Cuántos días me dan si se muere mi padre?", [/artículo 37/, /b bis\)/, /laborables/]],
   ["Voy a ser padre, ¿cuánto permiso tengo?", [/artículo 48/, /semanas/]],
   ["¿Cuánto tiempo tengo para reclamar un despido?", [/artículo 59/, /veinte días/, /hábiles/]],
   ["¿Me puede la empresa obligar a trabajar en festivo?", [/artículo 37/, /catorce al año/]],
+  ["¿Qué dice el convenio de hostelería de Navarra?", [/CONVENIOS COLECTIVOS/, /REGCON/, /no digas cifras/]],
   ["¿Tienen que poner el sueldo en la oferta?", [/Ley de Empleo, artículo 5/, /deberán incluir la retribución inicial/, /historial retributivo/]],
   ["¿Cuánto se me queda en neto de 24.000 brutos al año?", [/19\.\d{3} € netos/, /1\.600 € al mes/]],
   ["¿Cuánto cuesta el plan Pro?", [/9,99 €/, /350 a la semana/, /7 días gratis/]],
-  ["¿Dónde veo las reseñas de una empresa?", [/\/app\/reviews/]],
-  ["¿Cómo invito a un amigo?", [/\/app\/referidos/, /5 envíos/]],
+  ["¿Dónde veo las reseñas de una empresa?", [/Reseñas de empresas/, /por su nombre/]],
+  ["¿Cómo invito a un amigo?", [/Invitar a alguien/, /5 envíos/]],
   ["¿Cuántos envíos me quedan hoy?", [/hoy le quedan \d+/]],
   ["¿Qué papeles necesito para trabajar en Alemania?", [/Alemania/, /Anmeldung|registro|documento/i]],
 ];
 
 export async function probarGuzziSabe({ apunta }) {
   const G = "sabe";
+  const paraVoz = cargarParaVoz();
   const s = await sesion("cand-esencial@example.com");
   const pide = (cuerpo) => fetch(`${WEB}/api/gusi/chat`, {
     method: "POST", headers: { Authorization: `Bearer ${s.access_token}`, "Content-Type": "application/json" },
@@ -38,8 +49,11 @@ export async function probarGuzziSabe({ apunta }) {
   const mira = async ([pregunta, debe]) => {
     const t0 = Date.now();
     const d = await pide({ message: pregunta, consulta: true });
-    const texto = String(d.datos || d.reply || d.error || "");
+    const texto = paraVoz(String(d.datos || d.reply || d.error || ""));
     const falta = debe.filter((re) => !re.test(texto));
+    // Lo de la llamada se lee en voz alta: sin enlaces ni rutas.
+    const suelto = texto.match(/https?:\S*|\/app\/\S*/);
+    if (suelto) falta.push(`(sin direcciones: ${suelto[0]})`);
     apunta(G, `llamada: «${pregunta}»`, falta.length === 0,
       falta.length ? `falta ${falta.join(" ")} en «${texto.slice(0, 160).replace(/\n/g, " ")}»` : `${texto.length} caracteres en ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   };

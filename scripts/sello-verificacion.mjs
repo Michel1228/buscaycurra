@@ -2174,14 +2174,14 @@ test("llamar a Guzzi: apagada sin interruptor, gratis con prueba corta y tope di
 test("Guzzi sabe de sueldos y de leyes: INE por comunidad, neto bien calculado y la redacción del BOE que está en vigor", async () => {
   const { execFileSync } = await import("node:child_process");
   const { unlinkSync } = await import("node:fs");
-  const salidas = [".sello-oficial.cjs", ".sello-neto.cjs", ".sello-saber.cjs", ".sello-leyes.cjs"];
+  const salidas = [".sello-oficial.cjs", ".sello-neto.cjs", ".sello-saber.cjs", ".sello-leyes.cjs", ".sello-para-voz.cjs"];
   const fallos = [];
   const ok = (que, bien) => { if (!bien) fallos.push(que); };
   try {
-    ["lib/salarios/oficial.ts", "lib/salarios/neto.ts", "lib/guzzi/saber.ts", "lib/guzzi/leyes.ts"].forEach((entrada, i) =>
+    ["lib/salarios/oficial.ts", "lib/salarios/neto.ts", "lib/guzzi/saber.ts", "lib/guzzi/leyes.ts", "lib/guzzi/llamada.ts"].forEach((entrada, i) =>
       execFileSync("npx", ["esbuild", entrada, "--bundle", "--format=cjs", "--platform=node", "--external:pg", "--external:redis", "--external:ioredis",
         `--outfile=${salidas[i]}`, "--log-level=error"], { stdio: "pipe", shell: true }));
-    const [O, N, S, L] = await Promise.all(salidas.map((s) => import(`../${s}?${Date.now()}`)));
+    const [O, N, S, L, V] = await Promise.all(salidas.map((s) => import(`../${s}?${Date.now()}`)));
 
     const nav = O.sueldoOficial("camarero", "Navarra"), esp = O.sueldoOficial("camarero");
     ok(`camarero en Navarra: ${nav?.anual}`, nav?.comunidad === "Navarra" && nav.anual > 21000 && nav.anual < 25500 && nav.anual > esp.anual);
@@ -2205,6 +2205,10 @@ test("Guzzi sabe de sueldos y de leyes: INE por comunidad, neto bien calculado y
     for (const frase of ["trabajo de enfermera en un hospital", "permiso de trabajo en Alemania", "busco jornada completa", "quiero darme de baja", "hola"]) ok(`«${frase}» se va a la ley`, articulos(frase) === "");
     ok("el sueldo en la oferta", ["¿es obligatorio poner el sueldo en la oferta?", "¿me pueden preguntar cuánto cobraba antes?"].every((q) => articulos(q) === "a5" && S.pideDatos(q))
       && !S.pideDatos("búscame ofertas de camarero con buen sueldo") && !S.pideDatos("manda mi CV a esa oferta aunque no ponga el sueldo"));
+    // En la llamada leía los enlaces y «barra app barra reviews».
+    const dicho = V.paraVoz(`${S.MAPA_APP}\nEstatuto, artículo 59 (en vigor). Enlace: https://www.boe.es/buscar/act.php?id=BOE-A-2015-11430#a59\n[tus envíos](/app/envios)`);
+    ok(`la llamada lee direcciones: ${dicho.match(/https?:|\/app\/\S*/)?.[0]}`, !/https?:|\/app\//.test(dicho) && /Reseñas de empresas ·/.test(dicho) && /artículo 59/.test(dicho) && /tus envíos$/.test(dicho));
+    ok("la respuesta puede llevar buscaycurra.com", leerFuente("app/api/gusi/chat/route.ts").includes('reply.replace(/buscaycurra\\.com\\b/gi, "buscaycurra.es")'));
     ok("una búsqueda se toma por una pregunta de sueldos", !S.pideDatos("busco trabajo de camarero que paguen bien, sueldo 1.500") && S.pideDatos("¿me puede la empresa obligar a trabajar en festivo?"));
 
     const chat = leerFuente("app/api/gusi/chat/route.ts");

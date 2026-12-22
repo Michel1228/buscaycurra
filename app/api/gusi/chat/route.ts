@@ -2553,6 +2553,9 @@ function pulirRespuesta(rawReply: string, mensaje: string): string {
     // sinVoseo: el modelo gratuito a veces contesta "¿Y vos?", "tenés", "decime".
     let reply = sinVoseo(rawReply.replace(/<think>[\s\S]*?<\/think>/gi, "").trim());
 
+    // La web es .es: el modelo escribió «buscaycurra.com/app/reviews» (22 dic 2026), y ese dominio no es nuestro.
+    reply = reply.replace(/buscaycurra\.com\b/gi, "buscaycurra.es");
+
     // Palabras sueltas en otro alfabeto: una respuesta en español acabó en
     // "Германия" (8 dic 2026). Si la persona no escribe en ese alfabeto, fuera.
     const otroAlfabeto = /[Ѐ-ӿ぀-ヿ一-鿿]+/g;
