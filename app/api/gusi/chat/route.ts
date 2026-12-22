@@ -37,7 +37,7 @@ import { correoSinVerificar } from "@/lib/auth-server";
 import { consultaConMargen, consultaGuardada } from "@/lib/consulta-guardada";
 import { ofertasPorPais as ofertasPorPaisComun } from "@/lib/job-search/ofertas-por-pais";
 import { contarOfertasEn, pideContarOfertas } from "@/lib/job-search/contar-ofertas";
-import { MAPA_APP, pideDatos, saberParaPregunta } from "@/lib/guzzi/saber";
+import { datosSinIA, MAPA_APP, pideDatos, saberParaPregunta } from "@/lib/guzzi/saber";
 import { checkUserRateLimit } from "@/lib/rate-limit-user";
 import { planEfectivoDeUsuario } from "@/lib/plan-limits";
 
@@ -2361,6 +2361,13 @@ ${cartaIA}
     ]);
     const temas = temasParaLaConversacion(message, anterioresDeLaPersona, Math.max(3500, 9000 - saber.length));
     if (consulta) return NextResponse.json({ datos: [saber, temas.trim(), MAPA_APP, plan.trim()].filter(Boolean).join("\n\n") });
+    // Ninguna IA contesta: los datos si los hay; si no, que lo repita, y no un saludo.
+    const sinIA = () => {
+      if (conDatos && saber) return datosSinIA(saber);
+      const propia = localReply(intent, cvParsed);
+      return propia !== localReply("") || /^\W*(hola|buenas|hey)\b/i.test(message) ? propia
+        : "Ahora mismo no puedo contestarte bien. Vuelve a preguntármelo dentro de un minuto.";
+    };
     const systemPrompt = buildSystemPrompt(cvData, pais, auPairProfile,
       temas + (mode === "entrevista" ? PROMPT_MODO_CV : `\n\n${MAPA_APP}`)
       + (saber ? `\n\n${saber}` : "") + plan, perfil?.texto || "");
@@ -2426,9 +2433,9 @@ ${cartaIA}
         if (!crudo) {
           console.error("[Guzzi] AI call failed — OpenAI y Groq sin respuesta. Falling back to localReply.");
           contarFalloGuzzi("sin-ia");
-          return localReply(intent, cvParsed);
+          return sinIA();
         }
-        return pulirRespuesta(crudo, message) || localReply(intent, cvParsed);
+        return pulirRespuesta(crudo, message) || sinIA();
       }, inicioPeticion);
     }
 
@@ -2456,9 +2463,9 @@ ${cartaIA}
     if (!rawReply) {
       console.error("[Guzzi] AI call failed — OpenAI y Groq sin respuesta. Falling back to localReply.");
       contarFalloGuzzi("sin-ia");
-      return NextResponse.json({ reply: localReply(intent, cvParsed) });
+      return NextResponse.json({ reply: sinIA() });
     }
-    const reply = pulirRespuesta(rawReply, message) || localReply(intent, cvParsed);
+    const reply = pulirRespuesta(rawReply, message) || sinIA();
     return NextResponse.json({ reply });
 
   } catch (err) {

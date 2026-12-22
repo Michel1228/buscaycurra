@@ -22,12 +22,12 @@ function cargarParaVoz() {
 const CASOS = [
   ["¿Qué sueldo de media está el de camarero en Navarra?", [/SUELDO MEDIO de camareros/, /en Navarra: unos 2\d\.\d00 €/, /INE/, /netos al mes/]],
   ["Dime los derechos que tengo yo", [/LO QUE DICE HOY LA LEY/, /cuarenta horas/, /treinta días naturales/, /artículo 37/]],
-  ["¿Cuántos días me dan si se muere mi padre?", [/artículo 37/, /b bis\)/, /laborables/]],
+  ["¿Cuántos días me dan si se muere mi padre?", [/artículo 37/, /b bis\)/, /laborables/, /3 días laborables, o 5 si hay que viajar/]],
   ["Voy a ser padre, ¿cuánto permiso tengo?", [/artículo 48/, /semanas/]],
   ["¿Cuánto tiempo tengo para reclamar un despido?", [/artículo 59/, /veinte días/, /hábiles/]],
   ["¿Me puede la empresa obligar a trabajar en festivo?", [/artículo 37/, /catorce al año/]],
   ["¿Qué dice el convenio de hostelería de Navarra?", [/CONVENIOS COLECTIVOS/, /REGCON/, /no digas cifras/]],
-  ["¿Tienen que poner el sueldo en la oferta?", [/Ley de Empleo, artículo 5/, /deberán incluir la retribución inicial/, /historial retributivo/]],
+  ["¿Tienen que poner el sueldo en la oferta?", [/Ley de Empleo, artículo 5/, /deberán incluir la retribución inicial/, /historial retributivo/, /NO pueden preguntar cuánto cobra/]],
   ["¿Cuánto se me queda en neto de 24.000 brutos al año?", [/19\.\d{3} € netos/, /1\.600 € al mes/]],
   ["¿Cuánto cuesta el plan Pro?", [/9,99 €/, /350 a la semana/, /7 días gratis/]],
   ["¿Dónde veo las reseñas de una empresa?", [/Reseñas de empresas/, /por su nombre/]],
@@ -78,12 +78,12 @@ export async function probarGuzziSabe({ apunta }) {
     nombres.includes("buscar_ofertas") && nombres.includes("consultar") && /Nunca digas que no lo sabes/.test(inst), rp.ok ? nombres.join(", ") : `HTTP ${rp.status} ${p.error || ""}`);
 
   // 4. El chat entero, con IA: usa el dato en vez de escaquearse.
-  for (const [pregunta, bien] of [
+  for (const [pregunta, bien, mal] of [
     ["¿Qué sueldo de media está el de camarero en Navarra?", /\b(228\d\d|19\d\d)\b/],
-    ["¿Cuántos días me dan si se muere mi padre?", /\b10\b|diez/i],
+    ["¿Cuántos días me dan si se muere mi padre?", /\b10\b|diez/i, /\b(12|doce) d[ií]as/i],
   ]) {
     const d = await pide({ message: pregunta });
     const t = String(d.reply || d.error || "").replace(/(\d)[.,\s](?=\d{3}\b)/g, "$1"); // 22 800, 22.800 → 22800
-    apunta(G, `chat: «${pregunta}» da el dato`, bien.test(t) && !/no (lo sé|tengo (el|ese|ningún) dato)/i.test(t), `«${t.slice(0, 170).replace(/\n/g, " ")}»`);
+    apunta(G, `chat: «${pregunta}» da el dato`, bien.test(t) && !mal?.test(t) && !/no (lo sé|tengo (el|ese|ningún) dato)/i.test(t), `«${t.slice(0, 170).replace(/\n/g, " ")}»`);
   }
 }

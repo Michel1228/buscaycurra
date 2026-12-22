@@ -2205,6 +2205,10 @@ test("Guzzi sabe de sueldos y de leyes: INE por comunidad, neto bien calculado y
     for (const frase of ["trabajo de enfermera en un hospital", "permiso de trabajo en Alemania", "busco jornada completa", "quiero darme de baja", "hola"]) ok(`«${frase}» se va a la ley`, articulos(frase) === "");
     ok("el sueldo en la oferta", ["¿es obligatorio poner el sueldo en la oferta?", "¿me pueden preguntar cuánto cobraba antes?"].every((q) => articulos(q) === "a5" && S.pideDatos(q))
       && !S.pideDatos("búscame ofertas de camarero con buen sueldo") && !S.pideDatos("manda mi CV a esa oferta aunque no ponga el sueldo"));
+    // Sin ninguna IA contestaba con el saludo: ahora, los datos, sin lo que es para el modelo.
+    const seco = S.datosSinIA("-------- LO QUE DICE HOY LA LEY --------\nSi pregunta por esto, contéstale.\nEstatuto, artículo 37\n- b bis) Diez días laborables\n\nCÓMO FUNCIONA EN BUSCAYCURRA\n- Au pair");
+    ok("sin IA no da los datos limpios", /Estatuto, artículo 37\n- b bis\) Diez días laborables$/.test(seco) && !/contéstale|----|Au pair/.test(seco)
+      && !/localReply\(intent, cvParsed\)(;| \})/.test(leerFuente("app/api/gusi/chat/route.ts").split("const sinIA = ")[1]?.split("};").slice(1).join("};") || "localReply(intent, cvParsed);"));
     // En la llamada leía los enlaces y «barra app barra reviews».
     const dicho = V.paraVoz(`${S.MAPA_APP}\nEstatuto, artículo 59 (en vigor). Enlace: https://www.boe.es/buscar/act.php?id=BOE-A-2015-11430#a59\n[tus envíos](/app/envios)`);
     ok(`la llamada lee direcciones: ${dicho.match(/https?:|\/app\/\S*/)?.[0]}`, !/https?:|\/app\//.test(dicho) && /Reseñas de empresas ·/.test(dicho) && /artículo 59/.test(dicho) && /tus envíos$/.test(dicho));

@@ -138,6 +138,18 @@ const CONVENIOS = `CONVENIOS COLECTIVOS
 - Todos están en el registro oficial del Ministerio de Trabajo (REGCON), buscando por sector y provincia: https://expinterweb.mites.gob.es/regcon/pub/consultaPublica
 - Cuál es el suyo viene en el contrato y suele venir en la nómina. Desde el 19/11/2026 también tiene que decirlo la oferta.`;
 
+/**
+ * Si no contesta ninguna IA, los datos tal cual, sin lo que es para el modelo. Antes salía el
+ * saludo («¡Hola! Soy Guzzi…») a quien había preguntado por sus días de permiso (22 dic 2026).
+ */
+export function datosSinIA(saber: string): string {
+  let queda = 1500;
+  const lineas = saber.split("\n\nCÓMO FUNCIONA EN BUSCAYCURRA")[0].split("\n")
+    .filter((l) => l.trim() && !/^(-{4}|Si pregunta por esto|Dile la cifra|- No tienes las tablas)/.test(l))
+    .filter((l) => (queda -= l.length) > 0);
+  return `Ahora mismo no puedo explicártelo con calma, pero esto es lo que hay:\n\n${lineas.join("\n")}`;
+}
+
 const PREGUNTA_PLAN = /\bplan(es)?\b(?! de)|\besencial\b|\bpro\b|suscri|cuota|(cuanto (cuesta|vale|cobrais)|precio|pagar|gratis).{0,30}(app|aplicacion|buscaycurra|guzzi|esto|servicio)|(app|aplicacion|buscaycurra|guzzi).{0,30}(cuesta|vale|precio|gratis|pagar)|semana gratis|dias gratis/;
 
 /**

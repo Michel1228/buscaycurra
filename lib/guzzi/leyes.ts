@@ -135,8 +135,14 @@ const fecha = (f: string) => `${Number(f.slice(6))}/${Number(f.slice(4, 6))}/${f
  * si no lo hace, el BOE vuelve a la redacción de antes y aquí se lee sola.
  */
 function avisosDe(a: Articulo, art: string, hoy: string): string[] {
+  // Contestaba «pueden preguntártelo, pero la ley lo prohíbe» (22 dic 2026).
+  if (a.cambio === "BOE-A-2026-24121" && art === "a5") {
+    return ["En claro: NO pueden preguntar cuánto cobra o cobraba, está prohibido (y si lo hacen, no tiene que contestar); y la oferta tiene que llevar el sueldo inicial y el convenio."];
+  }
   if (a.cambio !== "BOE-A-2026-24700" || !/^a(37|48)$/.test(art)) return [];
   return [
+    // El modelo de respaldo sumaba a los 10 los 2 de viaje, que son solo de los de 3.
+    ...(art === "a37" ? ["En claro, si fallece: marido, mujer, pareja de hecho, padre, madre, hijo o hija, 10 días laborables, haya que viajar o no (nunca 12); hermanos, abuelos, nietos, suegros o cuñados, 3 días laborables, o 5 si hay que viajar."] : []),
     ...(art === "a48" ? ["La semana 20.ª por nacimiento se puede pedir desde el 1/3/2027."] : []),
     ...(hoy <= "20261231" ? ["Los 10 días por fallecimiento y las 20 semanas por nacimiento están en vigor desde el 26/11/2026, pero vienen de un real decreto-ley que el Congreso tiene que confirmar a finales de diciembre: si le hablas de uno de ellos, dile en media frase que lo compruebe antes de pedirlo."] : []),
   ];
