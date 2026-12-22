@@ -49,10 +49,18 @@ body {
 }
 
 /* ── Inputs profesionales ──────────────────────────────────────────────── */
+/* TODAS LAS CASILLAS, IGUALES (22 dic 2026, Michel: «las casillas están en
+   blanco»). Esta lista solo nombraba siete tipos: las que no dicen su tipo (NIF,
+   razón social...) y las de fecha salían en blanco. color-scheme pinta de oscuro
+   lo que dibuja el navegador: listas desplegadas, calendarios y casillas de marcar.
+   Lo vigila la parte «casillas» del banco (pruebas/casillas.mjs). */
+:root { color-scheme: dark; }
+input[type="checkbox"], input[type="radio"] { accent-color: #a3e635; }
 textarea {
   resize: none !important;
 }
 
+input:not([type]),
 input[type="text"],
 input[type="email"],
 input[type="password"],
@@ -60,6 +68,10 @@ input[type="tel"],
 input[type="url"],
 input[type="search"],
 input[type="number"],
+input[type="date"],
+input[type="datetime-local"],
+input[type="time"],
+input[type="month"],
 textarea,
 select {
   background: #0f1117 !important;
@@ -84,6 +96,7 @@ input[type="search"].input-con-icono {
 
 /* Evitar zoom en inputs iOS (font-size < 16px dispara zoom) */
 @media screen and (max-width: 768px) {
+  input:not([type]),
   input[type="text"],
   input[type="email"],
   input[type="password"],
@@ -91,6 +104,10 @@ input[type="search"].input-con-icono {
   input[type="url"],
   input[type="search"],
   input[type="number"],
+  input[type="date"],
+  input[type="datetime-local"],
+  input[type="time"],
+  input[type="month"],
   textarea,
   select {
     font-size: 16px !important;
