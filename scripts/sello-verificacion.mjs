@@ -8965,6 +8965,7 @@ test("la oferta y el envío deciden igual a qué correo se puede mandar un CV", 
       "la misma lista de genéricos que la web": leerFuente("lib/cv-sender/direccion-generica.ts").includes(String(GENERICAS)),
       "la búsqueda pone primero las que se pueden solicitar aquí": search.includes("t.turno NULLS LAST, ") && search.includes("PARTITION BY lower(correo)") && search.includes("LEFT JOIN correo_estado ce") && search.includes("totalDirectas:"),
       "las nuevas cada 10 minutos y todas de madrugada": leerFuente("scripts/vps/correos-nuevas.sh").includes("correos-enviables.js --horas=6") && leerFuente("scripts/vps/mantenimiento-emails.sh").includes("node /root/correos-enviables.js 2>&1"),
+      "un buzón confirmado durante la pasada completa no se pierde": /c\.motivo = 'dudoso' AND b\.resultado IN \('existe', 'no-existe'\);\s*COMMIT;/.test(leerFuente("scripts/vps/correos-enviables.js")),
       "comprobar buzones pide el secreto antes de nada": /export async function POST\([^)]*\) \{\s*if \(!secretIguales\(req\.headers\.get\("x-sync-secret"\), process\.env\.ADMIN_SECRET\)\)/.test(leerFuente("app/api/admin/comprobar-buzones/route.ts")),
       "los buzones, de uno en uno, y se para si el puerto está cortado": /for \(const \{ email \} of rows\)/.test(leerFuente("app/api/admin/comprobar-buzones/route.ts")) && leerFuente("app/api/admin/comprobar-buzones/route.ts").includes('if (cuenta["no-se-sabe"] === 3'),
     };

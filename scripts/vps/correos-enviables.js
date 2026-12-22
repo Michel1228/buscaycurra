@@ -224,6 +224,9 @@ SELECT DISTINCT ON (empresa, pais, email) empresa, pais, email, enviable, motivo
 ON CONFLICT (empresa, pais, email) DO UPDATE SET enviable = EXCLUDED.enviable, motivo = EXCLUDED.motivo,
   ${horas ? '' : 'ofertas = EXCLUDED.ofertas,'} actualizado_en = now()
  WHERE correo_estado.motivo <> EXCLUDED.motivo${horas ? '' : ' OR correo_estado.ofertas <> EXCLUDED.ofertas'};
+-- La pasada completa dura minutos: los buzones confirmados mientras tanto (Glovo, 23 dic) no se pierden.
+UPDATE correo_estado c SET enviable = b.resultado = 'existe', motivo = CASE b.resultado WHEN 'existe' THEN 'buzon' ELSE 'no_existe' END, actualizado_en = now()
+  FROM correo_buzon b WHERE b.email = c.email AND c.motivo = 'dudoso' AND b.resultado IN ('existe', 'no-existe');
 COMMIT;`;
     psql(cargar);
   }
