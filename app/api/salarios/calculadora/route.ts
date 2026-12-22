@@ -5,16 +5,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-
-// Trampos IRPF 2025 España (simplificado)
-const TRAMOS_ES = [
-  { min: 0, max: 12450, rate: 0.19 },
-  { min: 12450, max: 20200, rate: 0.24 },
-  { min: 20200, max: 35200, rate: 0.30 },
-  { min: 35200, max: 60000, rate: 0.37 },
-  { min: 60000, max: 300000, rate: 0.45 },
-  { min: 300000, max: Infinity, rate: 0.47 },
-];
+import { netoEspana } from "@/lib/salarios/neto";
 
 // Tablas simplificadas para otros países (tramo único medio)
 const TAX_RATES: Record<string, { rate: number; socialSecurity: number; currency: string; name: string }> = {
@@ -49,21 +40,10 @@ export async function GET(req: NextRequest) {
 
   const tax = TAX_RATES[pais] || TAX_RATES.ES;
 
-  // Calcular IRPF progresivo (ES) o simplificado (resto)
-  let irpf = 0;
-  if (pais === "ES") {
-    let restante = bruto;
-    for (const tramo of TRAMOS_ES) {
-      const base = Math.min(restante, tramo.max - tramo.min);
-      irpf += base * tramo.rate;
-      restante -= base;
-      if (restante <= 0) break;
-    }
-  } else {
-    irpf = bruto * tax.rate;
-  }
-
-  const seguridadSocial = bruto * tax.socialSecurity;
+  // España, con las reglas de Hacienda (lib/salarios/neto); el resto, simplificado.
+  const { irpf, seguridadSocial } = pais === "ES"
+    ? netoEspana(bruto)
+    : { irpf: bruto * tax.rate, seguridadSocial: bruto * tax.socialSecurity };
   const netoAnual = bruto - irpf - seguridadSocial;
   const netoMensual = netoAnual / 12;
   const neto12Pagas = (bruto - irpf - seguridadSocial) / 12;

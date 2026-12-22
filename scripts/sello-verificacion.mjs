@@ -706,7 +706,7 @@ test("Guzzi entiende 'mándalos', 'a los otros', '1 y 3' y 'a todos', y no confu
     if (!chat.includes("if (!enModoCV && pideMasOfertas(message))")) fallos.push("'¿hay más ofertas?' no enseña las siguientes");
     if (!chat.includes("extractedJob || puestoSencillo(cvParsed?.ultimoPuesto)")) fallos.push("se busca con el título entero del CV");
     if (!chat.includes("const posiciones = negociosElegidos(message, propuesta);")) fallos.push("el chat no manda a varios negocios");
-    if (!chat.includes("await contextoDelPlan(userId, accesoGuzzi)")) fallos.push("la IA no sabe lo que le deja su plan");
+    if (!chat.includes("contextoDelPlan(userId, accesoGuzzi),") || !/saber\}` : ""\) \+ plan/.test(chat)) fallos.push("la IA no sabe lo que le deja su plan");
     if (!chat.includes("historialSinElDeAhora")) fallos.push("el mensaje de ahora le llega dos veces a la IA");
     if (!/console\.log\(`\[Guzzi\] \$\{Date\.now\(\) - inicio\} ms/.test(chat)) fallos.push("no se mide lo que tarda cada respuesta");
     if (!chat.includes("const porConsulta = await Promise.all(")) fallos.push("las consultas a Google siguen en fila");
@@ -2166,8 +2166,56 @@ test("llamar a Guzzi: apagada sin interruptor, gratis con prueba corta y tope di
   const gratis = Number((conf.match(/free:\s*(\d+)/) || [])[1]);
   return ruta.includes('process.env.GUZZI_LLAMADA !== "1"') && ruta.includes('ventajas: "llamada"')
     && gratis >= 0 && gratis <= 5 && /TOPE_GRATIS_DIA = \d+;/.test(conf) && ruta.includes("cabeEnCupoGratis(segundos, TOPE_GRATIS_DIA)")
-    && conf.includes("No hablas de precios ni de planes")
+    && conf.includes("De precios y planes, solo si pregunta, y lo consultas antes")
     && !/GEMINI_API_KEY/.test(leerFuente("components/guzzi/LlamadaGuzzi.tsx") + leerFuente("lib/guzzi/voz-en-directo.ts"));
+});
+// 22 dic 2026: Michel, en una llamada, preguntó por sus derechos y por el sueldo de un camarero en
+// Navarra, y Guzzi no lo sabía. La prueba con la web entera, en pruebas/guzzi-sabe.mjs.
+test("Guzzi sabe de sueldos y de leyes: INE por comunidad, neto bien calculado y la redacción del BOE que está en vigor", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { unlinkSync } = await import("node:fs");
+  const salidas = [".sello-oficial.cjs", ".sello-neto.cjs", ".sello-saber.cjs", ".sello-leyes.cjs"];
+  const fallos = [];
+  const ok = (que, bien) => { if (!bien) fallos.push(que); };
+  try {
+    ["lib/salarios/oficial.ts", "lib/salarios/neto.ts", "lib/guzzi/saber.ts", "lib/guzzi/leyes.ts"].forEach((entrada, i) =>
+      execFileSync("npx", ["esbuild", entrada, "--bundle", "--format=cjs", "--platform=node", "--external:pg", "--external:redis", "--external:ioredis",
+        `--outfile=${salidas[i]}`, "--log-level=error"], { stdio: "pipe", shell: true }));
+    const [O, N, S, L] = await Promise.all(salidas.map((s) => import(`../${s}?${Date.now()}`)));
+
+    const nav = O.sueldoOficial("camarero", "Navarra"), esp = O.sueldoOficial("camarero");
+    ok(`camarero en Navarra: ${nav?.anual}`, nav?.comunidad === "Navarra" && nav.anual > 21000 && nav.anual < 25500 && nav.anual > esp.anual);
+    ok("camarera de pisos no es de limpieza", O.oficioEnTexto("camarera de pisos en Mallorca") === "limpieza" && O.comunidadEnTexto("Mallorca") === "Baleares");
+    ok("Tudela no es Navarra", O.comunidadEnTexto("en Tudela") === "Navarra");
+    ok("un oficio que no existe da cifra", O.sueldoOficial("astronauta") === null);
+    ok("alguna media queda por debajo del salario mínimo", !/ (\d{3}|1\.[0-3]\d\d)[,.]/.test(O.mediasDeEspana()));
+    // Contraste con TaxDown y Merca2 (22 dic 2026): 24.000 → 1.599,80 €/mes; 28.000 → 1.818,13; 30.000 → 1.927.
+    for (const [b, mes] of [[24000, 1599.8], [28000, 1818.1], [30000, 1927]]) ok(`neto de ${b}`, Math.abs(N.netoEspana(b).neto / 12 - mes) < 2);
+    ok("por debajo de 15.876 € se retiene IRPF", N.netoEspana(15800).irpf === 0);
+
+    const version = (norma, vigor, texto) => `<version id_norma="${norma}" fecha_publicacion="${vigor}" fecha_vigencia="${vigor}"><p class="articulo">Artículo 37.</p><p class="parrafo">3. Permisos:</p><p class="parrafo">${texto}</p><p class="parrafo">4. Otro.</p><p class="nota_pie">Se modifica.</p></version>`;
+    const xml = version("A", "20200101", "b) Dos días.") + version("B", "20261126", "b) Diez días.") + version("C", "20300101", "b) Veinte días.");
+    const hoy = L.redaccionEnVigor(xml, "20261222"), antes = L.redaccionEnVigor(xml, "20261001");
+    ok("no lee la redacción que está en vigor hoy", hoy?.cambio === "B" && hoy.parrafos.includes("b) Diez días.") && antes?.cambio === "A" && !hoy.parrafos.some((x) => x.includes("Se modifica")));
+    ok("se sale del apartado que toca", L.parrafosDe(hoy, { apartados: "3" }).join("|") === "3. Permisos:|b) Diez días.");
+    const articulos = (t) => (L.asuntoLegal(t) || []).map((x) => x.art).join(",");
+    for (const [frase, art] of [["se ha muerto mi abuela", "a37"], ["voy a ser padre", "a48"], ["me han despedido", "a56"], ["no me han pagado la nómina", "a29"], ["dime los derechos que tengo", "a4"], ["cuántas vacaciones tengo", "a38"]]) {
+      ok(`«${frase}» no lleva el artículo ${art}`, articulos(frase).split(",").includes(art));
+    }
+    for (const frase of ["trabajo de enfermera en un hospital", "permiso de trabajo en Alemania", "busco jornada completa", "quiero darme de baja", "hola"]) ok(`«${frase}» se va a la ley`, articulos(frase) === "");
+    ok("una búsqueda se toma por una pregunta de sueldos", !S.pideDatos("busco trabajo de camarero que paguen bien, sueldo 1.500") && S.pideDatos("¿me puede la empresa obligar a trabajar en festivo?"));
+
+    const chat = leerFuente("app/api/gusi/chat/route.ts");
+    ok("la llamada puede confirmar envíos pendientes", chat.includes("const history = consulta ? [] : historialDelChat;") && /consulta && \/\^\(send_cv\|enviar\)\//.test(chat));
+    ok("la llamada no consulta", leerFuente("components/guzzi/LlamadaGuzzi.tsx").includes('fc.name === "consultar"') && leerFuente("lib/guzzi/llamada.ts").includes("HERRAMIENTA_BUSCAR, HERRAMIENTA_CONSULTAR"));
+    ok("la calculadora no usa el neto bueno", leerFuente("app/api/salarios/calculadora/route.ts").includes("netoEspana(bruto)"));
+  } catch (e) {
+    fallos.push(`no se pudo probar: ${e.message.slice(0, 160)}`);
+  } finally {
+    for (const s of salidas) { try { unlinkSync(s); } catch { /* da igual */ } }
+  }
+  fallos.forEach((f) => console.log(`     ↳ ${f}`));
+  return fallos.length === 0;
 });
 test("llamar a Guzzi: silenciar corta el micro y colgar devuelve los minutos", () => {
   const voz = leerFuente("lib/guzzi/voz-en-directo.ts");

@@ -36,6 +36,10 @@ import { empresaVisible } from "@/lib/job-search/empresa-visible";
 import { correoSinVerificar } from "@/lib/auth-server";
 import { consultaConMargen, consultaGuardada } from "@/lib/consulta-guardada";
 import { ofertasPorPais as ofertasPorPaisComun } from "@/lib/job-search/ofertas-por-pais";
+import { contarOfertasEn, pideContarOfertas } from "@/lib/job-search/contar-ofertas";
+import { MAPA_APP, pideDatos, saberParaPregunta } from "@/lib/guzzi/saber";
+import { checkUserRateLimit } from "@/lib/rate-limit-user";
+import { planEfectivoDeUsuario } from "@/lib/plan-limits";
 
 // Llamadas del servidor a sí mismo. 127.0.0.1 y no "localhost": en Node,
 // localhost puede resolverse primero a ::1 (IPv6) y el servidor escucha en IPv4.
@@ -1118,9 +1122,9 @@ async function responder(req: NextRequest): Promise<NextResponse> {
   try {
     const body = await req.json();
     const {
-      message, history = [], mode = "chat",
+      message, history: historialDelChat = [], mode: modoDelChat = "chat",
       cvData: cvDataFromClient, empresa, puesto, userId: bodyUserId, pais: paisDelChat,
-      stream: enDirecto,
+      stream: enDirecto, consulta = false,
     } = body as {
       message: string;
       history?: Array<{ role: string; text: string }>;
@@ -1132,7 +1136,12 @@ async function responder(req: NextRequest): Promise<NextResponse> {
       pais?: string;
       /** El chat sabe leer la respuesta según se escribe (ver respuestaEnDirecto). */
       stream?: boolean;
+      /** Lo pregunta la llamada de voz (lib/guzzi/llamada.ts): se le dan los datos, sin otra IA. */
+      consulta?: boolean;
     };
+    // En una consulta no hay conversación ni modos: así no puede confirmar ningún envío pendiente.
+    const history = consulta ? [] : historialDelChat;
+    const mode = consulta ? "chat" : modoDelChat;
     // Dónde está la persona. Solo se acepta un código de dos letras: va al
     // prompt y a la búsqueda.
     const pais = typeof paisDelChat === "string" && /^[A-Za-z]{2}$/.test(paisDelChat)
@@ -1148,7 +1157,15 @@ async function responder(req: NextRequest): Promise<NextResponse> {
 
     // -- Verificar límites del plan --
     let accesoGuzzi: { plan?: string | null; planName?: string; remaining?: number } | null = null;
-    if (userId) {
+    if (consulta) {
+      // La llamada ya gasta sus minutos: no gasta también consultas del chat. Solo un tope contra abusos.
+      if (!(await checkUserRateLimit("guzzi-consulta", userId, 150, 86400))) {
+        return NextResponse.json({ error: "Demasiadas consultas hoy." }, { status: 429 });
+      }
+      const { createClient } = await import("@supabase/supabase-js");
+      const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY || "");
+      accesoGuzzi = { plan: await planEfectivoDeUsuario(sb, userId).catch(() => "free") };
+    } else if (userId) {
       const { checkGuzziAccess } = await import("@/lib/guzzi-limits");
       const access = await checkGuzziAccess(userId);
       accesoGuzzi = access;
@@ -1308,7 +1325,13 @@ El candidato tiene mucha experiencia.
     // 2019-2022" se tomaba por una búsqueda y le salían ofertas a mitad de la
     // entrevista. Solo se busca si lo pide con esas palabras.
     const enModoCV = mode === "entrevista" && !/\b(busca|buscar|busco|buscame|búscame|ofertas?)\b/i.test(message);
-    const preIntent = enModoCV ? "chat" : detectIntent(message, history);
+    // Un sueldo, una ley o los planes: lo contesta la IA con lo que reúne lib/guzzi/saber.ts.
+    const conDatos = !enModoCV && pideDatos(message);
+    const preIntent = enModoCV || conDatos ? "chat" : detectIntent(message, history);
+    // Desde la llamada no se manda ni se cambia nada de su cuenta.
+    if (consulta && /^(send_cv|enviar)/.test(preIntent)) {
+      return NextResponse.json({ datos: "En la llamada no se mandan CVs ni se cambia nada de la cuenta: dile que lo haga en el chat o en la aplicación." });
+    }
 
     // -- "Búscalo" después de una foto ----------------------------------------
     // La cámara dice "He leído **Consorcio EDER**…"; un "búscalo" (o "búscalo
@@ -1745,13 +1768,13 @@ El candidato tiene mucha experiencia.
     }
 
     // -- Intent: buscar trabajo -----------------------------------------------
-    let intent = enModoCV ? "chat" : detectIntent(message, history);
+    let intent = enModoCV || conDatos ? "chat" : detectIntent(message, history);
 
     // Lo que las reglas no reconocen ("Mozo de almacén em Oporto",
     // "Salamanca" tras preguntarle dónde), o un puesto que no lo parece ("soy un
     // chaval de Murcia y estoy buscando"), lo lee un modelo pequeño y
     // gratuito (lib/guzzi/entender.ts). Si no contesta, todo sigue como antes.
-    const entendido = !enModoCV && (mode === "chat" || mode === "entrevista") && hayQueEntender(intent, message)
+    const entendido = !enModoCV && !conDatos && !consulta && (mode === "chat" || mode === "entrevista") && hayQueEntender(intent, message)
       ? await entenderMensaje(message, history)
       : null;
     if (entendido?.accion === "enviar_a_ofertas_mostradas" && refiereAOfertasMostradas(message, history)) {
@@ -1761,7 +1784,11 @@ El candidato tiene mucha experiencia.
     // Las reglas veían una búsqueda pero el puesto era basura y el modelo dice
     // que es otra cosa ("pásame el currículum a PDF"): que conteste la IA.
     else if (entendido?.accion === "otra" && intent === "buscar") intent = "chat";
-    const quiereContar = entendido?.accion === "contar_ofertas";
+    const quiereContar = entendido?.accion === "contar_ofertas" || (!enModoCV && pideContarOfertas(message));
+    if (quiereContar) intent = "buscar";
+    if (consulta && intent === "buscar" && !quiereContar) {
+      return NextResponse.json({ datos: "Para ver ofertas usa la herramienta buscar_ofertas." });
+    }
     // Una pregunta o una queja no es una búsqueda (13 nov 2026): "¿entonces para
     // qué me enseñas ofertas que no puedo mandar?" volvía a buscar, y en otra
     // ciudad. Si no nombra un puesto, la contesta la IA con la conversación.
@@ -1956,6 +1983,22 @@ ${cartaIA}
             action: "need_keyword",
             pais: paisPedido.codigo,
             total,
+          });
+        }
+      }
+
+      // "¿Cuántas ofertas (de camarero) hay en Navarra?": se cuentan. Enseñaba cinco de su CV (22 dic 2026).
+      if (quiereContar && extractedCity && !paisPedido) {
+        const { paisDeCiudad } = await import("@/lib/guzzi/ciudades-pais");
+        const deQue = entendido ? entendido.puesto || ""
+          : (message.match(/(?:ofertas?|vacantes?)\s+(?:de|para)\s+(.+?)(?=\s+(?:hay|ten[eé]is|tienes|en|por)\b|\s*[?.!]|$)/i)?.[1] || "").replace(/^(trabajo|empleo)$/i, "");
+        const cuantas = await contarOfertasEn(extractedCity, deQue, paisDeCiudad(extractedCity, pais || "ES") || pais || "ES");
+        if (cuantas) {
+          return NextResponse.json({
+            reply: `📊 En **${extractedCity}** hay ahora mismo **${cuantas.toLocaleString("es-ES", { useGrouping: true })} ${cuantas === 1 ? "oferta activa" : "ofertas activas"}**${deQue ? ` de **${deQue}**` : ""}.\n\n`
+              + (deQue ? `Escríbeme "${deQue} en ${extractedCity}" y te enseño las mejores.` : `¿De qué te gustaría trabajar? Dime el puesto (por ejemplo, "camarero en ${extractedCity}") y te enseño las mejores.`),
+            action: "need_keyword",
+            total: cuantas,
           });
         }
       }
@@ -2308,10 +2351,19 @@ ${cartaIA}
     const anterioresDeLaPersona = history.filter((m) => m.role === "user" && m.text).slice(-3).map((m) => m.text);
     // Lo que sabe de la persona: el CV entero y lo que hace en BuscayCurra (19 dic 2026:
     // con cinco líneas del CV contestaba «no tengo acceso a tu currículum»).
-    const perfil = await perfilParaGuzzi(userId, cvCrudo).catch(() => null);
+    // Y lo que hay que saber para contestar: sueldos del INE, la ley en el BOE, planes y dónde
+    // está cada cosa (22 dic 2026, lib/guzzi/saber). El conocimiento por temas se queda con el
+    // hueco que deja, para que todo siga cabiendo en el respaldo gratuito.
+    const [perfil, saber, plan] = await Promise.all([
+      consulta ? null : perfilParaGuzzi(userId, cvCrudo).catch(() => null),
+      enModoCV ? "" : saberParaPregunta(message, { anteriores: anterioresDeLaPersona.filter((m) => m.trim() !== message.trim()), puestoCv: cvParsed?.ultimoPuesto, ciudadCv: cvParsed?.ciudad, pais }),
+      contextoDelPlan(userId, accesoGuzzi),
+    ]);
+    const temas = temasParaLaConversacion(message, anterioresDeLaPersona, Math.max(3500, 9000 - saber.length));
+    if (consulta) return NextResponse.json({ datos: [saber, temas.trim(), MAPA_APP, plan.trim()].filter(Boolean).join("\n\n") });
     const systemPrompt = buildSystemPrompt(cvData, pais, auPairProfile,
-      temasParaLaConversacion(message, anterioresDeLaPersona) + (mode === "entrevista" ? PROMPT_MODO_CV : "")
-      + await contextoDelPlan(userId, accesoGuzzi), perfil?.texto || "");
+      temas + (mode === "entrevista" ? PROMPT_MODO_CV : `\n\n${MAPA_APP}`)
+      + (saber ? `\n\n${saber}` : "") + plan, perfil?.texto || "");
     // El plan gratuito de Groq admite 8.000 tokens por minuto CONTANDO la
     // respuesta, y las listas de ofertas de Guzzi son largas: con los 14
     // últimos mensajes enteros no cabía. Se recortan los largos y se quitan

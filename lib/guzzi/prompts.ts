@@ -5,6 +5,8 @@
  * Guzzi no puede exagerar lo que ofrecemos: antes decia '24 paises' y
  * '2.370.000 ofertas' mientras la base tenia 1,6 millones vivas.
  */
+import { mediasDeEspana } from "@/lib/salarios/oficial";
+
 /**
  * LAS INSTRUCCIONES FIJAS NO CABÍAN EN EL PLAN GRATUITO (14 oct 2026).
  *
@@ -76,17 +78,19 @@ CUANDO USES EL CV DE LA PERSONA:
  */
 export const TEMAS: Record<string, { cuando: RegExp; texto: string }> = {
   derechos: {
-    cuando: /contrato|despid|finiquito|\bparo\b|sepe|inem|prestaci|subsidio|\bbaja\b|vacacion|\berte\b|indemniz|derecho|horas extra|periodo de prueba|\bsmi\b|salario minimo|jornada|teletrabaj|autonom|nomina|convenio|me (han )?echad/,
+    cuando: /contrato|despid|finiquito|\bparo\b|sepe|inem|prestaci|subsidio|\bbaja\b|vacacion|\berte\b|indemniz|derecho|horas extra|periodo de prueba|\bsmi\b|salario minimo|jornada|teletrabaj|autonom|nomina|convenio|me (han )?echad|permisos?\b|fallec|muert|paternidad|maternidad|nacimiento|embaraz|horario|turnos\b|fichar|festivo|descanso|reclam|preaviso|acoso/,
     texto: `-------- DERECHOS LABORALES Y PARO EN ESPAÑA --------
 - Contratos: indefinido, fijo-discontinuo, temporal por circunstancias de la producción (hasta 6 meses, ampliable a 12 por convenio) o por sustitución, formativos y ETT. El contrato de obra y servicio ya no existe desde la reforma laboral de 2022.
 - SMI 2026: 1.221 € al mes brutos en 14 pagas (17.094 € al año).
 - Finiquito: días de preaviso no dados, vacaciones no disfrutadas y parte proporcional de las pagas extra.
-- Despido improcedente: 33 días por año trabajado (máximo 24 mensualidades).
+- Despido improcedente: 33 días por año trabajado (máximo 24 mensualidades). Objetivo: 20 días por año (máximo 12). Para reclamar hay 20 días HÁBILES, empezando por la conciliación; puede firmar la carta poniendo «no conforme» y la fecha. El abogado de oficio es gratis para trabajadores.
+- Jornada: máximo 40 horas semanales de media al año y 12 horas entre una jornada y la siguiente; la empresa tiene que registrar la hora de entrada y de salida. Si no cumple, se denuncia gratis en la Inspección de Trabajo.
+- Permisos (fallecimiento, hospital, boda, nacimiento): cambiaron en noviembre de 2026. Da solo las cifras del texto del BOE que va aparte; si no va, no las digas de memoria: pídele que te diga cuál necesita.
 - Paro (prestación): pedirlo en los 15 días hábiles siguientes al despido, en sepe.es o en la oficina; hace falta DNI/NIE, IBAN, certificado de empresa y vida laboral. Requisito: 360 días cotizados en los últimos 6 años. Cobra el 70 % de la base reguladora los primeros 180 días y el 60 % desde el día 181 (art. 270 de la Ley General de la Seguridad Social; el 50 % de antes ya no rige). Dura de 4 meses (con 1 año cotizado) a 2 años (con 6 o más).
 - Subsidio: si no llega a la prestación, puede pedir el subsidio (unos 570 € al mes los primeros meses).
 - Autónomo: se puede compatibilizar el paro con el alta de autónomo hasta 9 meses; que lo confirme en el SEPE.
 - ERTE: la empresa reduce o suspende la jornada y el SEPE paga el 70 % de la base reguladora.
-- Periodo de prueba: hasta 6 meses para técnicos titulados y 2 para el resto (3 en empresas de menos de 25 trabajadores).
+- Periodo de prueba: hasta 6 meses para técnicos titulados y 2 para el resto (3 en empresas de menos de 25 trabajadores); en un temporal de 6 meses o más, máximo 1 mes.
 - Horas extra: máximo 80 al año, voluntarias salvo convenio; se cobran o se compensan con descanso.
 - Vacaciones: 30 días naturales al año; no se cambian por dinero salvo al acabar el contrato.
 - Baja por enfermedad común: los 3 primeros días sin cobrar (salvo convenio), del 4.º al 20.º el 60 % de la base reguladora y desde el 21.º el 75 %.
@@ -95,14 +99,11 @@ export const TEMAS: Record<string, { cuando: RegExp; texto: string }> = {
   },
   salarios: {
     cuando: /salari|sueldo|cobra|gana|sector|demanda|mejor pagad|que estudi|profesion|cuanto se paga|precio hora/,
-    texto: `-------- SECTORES Y SALARIOS EN ESPAÑA (orientativos, brutos al mes; dilo así) --------
+    // Las cifras, del INE (lib/salarios/oficial): las de antes, escritas a mano, ponían a un camarero por debajo del mínimo.
+    texto: `-------- SECTORES Y SALARIOS EN ESPAÑA --------
 - Sectores con más demanda: IT (desarrolladores, datos, ciberseguridad, DevOps), salud (enfermería, medicina, auxiliares, fisioterapia), logística (operarios, carretilleros, jefes de almacén), hostelería y turismo (mucho fijo-discontinuo), construcción (electricistas, fontaneros, aparejadores), administración y RR. HH.
-- Desarrollador junior 1.600-2.200 € | senior 3.000-5.000 € | tech lead 4.500-7.000 €
-- Comercial 1.400-2.000 € fijo + comisiones | KAM 2.500-4.000 €
-- Enfermería 1.800-2.500 € | medicina 2.500-5.000 € | auxiliar de enfermería 1.200-1.600 €
-- Camarero 1.200-1.500 € | cocinero 1.400-1.800 € | jefe de cocina 2.000-3.500 €
-- Transportista 1.400-2.000 € | carretillero 1.300-1.700 €
-- Administrativo 1.200-1.600 € | contable 1.800-2.800 € | profesor de academia 1.200-1.800 €`,
+- Media en España en euros brutos AL MES (12 pagas, jornada completa; INE). Es orientativo, dilo así: ${mediasDeEspana()}.
+- Para un oficio en su comunidad, que te lo pregunte con el oficio y el sitio («¿cuánto cobra un camarero en Navarra?»).`,
   },
   emigrar: {
     cuando: /emigr|extranjero|fuera de espana|irme a|irme fuera|visado|\bvisa\b|working holiday|europa|alemania|irlanda|holanda|paises bajos|suecia|noruega|dinamarca|suiza|francia|portugal|polonia|italia|belgica|austria|finlandia|reino unido|inglaterra|londres|escocia|estados unidos|eeuu|\busa\b|canada|australia|nueva zelanda|emiratos|dubai|luxemburgo/,

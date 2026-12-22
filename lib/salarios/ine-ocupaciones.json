@@ -1,0 +1,363 @@
+{
+ "anio": 2024,
+ "generado": "2026-12-22",
+ "ocupaciones": {
+  "hosteleria": {
+   "dicho": "camareros y cocineros",
+   "gran": "servicios",
+   "anual": 21011
+  },
+  "ayudante_cocina": {
+   "dicho": "ayudantes de cocina",
+   "gran": "elementales",
+   "anual": 19330
+  },
+  "limpieza": {
+   "dicho": "personal de limpieza",
+   "gran": "elementales",
+   "anual": 18112
+  },
+  "dependiente": {
+   "dicho": "dependientes",
+   "gran": "servicios",
+   "anual": 24121
+  },
+  "cajero": {
+   "dicho": "cajeros",
+   "gran": "servicios",
+   "anual": 22544
+  },
+  "comercial": {
+   "dicho": "comerciales y representantes",
+   "gran": "tecnicos",
+   "anual": 38236
+  },
+  "recepcion": {
+   "dicho": "recepcionistas y teleoperadores",
+   "gran": "oficina",
+   "anual": 24343
+  },
+  "administrativo": {
+   "dicho": "administrativos",
+   "gran": "oficina",
+   "anual": 26701
+  },
+  "contable": {
+   "dicho": "empleados de contabilidad y logística de oficina",
+   "gran": "oficina",
+   "anual": 31590
+  },
+  "almacen": {
+   "dicho": "mozos de almacén, descargadores y reponedores",
+   "gran": "elementales",
+   "anual": 20932
+  },
+  "maquinaria": {
+   "dicho": "operadores de grúas y maquinaria pesada",
+   "gran": "maquinas",
+   "anual": 30237
+  },
+  "conductor": {
+   "dicho": "conductores y repartidores",
+   "gran": "maquinas",
+   "anual": 23475
+  },
+  "peon_obra": {
+   "dicho": "peones de construcción",
+   "gran": "elementales",
+   "anual": 21810
+  },
+  "albanil": {
+   "dicho": "albañiles y carpinteros de obra",
+   "gran": "oficio",
+   "anual": 24367
+  },
+  "acabados": {
+   "dicho": "fontaneros, pintores e instaladores",
+   "gran": "oficio",
+   "anual": 24623
+  },
+  "electricista": {
+   "dicho": "electricistas",
+   "gran": "oficio",
+   "anual": 30123
+  },
+  "soldador": {
+   "dicho": "soldadores y chapistas",
+   "gran": "oficio",
+   "anual": 30288
+  },
+  "mecanico": {
+   "dicho": "mecánicos",
+   "gran": "oficio",
+   "anual": 30282
+  },
+  "alimentacion": {
+   "dicho": "panaderos, carniceros y pescaderos",
+   "gran": "oficio",
+   "anual": 24663
+  },
+  "madera_textil": {
+   "dicho": "ebanistas y trabajadores del textil",
+   "gran": "oficio",
+   "anual": 21287
+  },
+  "operario": {
+   "dicho": "peones y operarios de fábrica",
+   "gran": "elementales",
+   "anual": 23271
+  },
+  "operador": {
+   "dicho": "operadores de máquinas de fábrica",
+   "gran": "maquinas",
+   "anual": 31133
+  },
+  "personales": {
+   "dicho": "peluqueros, esteticistas y otros servicios personales",
+   "gran": "servicios",
+   "anual": 25485
+  },
+  "auxiliar_enfermeria": {
+   "dicho": "auxiliares de enfermería y geriatría y celadores",
+   "gran": "servicios",
+   "anual": 26764
+  },
+  "cuidador": {
+   "dicho": "cuidadores a domicilio y de niños",
+   "gran": "servicios",
+   "anual": 14845
+  },
+  "sanitario": {
+   "dicho": "profesionales de la salud (médicos, enfermeras y fisioterapeutas juntos)",
+   "gran": "profesionales",
+   "anual": 49490
+  },
+  "tecnico_sanitario": {
+   "dicho": "técnicos sanitarios",
+   "gran": "tecnicos",
+   "anual": 26789
+  },
+  "profesor": {
+   "dicho": "maestros y profesores",
+   "gran": "profesionales",
+   "anual": 36132
+  },
+  "social": {
+   "dicho": "monitores e integradores sociales",
+   "gran": "tecnicos",
+   "anual": 23122
+  },
+  "programador": {
+   "dicho": "programadores e informáticos",
+   "gran": "profesionales",
+   "anual": 49596
+  },
+  "soporte": {
+   "dicho": "técnicos informáticos",
+   "gran": "tecnicos",
+   "anual": 37116
+  },
+  "ingeniero": {
+   "dicho": "ingenieros y arquitectos",
+   "gran": "profesionales",
+   "anual": 46141
+  },
+  "abogado": {
+   "dicho": "abogados",
+   "gran": "profesionales",
+   "anual": 49279
+  },
+  "seguridad": {
+   "dicho": "seguridad (vigilantes, policías y bomberos juntos)",
+   "gran": "servicios",
+   "anual": 35621
+  },
+  "jardinero": {
+   "dicho": "jardineros y agricultores",
+   "gran": "campo",
+   "anual": 24486
+  },
+  "peon_campo": {
+   "dicho": "peones del campo",
+   "gran": "elementales",
+   "anual": 19793
+  },
+  "directivo": {
+   "dicho": "directores y gerentes",
+   "gran": "directivos",
+   "anual": 63865
+  }
+ },
+ "comunidades": {
+  "Andalucía": {
+   "directivos": 0.879,
+   "profesionales": 0.932,
+   "tecnicos": 0.91,
+   "oficina": 0.931,
+   "servicios": 0.928,
+   "oficio": 0.926,
+   "maquinas": 0.908,
+   "elementales": 0.936
+  },
+  "Aragón": {
+   "directivos": 0.964,
+   "profesionales": 0.948,
+   "tecnicos": 0.94,
+   "oficina": 0.989,
+   "servicios": 0.96,
+   "oficio": 0.989,
+   "maquinas": 0.99,
+   "elementales": 0.975
+  },
+  "Asturias": {
+   "directivos": 0.9,
+   "profesionales": 0.997,
+   "tecnicos": 0.969,
+   "oficina": 0.969,
+   "servicios": 0.925,
+   "oficio": 1.043,
+   "maquinas": 1.077,
+   "elementales": 0.977
+  },
+  "Baleares": {
+   "directivos": 1.084,
+   "profesionales": 0.991,
+   "tecnicos": 0.981,
+   "oficina": 1.017,
+   "servicios": 1.077,
+   "oficio": 0.966,
+   "maquinas": 0.994,
+   "elementales": 0.986
+  },
+  "Canarias": {
+   "directivos": 0.791,
+   "profesionales": 0.905,
+   "tecnicos": 0.834,
+   "oficina": 0.844,
+   "servicios": 0.868,
+   "oficio": 0.819,
+   "maquinas": 0.812,
+   "elementales": 0.868
+  },
+  "Cantabria": {
+   "directivos": 0.915,
+   "profesionales": 0.961,
+   "tecnicos": 0.956,
+   "oficina": 0.955,
+   "servicios": 0.943,
+   "oficio": 0.975,
+   "maquinas": 1.027,
+   "elementales": 0.988
+  },
+  "Castilla y León": {
+   "directivos": 0.909,
+   "profesionales": 0.942,
+   "tecnicos": 0.929,
+   "oficina": 0.924,
+   "servicios": 0.923,
+   "oficio": 0.959,
+   "maquinas": 0.94,
+   "elementales": 0.942
+  },
+  "Castilla-La Mancha": {
+   "directivos": 0.811,
+   "profesionales": 0.909,
+   "tecnicos": 0.875,
+   "oficina": 0.921,
+   "servicios": 0.933,
+   "oficio": 0.925,
+   "maquinas": 0.909,
+   "elementales": 0.922
+  },
+  "Cataluña": {
+   "directivos": 1.036,
+   "profesionales": 1.042,
+   "tecnicos": 1.068,
+   "oficina": 1.067,
+   "servicios": 1.085,
+   "oficio": 1.088,
+   "maquinas": 1.097,
+   "elementales": 1.065
+  },
+  "Comunidad Valenciana": {
+   "directivos": 0.9,
+   "profesionales": 0.928,
+   "tecnicos": 0.914,
+   "oficina": 0.923,
+   "servicios": 0.944,
+   "oficio": 0.92,
+   "maquinas": 0.938,
+   "elementales": 0.927
+  },
+  "Extremadura": {
+   "directivos": 0.775,
+   "profesionales": 0.847,
+   "tecnicos": 0.822,
+   "oficina": 0.83,
+   "servicios": 0.842,
+   "oficio": 0.842,
+   "maquinas": 0.798,
+   "elementales": 0.854
+  },
+  "Galicia": {
+   "directivos": 0.831,
+   "profesionales": 0.908,
+   "tecnicos": 0.898,
+   "oficina": 0.91,
+   "servicios": 0.886,
+   "oficio": 0.921,
+   "maquinas": 0.889,
+   "elementales": 0.957
+  },
+  "Madrid": {
+   "directivos": 1.163,
+   "profesionales": 1.095,
+   "tecnicos": 1.114,
+   "oficina": 1.091,
+   "servicios": 1.089,
+   "oficio": 1.07,
+   "maquinas": 1.057,
+   "elementales": 1.058
+  },
+  "Murcia": {
+   "directivos": 0.866,
+   "profesionales": 0.953,
+   "tecnicos": 0.887,
+   "oficina": 0.876,
+   "servicios": 0.885,
+   "oficio": 0.906,
+   "maquinas": 0.87,
+   "elementales": 0.908
+  },
+  "Navarra": {
+   "directivos": 1.046,
+   "profesionales": 1.035,
+   "tecnicos": 1.071,
+   "oficina": 1.11,
+   "servicios": 1.086,
+   "oficio": 1.113,
+   "maquinas": 1.118,
+   "elementales": 1.172
+  },
+  "País Vasco": {
+   "directivos": 1.146,
+   "profesionales": 1.145,
+   "tecnicos": 1.153,
+   "oficina": 1.178,
+   "servicios": 1.184,
+   "oficio": 1.199,
+   "maquinas": 1.248,
+   "elementales": 1.203
+  },
+  "La Rioja": {
+   "directivos": 0.935,
+   "profesionales": 0.919,
+   "tecnicos": 0.915,
+   "oficina": 0.957,
+   "servicios": 0.95,
+   "oficio": 0.977,
+   "maquinas": 0.95,
+   "elementales": 0.954
+  }
+ }
+}

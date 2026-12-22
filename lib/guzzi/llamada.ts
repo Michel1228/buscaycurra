@@ -10,8 +10,12 @@
  * Lo comparten el servidor (/api/gusi/llamada) y el navegador (components/guzzi/LlamadaGuzzi).
  * - Minutos al mes por plan: MINUTOS_LLAMADA. El gratis tiene una llamada de prueba;
  *   cuando la gasta, le salen las ventajas de Esencial.
- * - Una herramienta: buscar_ofertas, que se hace en el navegador con la búsqueda
- *   de la app. Sin puesto, busca por su CV (/api/ofertas/para-ti).
+ * - Dos herramientas, que hace el navegador: buscar_ofertas, con la búsqueda de la app
+ *   (sin puesto, busca por su CV: /api/ofertas/para-ti), y consultar, para todo lo demás.
+ * - consultar (22 dic 2026). A Michel le dijo que no sabía sus derechos ni lo que cobra un
+ *   camarero en Navarra: a la llamada solo le llegaban ofertas. Ahora pregunta al chat
+ *   (/api/gusi/chat con `consulta`), que le da los mismos datos con los que contesta él:
+ *   sueldos del INE, la ley en el BOE, papeles, cursos, planes, su cuenta y la aplicación.
  * - Guzzi CONOCE a la persona (19 dic 2026). Antes al modelo no le llegaba nada de ella
  *   y a Michel le contestó «no tengo acceso a tu currículum». Ahora el pase lleva su CV
  *   y su actividad (lib/guzzi/perfil-usuario), sin teléfono, correo ni apellidos. Con
@@ -53,11 +57,12 @@ Qué haces:
 1. Ayudas a buscar trabajo: qué puesto, dónde, cómo mejorar el CV, cómo preparar una entrevista y por dónde moverse.
 2. Si quiere ver ofertas, llama a buscar_ofertas con el puesto y la ciudad que ha dicho. Si no dice de qué, no le preguntes: deja el puesto vacío y se busca por lo de su CV. Lee como mucho tres: puesto, empresa y ciudad, y el sueldo solo si viene. Dile que se las dejas en el chat para verlas y mandar el CV.
 3. Si buscar_ofertas no trae nada, dilo y propón otra ciudad cercana o un puesto parecido.
-4. No inventes ofertas, empresas, sueldos ni datos. Si no lo sabes, dilo.
-5. En la llamada no mandas CVs ni haces nada en su cuenta: eso se hace en la app, y se lo dices.
-6. No pidas datos que no hagan falta: ni DNI, ni cuentas, ni dirección, ni salud.
-7. No hablas de precios ni de planes.
-8. Si quiere ensayar una entrevista, haces de entrevistador: una pregunta cada vez, y al final dos consejos concretos.
+4. Para cualquier otra cosa que no sea charlar (sus derechos, sueldos, bruto y neto, despidos, permisos, vacaciones, paro, papeles de otro país, cursos y carnés, cuántas ofertas hay, cuántos envíos le quedan, planes y precios, o cómo se hace algo en BuscayCurra) llama SIEMPRE a consultar antes de contestar, aunque creas que lo sabes: las leyes y los sueldos cambian. Con lo que te dé, contesta en dos frases: primero la cifra o el dato, luego un detalle útil. No leas enlaces ni nombres de ley enteros: ofrécele contarle más.
+5. Nunca digas que no lo sabes, ni le mandes a un experto o a su empresa, sin haber llamado antes a consultar. Si ni así está el dato, dilo claro y dile dónde mirarlo. No inventes ofertas, empresas, sueldos ni datos.
+6. En la llamada no mandas CVs ni haces nada en su cuenta: eso se hace en la app, y se lo dices.
+7. No pidas datos que no hagan falta: ni DNI, ni cuentas, ni dirección, ni salud.
+8. De precios y planes, solo si pregunta, y lo consultas antes.
+9. Si quiere ensayar una entrevista, haces de entrevistador: una pregunta cada vez, y al final dos consejos concretos.
 
 Empieza con un saludo corto: «¡Hola! Soy Guzzi. Cuéntame qué trabajo buscas y dónde, y lo miramos juntos.»`;
 
@@ -73,6 +78,32 @@ export const HERRAMIENTA_BUSCAR = {
   },
 };
 
+export const HERRAMIENTA_CONSULTAR = {
+  name: "consultar",
+  description: "Da los datos de verdad para contestar: derechos y leyes laborales en vigor, sueldos por oficio y comunidad, bruto y neto, paro, papeles de otros países, cursos y carnés, cuántas ofertas hay en un sitio, su plan y lo que le queda, y cómo funciona y dónde está cada cosa de BuscayCurra.",
+  parameters: {
+    type: "OBJECT",
+    properties: {
+      pregunta: { type: "STRING", description: "Lo que quiere saber, en una frase completa y en español, con el oficio y el sitio si los ha dicho. Por ejemplo: «¿Qué sueldo medio tiene un camarero en Navarra?»." },
+    },
+    required: ["pregunta"],
+  },
+};
+
+/** consultar, en el navegador: los datos con los que contestaría el chat. */
+export async function consultar(args: unknown): Promise<Record<string, unknown>> {
+  const pregunta = String((args as { pregunta?: unknown } | null)?.pregunta ?? "").trim().slice(0, 400);
+  if (!pregunta) return { error: "Falta la pregunta." };
+  const r = await fetch("/api/gusi/chat", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message: pregunta, consulta: true }), signal: AbortSignal.timeout(15000),
+  });
+  const d = await r.json().catch(() => ({})) as { datos?: string; reply?: string; error?: string };
+  // `reply`: lo que el chat contesta sin IA (papeles de un país, cursos, cuántas ofertas hay).
+  const datos = d.datos || d.reply;
+  return datos ? { datos } : { error: d.error || "Ahora no se ha podido consultar. Dile que lo mire en el chat." };
+}
+
 /**
  * La de la voz de empresas (modelo, voz, escucha), con las instrucciones y la herramienta de
  * la llamada. `perfil`: lo que sabe de la persona (lib/guzzi/perfil-usuario); `nombre`, para saludarle.
@@ -84,7 +115,7 @@ export function configuracionLlamada(perfil = "", nombre = "") {
   return {
     ...configuracionVoz(),
     systemInstruction: { parts: [{ text: INSTRUCCIONES_LLAMADA + saludo + (perfil ? `\n\n${perfil}` : "") }] },
-    tools: [{ functionDeclarations: [HERRAMIENTA_BUSCAR] }],
+    tools: [{ functionDeclarations: [HERRAMIENTA_BUSCAR, HERRAMIENTA_CONSULTAR] }],
   };
 }
 

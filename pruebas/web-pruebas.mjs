@@ -107,6 +107,9 @@ export async function asegurarWebPruebas(carpeta) {
     GUZZI_LLAMADA_PILOTO: "*",
     GEMINI_API_KEY_VOZ: clave,
     GROQ_API_KEY: claveGroq(),
+    // Aquí no hay Redis: con una puerta cerrada falla al momento; con el nombre del de producción,
+    // cada consulta esperaba varios segundos a la DNS.
+    REDIS_URL: "redis://127.0.0.1:1",
   };
   delete env.PGPORT; delete env.PGHOST;
   mkdirSync(carpeta, { recursive: true });

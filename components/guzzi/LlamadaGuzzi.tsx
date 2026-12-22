@@ -25,7 +25,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Mic, MicOff, PhoneOff } from "lucide-react";
 import GuzziAvatar from "@/components/GuzziAvatar";
 import { usarVozEnDirecto, type TurnoVoz } from "@/lib/guzzi/voz-en-directo";
-import { buscarOfertas, MINUTOS_LLAMADA, type OfertaLlamada } from "@/lib/guzzi/llamada";
+import { buscarOfertas, consultar, MINUTOS_LLAMADA, type OfertaLlamada } from "@/lib/guzzi/llamada";
 import { plataforma } from "@/lib/utils/platform";
 
 /**
@@ -101,6 +101,7 @@ export function usarLlamadaGuzzi({ alConectar, alTurno, alOfertas, alAcabar, alN
       return { pase: d.pase, url: d.url, setup: d.setup, segundos: d.segundos ?? 60 };
     },
     herramienta: async (fc) => {
+      if (fc.name === "consultar") return consultar(fc.args);
       if (fc.name !== "buscar_ofertas") return { error: "Esa herramienta no existe." };
       const hecho = await buscarOfertas(fc.args);
       const nuevas = hecho.ofertas.filter((o) => !ofertas.current.some((x) => x.id === o.id));

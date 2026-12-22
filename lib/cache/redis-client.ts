@@ -8,6 +8,11 @@ import { createClient, RedisClientType } from "redis";
 // Variable global para reutilizar la conexión (patrón singleton)
 let cliente: RedisClientType | null = null;
 
+// Con Redis caído, cada llamada tardaba ~16 s en rendirse (los reintentos de abajo) y una
+// respuesta que lo consulta varias veces pasaba del minuto (22 dic 2026). Tras un fallo se
+// sigue sin caché medio minuto y luego se vuelve a probar.
+let sinRedisHasta = 0;
+
 /**
  * Obtiene o crea la conexión al servidor Redis
  * Si Redis no está disponible, continúa sin caché (modo degradado)
@@ -17,6 +22,7 @@ async function obtenerCliente(): Promise<RedisClientType | null> {
   if (cliente && cliente.isOpen) {
     return cliente;
   }
+  if (Date.now() < sinRedisHasta) return null;
 
   // URL de Redis desde las variables de entorno
   const redisUrl = process.env.REDIS_URL || "redis://localhost:6379";
@@ -60,6 +66,7 @@ async function obtenerCliente(): Promise<RedisClientType | null> {
   } catch (error) {
     console.error("❌ Redis: no se pudo conectar:", (error as Error).message);
     console.warn("⚠️  La app continuará sin caché (modo degradado)");
+    sinRedisHasta = Date.now() + 30_000;
     return null;
   }
 }

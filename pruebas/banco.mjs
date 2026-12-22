@@ -8,7 +8,7 @@
 //   node pruebas/banco.mjs                tipos + sello + llamada con Google de mentira (no gasta nada)
 //   node pruebas/banco.mjs --real         … y una llamada de verdad con Google (gasta cupo gratis)
 //   node pruebas/banco.mjs --produccion   … y la clave de voz de producción (sin entrar con ninguna cuenta)
-//   node pruebas/banco.mjs --solo=llamada solo una parte (tipos, sello, llamada, guzzi, avisos, directo, ofertas, produccion)
+//   node pruebas/banco.mjs --solo=llamada solo una parte (tipos, sello, llamada, guzzi, sabe, avisos, directo, ofertas, produccion)
 //
 // El informe (informe.md) y las capturas van a Escritorio\Pruebas BuscayCurra.
 import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
@@ -53,7 +53,7 @@ if (toca("sello")) {
 
 // 3. En la web de pruebas: la llamada con Guzzi, lo que Guzzi sabe de su usuario y las ofertas
 //    de los servicios públicos.
-if (toca("llamada") || toca("guzzi") || toca("avisos") || toca("directo") || toca("ofertas")) {
+if (toca("llamada") || toca("guzzi") || toca("sabe") || toca("avisos") || toca("directo") || toca("ofertas")) {
   const { asegurarWebPruebas } = await import("./web-pruebas.mjs");
   let web = null;
   try {
@@ -70,6 +70,12 @@ if (toca("llamada") || toca("guzzi") || toca("avisos") || toca("directo") || toc
       const { probarGuzziConoce } = await import("./guzzi-conoce.mjs");
       await probarGuzziConoce({ apunta, carpeta: CARPETA })
         .catch((e) => apunta("guzzi", "las pruebas de Guzzi se pudieron hacer", false, e.message.slice(0, 300)));
+    }
+    if (toca("sabe")) {
+      titulo("Guzzi sabe contestar (sueldos, derechos, planes y la aplicación, en el chat y en la llamada)");
+      const { probarGuzziSabe } = await import("./guzzi-sabe.mjs");
+      await probarGuzziSabe({ apunta })
+        .catch((e) => apunta("sabe", "las pruebas de lo que sabe Guzzi se pudieron hacer", false, e.message.slice(0, 300)));
     }
     if (toca("avisos")) {
       titulo("Avisos de Guzzi en el móvil (Firebase, app 1.0.10, envío de alertas)");
