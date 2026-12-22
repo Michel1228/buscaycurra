@@ -2203,6 +2203,8 @@ test("Guzzi sabe de sueldos y de leyes: INE por comunidad, neto bien calculado y
       ok(`«${frase}» no lleva el artículo ${art}`, articulos(frase).split(",").includes(art));
     }
     for (const frase of ["trabajo de enfermera en un hospital", "permiso de trabajo en Alemania", "busco jornada completa", "quiero darme de baja", "hola"]) ok(`«${frase}» se va a la ley`, articulos(frase) === "");
+    ok("el sueldo en la oferta", ["¿es obligatorio poner el sueldo en la oferta?", "¿me pueden preguntar cuánto cobraba antes?"].every((q) => articulos(q) === "a5" && S.pideDatos(q))
+      && !S.pideDatos("búscame ofertas de camarero con buen sueldo") && !S.pideDatos("manda mi CV a esa oferta aunque no ponga el sueldo"));
     ok("una búsqueda se toma por una pregunta de sueldos", !S.pideDatos("busco trabajo de camarero que paguen bien, sueldo 1.500") && S.pideDatos("¿me puede la empresa obligar a trabajar en festivo?"));
 
     const chat = leerFuente("app/api/gusi/chat/route.ts");

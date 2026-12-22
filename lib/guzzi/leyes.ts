@@ -14,6 +14,7 @@ const NORMAS = {
   ET: { id: "BOE-A-2015-11430", nombre: "Estatuto de los Trabajadores" },
   LGSS: { id: "BOE-A-2015-11724", nombre: "Ley General de la Seguridad Social" },
   TELE: { id: "BOE-A-2021-11472", nombre: "Ley de Trabajo a Distancia" },
+  EMPLEO: { id: "BOE-A-2023-5365", nombre: "Ley de Empleo" },
 } as const;
 type Norma = keyof typeof NORMAS;
 
@@ -25,8 +26,12 @@ interface Trozo { norma: Norma; art: string; apartados?: string; solo?: RegExp }
 const et = (art: string, apartados?: string, solo?: RegExp): Trozo => ({ norma: "ET", art, apartados, solo });
 const ss = (art: string, apartados?: string, solo?: RegExp): Trozo => ({ norma: "LGSS", art, apartados, solo });
 
+export const SUELDO_EN_LA_OFERTA = /(obliga|tiene[ns]? que|deben?|pueden?|legal|ley|por que no).{0,40}(pon\w+|dec\w+|publicar|indicar|llevar|dar|aparec\w+|sal\w+).{0,25}(sueldo|salario).{0,30}(oferta|anuncio)|(oferta|anuncio)s?.{0,40}(sin|no (pone|dice|lleva|trae|sale|aparece)\w*).{0,12}(sueldo|salario)|(pregunt|ped|pid|exig)\w*.{0,30}(cuanto (cobr|gan)|(sueldo|salario|nomina)s? (anterior|actual|de antes))/;
+
 /** Se prueba contra el mensaje sin tildes y en minúsculas. En orden: lo concreto, antes. */
 const ASUNTOS: Array<{ cuando: RegExp; trozos: Trozo[] }> = [
+  // Desde el 19 nov 2026 la oferta tiene que llevar el sueldo, y no pueden preguntar cuánto cobrabas.
+  { cuando: SUELDO_EN_LA_OFERTA, trozos: [{ norma: "EMPLEO", art: "a5", solo: /^g\)/ }] },
   { cuando: /fallec|defuncion|\bduelo\b|entierro|funeral|(muert|muri|muere).{0,30}(padre|madre|herman[oa]|abuel[oa]|hij[oa]|mujer|marido|pareja|suegr[oa]|familiar|ti[oa]|prim[oa])|(padre|madre|herman[oa]|abuel[oa]|hij[oa]|mujer|marido|pareja|suegr[oa]|familiar|ti[oa]|prim[oa]).{0,30}(muert|muri|muere)/, trozos: [et("a37", "3", /^3\.|^b bis|cuatro semanas/)] },
   { cuando: /hospitaliz|cirug|enfermedad grave|(ingres|opera|hospital|accidente).{0,30}\b(padre|madre|herman[oa]|abuel[oa]|hij[oa]|mujer|marido|pareja|suegr[oa]|familiar|ti[oa]|prim[oa])\b|\b(padre|madre|herman[oa]|abuel[oa]|hij[oa]|mujer|marido|pareja|suegr[oa]|familiar|ti[oa]|prim[oa])\b.{0,30}(ingres|opera|hospital|enferm|accidente)/, trozos: [et("a37", "3", /^3\.|^b\)/), et("a37", "9")] },
   { cuando: /paternidad|maternidad|(?<!fecha de )nacimiento|dar a luz|\bparto\b|(voy|vamos) a (ser|tener) (padre|madre|un hijo|un bebe)|permiso parental/, trozos: [et("a48", "4", /^4\.|monoparental|^[abc]\)|es individual/)] },

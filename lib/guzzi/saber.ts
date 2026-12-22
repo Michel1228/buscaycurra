@@ -11,7 +11,7 @@
  */
 import minimos from "@/public/data/salarios-minimos.json";
 import { GRUPOS_FUNCIONES } from "@/lib/funciones";
-import { asuntoLegal, leyParaPregunta } from "@/lib/guzzi/leyes";
+import { asuntoLegal, leyParaPregunta, SUELDO_EN_LA_OFERTA } from "@/lib/guzzi/leyes";
 import { detectarPais } from "@/lib/guzzi/paises-detect";
 import { DIAS_PRUEBA, LIMITS, RESUMEN_PLAN_EMPRESA } from "@/lib/plan-limits";
 import { netoEspana } from "@/lib/salarios/neto";
@@ -140,6 +140,7 @@ const PREGUNTA_PLAN = /\bplan(es)?\b(?! de)|\besencial\b|\bpro\b|suscri|cuota|(c
  */
 export function pideDatos(mensaje: string): boolean {
   const t = llano(mensaje || "");
+  if (SUELDO_EN_LA_OFERTA.test(t) && !/\bbuscame\b|\b(envia|manda)/.test(t)) return true;
   if (/\bbusc|\bofertas?\b|(trabajo|curro|empleo|puesto) de\b|vacantes?\b|\b(envia|manda)/.test(t)) return false;
   return PREGUNTA_SUELDO.test(t) || PREGUNTA_PLAN.test(t) || !!asuntoLegal(mensaje);
 }

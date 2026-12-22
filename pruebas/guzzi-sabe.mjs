@@ -17,6 +17,7 @@ const CASOS = [
   ["Voy a ser padre, ¿cuánto permiso tengo?", [/artículo 48/, /semanas/]],
   ["¿Cuánto tiempo tengo para reclamar un despido?", [/artículo 59/, /veinte días/, /hábiles/]],
   ["¿Me puede la empresa obligar a trabajar en festivo?", [/artículo 37/, /catorce al año/]],
+  ["¿Tienen que poner el sueldo en la oferta?", [/Ley de Empleo, artículo 5/, /deberán incluir la retribución inicial/, /historial retributivo/]],
   ["¿Cuánto se me queda en neto de 24.000 brutos al año?", [/19\.\d{3} € netos/, /1\.600 € al mes/]],
   ["¿Cuánto cuesta el plan Pro?", [/9,99 €/, /350 a la semana/, /7 días gratis/]],
   ["¿Dónde veo las reseñas de una empresa?", [/\/app\/reviews/]],
