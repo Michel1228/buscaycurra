@@ -76,7 +76,7 @@ const SINONIMOS: Record<string, string[]> = {
   limpieza: ["cleaner", "cleaning", "nettoyage", "agent d'entretien", "reinigung",
              "reinigungskraft", "pulizia", "limpeza", "schoonmaak", "housekeeping",
              "housekeeper", "femme de ménage", "room attendant",
-             "intendencia", "auxiliar de limpieza", "faxineira", "faxineiro", "auxiliar de limpeza", "diarista",
+             "limpiador", "limpiadora", "intendencia", "auxiliar de limpieza", "faxineira", "faxineiro", "auxiliar de limpeza", "diarista",
              "auxiliar de aseo", "operario de aseo",
              "upratovačka", "upratovačky", "upratovač", "upratovanie",
              "čistilka", "čistilec", "čiščenje",
@@ -247,6 +247,31 @@ function anadirAmbas(destino: Set<string>, valor: string): void {
   if (sinAcentos && sinAcentos !== original) destino.add(sinAcentos);
 }
 
+/**
+ * El mismo puesto en el otro género: "dependienta" → "dependiente", "carretillera" →
+ * "carretillero", "limpiador" → "limpiadora". Palabra por palabra.
+ *
+ * POR QUÉ (23 dic 2026). Solo se cambiaba "-a" por "-o" y solo si el resultado estaba en
+ * el diccionario. A quien escribía "dependienta" en Málaga le salía 1 oferta, con 47 de
+ * "Dependiente/a" en la provincia. Las tildes se respetan ("mecánica" → "mecánico").
+ */
+function otroGenero(termino: string): string | null {
+  const cambiado = termino.split(" ").map((p) => {
+    if (p === "jefa" || p === "jefe") return p === "jefa" ? "jefe" : "jefa";
+    if (p === "moza") return "mozo";
+    // "camarera" sí busca "camarero", pero no al revés: "camarera de pisos" es otro oficio.
+    if (p.length < 6 || p === "camarero") return p;
+    if (/(?:er|iv|ari|ic|ad|og)a$/.test(p)) return p.slice(0, -1) + "o";
+    if (/[dts]ora$/.test(p)) return p.slice(0, -1);
+    if (/ienta$/.test(p)) return p.slice(0, -1) + "e";
+    if (/(?:er|iv|ari|ad|og)o$/.test(p)) return p.slice(0, -1) + "a";
+    if (/[dts]or$/.test(p)) return p + "a";
+    if (/iente$/.test(p)) return p.slice(0, -1) + "a";
+    return p;
+  }).join(" ");
+  return cambiado === termino ? null : cambiado;
+}
+
 export function expandirPuesto(termino: string): string[] {
   const t = normalizar(termino);
   if (!t) return [];
@@ -261,6 +286,10 @@ export function expandirPuesto(termino: string): string[] {
   const resultado = new Set<string>([t]);
   const original = termino.toLowerCase().trim();
   if (original && original !== t) resultado.add(original);
+  for (const forma of [t, original]) {
+    const otro = otroGenero(forma);
+    if (otro) resultado.add(otro);
+  }
 
   for (const [clave, traducciones] of Object.entries(SINONIMOS)) {
     const claveNorm = clave.replace(/_/g, " ");
@@ -284,6 +313,7 @@ export function expandirPuesto(termino: string): string[] {
     t.replace(/a$/, "o"), t.replace(/o$/, "a"),
     t.replace(/as$/, "o"), t.replace(/os$/, "o"),
     t.replace(/es$/, ""), t.replace(/s$/, ""),
+    otroGenero(t) ?? t, otroGenero(t.replace(/s$/, "")) ?? t,
   ];
   for (const v of variantes) {
     if (v === t || v.length < 4) continue;

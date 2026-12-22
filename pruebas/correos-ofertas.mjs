@@ -57,6 +57,9 @@ export async function probarCorreosOfertas({ apunta, carpeta }) {
       salen.length === 6 && ["prueba-correo-web", "prueba-correo-web2", "prueba-correo-oferta"].every((i) => salen.slice(0, 3).includes(i)), salen.map((i) => i.slice(14)).join(", "));
     apunta(G, "por turnos: dos empresas distintas antes que dos ofertas de la misma", salen.slice(0, 2).includes("prueba-correo-oferta"), salen.slice(0, 3).map((i) => i.slice(14)).join(", "));
     apunta(G, "el correo dudoso y el que rebotó no se ofrecen", con.length === 3 && r.totalDirectas === 3, `con correo: ${con.map((i) => i.slice(14)).join(", ")} · directas: ${r.totalDirectas}`);
+    // Los títulos dicen «Farolero/a»: quien busca «farolera» tiene que verlas todas igual.
+    const f = await (await fetch(`${WEB}/api/jobs/search?keyword=farolera&location=${encodeURIComponent(PUEBLO)}&country=ES`)).json();
+    apunta(G, "buscar en femenino encuentra lo mismo que en masculino", (f.ofertas || []).length === salen.length && f.source === "database", `farolera: ${(f.ofertas || []).length} · Farolero: ${salen.length} · ${f.source}`);
     const ficha = await (await fetch(`${WEB}/api/jobs/detail?id=prueba-correo-dudoso`)).json();
     const ficha2 = await (await fetch(`${WEB}/api/jobs/detail?id=prueba-correo-web`)).json();
     apunta(G, "la ficha dice lo mismo que la búsqueda", !ficha.oferta?.emailEmpresa && ficha2.oferta?.emailEmpresa === "info@farolespublicados.es",

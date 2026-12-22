@@ -6,9 +6,15 @@
 -- :ventana (20 dic 2026) = desde cuando mirar las ofertas, por su "createdAt".
 -- mantenimiento-emails.sh pasa '100 years' (todas, de madrugada) y
 -- correos-nuevas.sh '6 hours' (las recien entradas, cada 10 minutos).
+--
+-- La terminacion va toda en minusculas o toda en mayusculas (23 dic 2026): muchos
+-- anuncios pegan la frase siguiente («...@gmail.com.Para mas informacion») y se
+-- guardaba gmail.com.para, que no existe. Si asi no sale ninguno, como antes.
 WITH extraidos AS (
   SELECT id,
-         lower((regexp_match(description, '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'))[1]) AS email
+         lower(COALESCE(
+           (regexp_match(description, '[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9-]+\.)+(?:[a-z]{2,}|[A-Z]{2,})'))[1],
+           (regexp_match(description, '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'))[1])) AS email
   FROM "JobListing"
   WHERE "isActive" = true
     AND ("expiresAt" > now() OR "expiresAt" IS NULL)

@@ -71,7 +71,9 @@ export async function recorrer({ carpeta, fotos = false, solo = null }) {
         while (cola.length) {
           const ruta = cola.shift();
           try {
-            await pg.goto(WEB + ruta, { waitUntil: "domcontentloaded", timeout: 120000 });
+            const abrir = () => pg.goto(WEB + ruta, { waitUntil: "domcontentloaded", timeout: 120000 });
+            // La pantalla anterior puede estar aún redirigiendo y cortar esta apertura: una segunda vez.
+            await abrir().catch(async (e) => { if (!/ERR_ABORTED|interrupted/.test(e.message)) throw e; await pg.waitForTimeout(1500); await abrir(); });
             await pg.waitForLoadState("networkidle", { timeout: 9000 }).catch(() => {});
             await pg.waitForTimeout(700);
             // Si la página se está yendo a otra o aún no ha pintado nada, se le da otra vuelta.

@@ -8738,11 +8738,11 @@ test("los CV no se mandan a buzones que no existen y sin oferta la persona se pr
     const checks = {
       // Respuestas reales: Gmail, Microsoft 365 (bloqueo por directorio), Postfix.
       "«no existe» solo cuando el servidor lo dice": no("550 5.1.1 The email account that you tried to reach does not exist") && no("550 5.4.1 Recipient address rejected: Access denied. AS(201806281)")
-        && no("550 5.1.1 <x@y.es>: Recipient address rejected: User unknown in virtual mailbox table"),
+        && no("550 5.1.1 <x@y.es>: Recipient address rejected: User unknown in virtual mailbox table") && no("550 Unroutable address") && no("550 Unrouteable address"),
       "un rechazo por política, una espera o un sí no son «no existe»": !no("550 5.7.1 Service unavailable, Client host blocked using Spamhaus") && !no("450 4.2.0 Greylisted, try again")
         && !no("250 2.1.5 Recipient OK") && !no("553 5.1.8 <>: Sender address rejected: Domain not found") && !no("554 5.7.1 Relay access denied"),
       "la pregunta va al servicio del VPS (IPv6) y sin él se manda": leerFuente("lib/cv-sender/buzon-existe.ts").includes("COMPROBADOR_BUZON_URL") && leerFuente("lib/cv-sender/buzon-existe.ts").includes('if (!r) return "no-se-sabe";')
-        && leerFuente("scripts/vps/comprobador-buzon.py").includes("socket.AF_INET6") && !/sendall\(b"DATA/.test(leerFuente("scripts/vps/comprobador-buzon.py")),
+        && leerFuente("scripts/vps/comprobador-buzon.py").includes("socket.AF_INET6") && leerFuente("scripts/vps/comprobador-buzon.py").includes("una.setdefault(d[0], d)") && !/sendall\(b"DATA/.test(leerFuente("scripts/vps/comprobador-buzon.py")),
       "se comprueba antes de mandar y no gasta envío": /const buzon = await comprobarBuzon\(email\);\s*if \(buzon === "no-existe"\)/.test(leerFuente("lib/cv-sender/direccion-segura.ts")),
       // 30 nov 2026: servidores que dicen que sí a todo (3 de los 4 rebotes de genéricas desde el 27 nov).
       "si dice que sí, se pregunta por una inventada; si también, no vale": await (async () => {
@@ -8923,8 +8923,9 @@ test("la oferta y el envío deciden igual a qué correo se puede mandar un CV", 
   try {
     execFileSync("npx", ["esbuild", "lib/job-search/correo-oferta.ts", "--bundle", "--format=cjs", "--platform=node", `--outfile=${salida}`, "--log-level=error"], { stdio: "pipe", shell: true });
     process.env.CORREO_OFERTA_CJS = `${process.cwd()}/${salida}`;
-    const { motivoDe, ENVIABLE, GENERICAS } = createRequire(import.meta.url)("./vps/correos-enviables.js");
-    const nada = { entregados: new Set(), rebotados: new Set(), buzones: new Map(), deSuWeb: new Set() };
+    const { motivoDe, ENVIABLE, GENERICAS, dominiosSinPegar, recibeCorreo, terminacionReal } = createRequire(import.meta.url)("./vps/correos-enviables.js");
+    const nada = { entregados: new Set(), rebotados: new Set(), buzones: new Map(), deSuWeb: new Set(), sinCorreo: new Set() };
+    const dnsDice = (r) => ({ resolveMx: async () => { if (typeof r === "string") throw Object.assign(new Error(r), { code: r }); return r; } });
     const de = (empresa, email, confianza = "media", sabido = {}) => motivoDe({ empresa: empresa.toLowerCase(), pais: "es", email, confianza }, { ...nada, ...sabido });
     const search = leerFuente("app/api/jobs/search/route.ts");
     const checks = {
@@ -8936,6 +8937,20 @@ test("la oferta y el envío deciden igual a qué correo se puede mandar un CV", 
       "de otra empresa o país, no": de("El Corte Inglés", "info@el-corte-ingles.de") === "no_creible" && de("Michael Page", "enquiries@michaelpage.com.au") === "no_creible",
       "ni si rebotó o no existe, aunque viniera en la oferta": de("Bar Pepe", "rrhh@barpepe.es", "alta", { rebotados: new Set(["rrhh@barpepe.es"]) }) === "rebotado"
         && de("Bar Pepe", "rrhh@barpepe.es", "alta", { buzones: new Map([["rrhh@barpepe.es", "no-existe"]]) }) === "no_existe",
+      // 23 dic 2026: el envío se negaba («ese dominio no recibe correo») y la oferta decía «Enviar CV».
+      "si el dominio no recibe correo, tampoco": de("Bar Pepe", "rrhh@barpepe.es", "alta", { sinCorreo: new Set(["barpepe.es"]) }) === "no_existe",
+      "solo el DNS seguro dice que no recibe; un fallo pasajero no": await recibeCorreo("x.es", dnsDice("ENOTFOUND")) === false && await recibeCorreo("x.es", dnsDice("ENODATA")) === false
+        && await recibeCorreo("x.es", dnsDice([{ exchange: "", priority: 0 }])) === false && await recibeCorreo("x.es", dnsDice("ETIMEOUT")) === null && await recibeCorreo("x.es", dnsDice([{ exchange: "mx.x.es", priority: 1 }])) === true,
+      // Reales: «…@gmail.com.Para más información», «…@carm.esIndicando», «…@startpeople.frNotre».
+      "el correo pegado a la palabra siguiente se despega": [["gmail.com.para", "es", "gmail.com"], ["carm.esindicando", "es", "carm.es"], ["startpeople.frnotre", "fr", "startpeople.fr"], ["jungwirth.co.atoder", "at", "jungwirth.co.at"], ["mercy.com.auwork", "au", "mercy.com.au"], ["digatus.comtel", "de", "digatus.com"]]
+        .every(([malo, pais, bueno]) => dominiosSinPegar(malo, pais)[0] === bueno),
+      "y ya se corta bien al sacarlo del anuncio": (() => {
+        const re = new RegExp(leerFuente("scripts/vps/extraer-desc.sql").match(/regexp_match\(description, '([^']*\[a-z\]\{2,\}\|[^']*)'\)/)[1]);
+        return [["CV a rrhh@barpepe.com.Para más información", "rrhh@barpepe.com"], ["RRHH@BARPEPE.ES.Para", "RRHH@BARPEPE.ES"], ["info@barpepe.frNotre équipe", "info@barpepe.fr"], ["Escribe a Seleccion@Bar-Pepe.es.", "Seleccion@Bar-Pepe.es"]].every(([t, c]) => t.match(re)?.[0] === c);
+      })(),
+      "y uno normal no se toca": dominiosSinPegar("sellmatch.es", "es").length === 0 && dominiosSinPegar("zancott.com.au", "au").length === 0
+        && await terminacionReal("company", { resolveNs: async () => ["a"] }) && !await terminacionReal("para", { resolveNs: async () => { throw Object.assign(new Error("x"), { code: "ENOTFOUND" }); } }),
+      "aunque salga en su web, no la oficina de otra región": de("Aecom", "hr.middleeast@aecom.com", "media", { deSuWeb: new Set(["aecom\tes\thr.middleeast@aecom.com"]) }) === "no_es_para_cv",
       "a marketing o soporte no se manda un CV": de("Knowmad Mood", "marketing@knowmadmood.com") === "no_es_para_cv" && de("Elastic", "support@elastic.com") === "no_es_para_cv",
       "una dirección propia de selección, sí": de("Eurofirms", "seleccion.zaragoza@eurofirms.es") === "nominal",
       // «Entregado» no bastaba: el buzón tragaba el correo, pero era de un portal, de soporte,
@@ -8952,6 +8967,35 @@ test("la oferta y el envío deciden igual a qué correo se puede mandar un CV", 
       "las nuevas cada 10 minutos y todas de madrugada": leerFuente("scripts/vps/correos-nuevas.sh").includes("correos-enviables.js --horas=6") && leerFuente("scripts/vps/mantenimiento-emails.sh").includes("node /root/correos-enviables.js 2>&1"),
       "comprobar buzones pide el secreto antes de nada": /export async function POST\([^)]*\) \{\s*if \(!secretIguales\(req\.headers\.get\("x-sync-secret"\), process\.env\.ADMIN_SECRET\)\)/.test(leerFuente("app/api/admin/comprobar-buzones/route.ts")),
       "los buzones, de uno en uno, y se para si el puerto está cortado": /for \(const \{ email \} of rows\)/.test(leerFuente("app/api/admin/comprobar-buzones/route.ts")) && leerFuente("app/api/admin/comprobar-buzones/route.ts").includes('if (cuenta["no-se-sabe"] === 3'),
+    };
+    const malos = Object.entries(checks).filter(([, ok]) => !ok).map(([k]) => k);
+    if (malos.length) console.log(`     ↳ ${malos.join(" · ")}`);
+    return malos.length === 0;
+  } finally {
+    try { unlinkSync(salida); } catch { /* ya no está */ }
+  }
+});
+
+// ── BUSCAR EN FEMENINO ENCUENTRA LO MISMO (23 dic 2026) ──────────────────────
+//
+// «dependienta» en Málaga daba 1 oferta, con 47 de «Dependiente/a» en la provincia.
+test("quien busca su oficio en femenino ve las mismas ofertas", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { unlinkSync } = await import("node:fs");
+  const { createRequire } = await import("node:module");
+  const salida = ".sello-femenino.cjs";
+  try {
+    execFileSync("npx", ["esbuild", "lib/job-search/sinonimos-puesto.ts", "--bundle", "--format=cjs", "--platform=node", `--outfile=${salida}`, "--log-level=error"], { stdio: "pipe", shell: true });
+    const m = createRequire(import.meta.url)(`../${salida}`);
+    const e = (p) => m.expandirPuesto(p);
+    const pares = [["dependienta", "dependiente"], ["limpiadora", "limpiador"], ["carretillera", "carretillero"], ["cocinera", "cocinero"], ["cajera", "cajero"], ["conductora", "conductor"], ["encargada", "encargado"], ["psicóloga", "psicólogo"], ["gerocultora", "gerocultor"], ["auxiliar administrativa", "auxiliar administrativo"], ["moza de almacén", "mozo de almacén"], ["jefa de cocina", "jefe de cocina"], ["operaria", "operario"], ["mecánica", "mecánico"]];
+    const checks = {
+      "del femenino al masculino": pares.every(([f, h]) => e(f).includes(h) && e(f)[0] === f.normalize("NFD").replace(/[\u0300-\u036f]/g, "")),
+      "y del masculino al femenino": ["dependiente", "limpiador", "carretillero", "encargado", "gerocultor"].every((h) => e(h).includes(pares.find((p) => p[1] === h)[0])),
+      "con los mismos sinónimos de otros países": e("dependienta").includes("shop assistant") && e("limpiadora").includes("cleaner") && e("limpieza").includes("limpiador"),
+      "camarero no trae a las camareras de pisos": !e("camarero").includes("camarera"),
+      "lo que no es un oficio no cambia": ["limpieza", "electricista", "recepcionista", "comercial", "marketing", "obra", "farmacia"].every((p) => !e(p).some((v) => /^(limpiezo|electricisto|obro|farmacio)$/.test(v)) && e(p)[0] === p),
+      "el título lo reconoce": m.tituloCoincide("Dependiente/a Mayoral", "dependienta") && m.tituloCoincide("Limpiador/a de oficinas", "limpieza") && m.tituloCoincide("Carretillero/a", "carretillera") && !m.tituloCoincide("Programador Java", "dependienta"),
     };
     const malos = Object.entries(checks).filter(([, ok]) => !ok).map(([k]) => k);
     if (malos.length) console.log(`     ↳ ${malos.join(" · ")}`);

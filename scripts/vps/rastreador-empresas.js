@@ -133,6 +133,8 @@ const ALIASES_PAIS = [
   [['denmark', 'dinamarca'], 'dk'], [['finland', 'finlandia'], 'fi'],
   [['czechia', 'chequia'], 'cz'], [['greece', 'grecia'], 'gr'],
   [['romania', 'rumania'], 'ro'], [['ukraine', 'ucrania'], 'ua'],
+  // Regiones: hr.middleeast@aecom.com salía en las ofertas de España (23 dic 2026).
+  [['middleeast', 'mena', 'gcc'], 'oriente-medio'], [['apac', 'asiapacific'], 'asia-pacifico'],
 ];
 for (const [aliases, code] of ALIASES_PAIS) {
   for (const alias of aliases) {

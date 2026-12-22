@@ -35,6 +35,7 @@ from urllib.parse import parse_qs, urlparse
 ENV = "/root/.openclaw/workspace/buscaycurra-unified/.env.local"
 PUERTO = 8919
 TIEMPO = 6  # segundos por conexión
+TOTAL = 17  # segundos por pregunta: la app deja de esperar a los 20
 EMAIL_OK = re.compile(r"^[^\s<>@]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 MX_OK = re.compile(r"^[A-Za-z0-9.-]+$")
 
@@ -94,14 +95,20 @@ def conversar(destino, familia, email):
 
 
 def preguntar(email, servidores):
+    hasta = time.time() + TOTAL
     for mx in servidores[:2]:
         try:
             direcciones = socket.getaddrinfo(mx, 25, type=socket.SOCK_STREAM)
         except OSError:
             continue
-        # Primero IPv6 (por IPv4 el puerto 25 está cortado), luego IPv4 por si acaso.
-        direcciones.sort(key=lambda d: 0 if d[0] == socket.AF_INET6 else 1)
-        for familia, _, _, _, destino in direcciones[:3]:
+        # Una dirección IPv6 y otra IPv4. 23 dic 2026: se probaban las tres primeras,
+        # todas IPv6; si no contestaban (Acciona, Domestiko) se iba ahí el tiempo entero.
+        una = {}
+        for d in direcciones:
+            una.setdefault(d[0], d)
+        for familia, _, _, _, destino in sorted(una.values(), key=lambda d: 0 if d[0] == socket.AF_INET6 else 1):
+            if time.time() > hasta - TIEMPO:
+                return None
             try:
                 r = conversar(destino, familia, email)
                 if r:

@@ -41,7 +41,7 @@ export function respuestaDeBuzonInexistente(respuesta: string): boolean {
   // Rechazos que hablan de nosotros (IP, reputación, política, remitente), no del buzón.
   if (/5\.7\.\d|5\.1\.[78]\b|sender|blocked|block list|blacklist|blocklist|spamhaus|reputation|policy|not permitted|relay|rbl|banned|denied by|client host|helo|spf|dmarc/i.test(r)
     && !/access denied.*AS\(201806281\)/i.test(r)) return false;
-  return /5\.1\.(0|1|6|10)\b|5\.2\.1\b|5\.4\.1\b.*(recipient|access denied)|user unknown|unknown user|no such (user|mailbox|recipient)|does ?n[o']t exist|not exist|recipient not found|recipientnotfound|invalid recipient|invalid mailbox|mailbox (unavailable|not found)|no mailbox|unrouteable address|address rejected|undeliverable address|is not a valid mailbox/i.test(r);
+  return /5\.1\.(0|1|6|10)\b|5\.2\.1\b|5\.4\.1\b.*(recipient|access denied)|user unknown|unknown user|no such (user|mailbox|recipient)|does ?n[o']t exist|not exist|recipient not found|recipientnotfound|invalid recipient|invalid mailbox|mailbox (unavailable|not found)|no mailbox|unroute?able address|address rejected|undeliverable address|is not a valid mailbox/i.test(r);
 }
 
 /** Lo que dice el servidor de correo de la empresa a RCPT TO, o null si no se pudo preguntar. */
