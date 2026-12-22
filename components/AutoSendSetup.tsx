@@ -494,11 +494,7 @@ export default function AutoSendSetup({ userId, onJobScheduled, onRateLimitUpdat
         )}
 
         <button type="submit" disabled={loading || generandoPreview}
-          className="w-full py-2.5 font-semibold rounded-lg transition text-xs"
-          style={{
-            background: (loading || generandoPreview) ? "#2d3142" : "linear-gradient(135deg, #22c55e, #16a34a)",
-            color: (loading || generandoPreview) ? "#64748b" : "#fff",
-          }}>
+          className="boton-neon w-full disabled:opacity-50">
           {generandoPreview
             ? "Generando carta con IA..."
             : loading

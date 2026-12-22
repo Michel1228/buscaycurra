@@ -172,8 +172,7 @@ export default async function EmpleoPage({
                     )}
                   </div>
                   <Link href={`/empleo/oferta/${o.id}`}
-                    className="shrink-0 px-4 py-2 rounded-xl text-xs font-semibold transition hover:opacity-80"
-                    style={{ background: "linear-gradient(135deg, #22c55e, #5cb848)", color: "#1a1a12" }}>
+                    className="boton-neon shrink-0 text-[13px] px-4 !min-h-[40px]">
                     Ver oferta
                   </Link>
                 </div>

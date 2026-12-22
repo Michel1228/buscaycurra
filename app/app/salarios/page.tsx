@@ -2,10 +2,11 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { BarChart2, Search, Frown } from "lucide-react";
+import { BarChart2, BarChart3, Search, Frown } from "lucide-react";
 import { dondeEstoy } from "@/lib/origen/donde-estoy";
 import { puestosDe } from "@/lib/sugerencias";
 import { useSugerencias } from "@/components/Sugerencias";
+import { CabeceraPantalla } from "@/components/neon/Neon";
 
 interface SalarioData {
   puesto: string;
@@ -304,8 +305,11 @@ export default function SalariosPage() {
     <div className="min-h-screen pt-16" style={{ background: "#0f1117" }}>
       <div className="py-8 px-4">
         <div className="max-w-3xl mx-auto">
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight" style={{ color: "#f8fafc" }}>Comparador de salarios</h1>
-          <p className="text-xs mt-1" style={{ color: "#8b98ad" }}>Descubre cuánto se cobra en tu sector con datos reales del mercado</p>
+          <CabeceraPantalla
+            Icono={BarChart3}
+            titulo="Comparador de salarios"
+            subtitulo="Descubre cuánto se cobra en tu sector con datos reales del mercado"
+          />
         </div>
       </div>
 

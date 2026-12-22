@@ -71,10 +71,10 @@ export default function GuzziVoz({ borrador, alCambiar }: {
             </p>
           )}
           <button type="button" onClick={enMarcha ? colgar : empezar} disabled={estado === "conectando"}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-60"
+            className={`inline-flex items-center gap-1.5 text-[13px] px-4 !min-h-[40px] disabled:opacity-60 ${enMarcha ? "boton-cristal" : "boton-neon"}`}
             style={enMarcha
-              ? { background: "#1e212b", color: "#cbd5e1", border: "1px solid #2d3142" }
-              : { background: "linear-gradient(135deg, #22c55e, #5cb848)", color: "#1a1a12" }}>
+              ? { color: "#cbd5e1" }
+              : undefined}>
             {enMarcha ? <><Square size={12} aria-hidden="true" />Terminar</> : <><Mic size={12} aria-hidden="true" />Hablar con Guzzi</>}
           </button>
         </div>

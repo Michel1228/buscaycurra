@@ -1361,11 +1361,7 @@ export default function AuPairProfilePage() {
             <button
               onClick={enviarPerfil}
               disabled={enviandoPerfil || !familyEmail}
-              className="w-full py-2.5 rounded-lg text-sm font-semibold transition disabled:opacity-50"
-              style={{
-                background: enviandoPerfil ? "#2d3142" : "linear-gradient(135deg, #22c55e, #16a34a)",
-                color: enviandoPerfil ? "#64748b" : "#fff",
-              }}
+              className="boton-neon w-full disabled:opacity-50"
             >
               {enviandoPerfil ? "Enviando..." : <><Upload size={14} strokeWidth={1.8} className="inline mr-1.5" />{T.enviarPerfil}</>}
             </button>

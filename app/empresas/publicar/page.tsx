@@ -10,6 +10,8 @@ import Link from "next/link";
 import { Building2, Check, Mail, PartyPopper, FileText, Rocket, AlertTriangle, Briefcase } from "lucide-react";
 import FondoOleaje from "@/components/FondoOleaje";
 import GuzziOferta, { olvidarBorrador } from "@/components/empresas/GuzziOferta";
+import { Etiqueta, IconoCirculo } from "@/components/neon/Neon";
+import { MarcoContratacion } from "@/components/empresas/AreaContratacion";
 
 const SECTORES = [
   "Hostelería y turismo", "Construcción", "Tecnología", "Sanidad",
@@ -87,27 +89,14 @@ export default function PublicarOfertaPage() {
     <div className="min-h-screen" style={{ background: "transparent" }}>
       {/* El fondo de oleaje de toda la aplicación (diseño de neón, 8 nov 2026) */}
       <FondoOleaje />
-      {/* Header */}
-      <div className="py-12 px-4" style={{ background: "linear-gradient(135deg, rgba(126,213,111,0.1), rgba(240,192,64,0.05))" }}>
-        <div className="max-w-2xl mx-auto text-center">
-          <Building2 size={44} strokeWidth={1.3} className="mx-auto mb-3" style={{ color: "#22c55e" }} />
-          <h1 className="text-2xl font-bold mb-2" style={{ color: "#f1f5f9" }}>Portal de Empresas</h1>
-          <p className="text-sm" style={{ color: "#94a3b8" }}>
-            Mándanos tu oferta de trabajo: la revisamos y te contestamos por correo. <strong style={{ color: "#22c55e" }}>Gratis.</strong>
-          </p>
-          <div className="flex flex-wrap justify-center gap-2 mt-4">
-            {[
-              { Icon: Check, label: "Gratis" },
-              { Icon: Mail, label: "Te contestamos por correo" },
-            ].map(({ Icon, label }) => (
-              <span key={label} className="text-xs px-3 py-1 rounded-full flex items-center gap-1"
-                style={{ background: "rgba(126,213,111,0.1)", color: "#22c55e", border: "1px solid rgba(126,213,111,0.15)" }}>
-                <Icon size={10} strokeWidth={2} />{label}
-              </span>
-            ))}
-          </div>
+      <MarcoContratacion pestanas={false} titulo="Publicar una oferta" Icono={Building2}>
+        <p className="text-sm" style={{ color: "#94a3b8" }}>
+          Mándanos tu oferta de trabajo: la revisamos y te contestamos por correo. Gratis.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Etiqueta tono="verde"><Check size={12} aria-hidden="true" />Gratis</Etiqueta>
+          <Etiqueta tono="cian"><Mail size={12} aria-hidden="true" />Te contestamos por correo</Etiqueta>
         </div>
-      </div>
 
       {/* Form */}
       <div className="max-w-2xl mx-auto px-4 py-8">
@@ -119,8 +108,7 @@ export default function PublicarOfertaPage() {
               La revisamos y te contestamos al correo que nos has dejado.
             </p>
             <button onClick={() => setExito(false)}
-              className="px-6 py-3 rounded-xl font-bold text-sm"
-              style={{ background: "linear-gradient(135deg, #22c55e, #5cb848)", color: "#1a1a12" }}>
+              className="boton-neon">
               <FileText size={13} className="inline mr-1" />Enviar otra oferta
             </button>
           </div>
@@ -130,7 +118,7 @@ export default function PublicarOfertaPage() {
           <form onSubmit={handleSubmit} className="space-y-6">
             {/* Datos de la empresa */}
             <div className="card-game p-6">
-              <h2 className="text-sm font-bold mb-4 flex items-center gap-1.5" style={{ color: "#f0c040" }}><Building2 size={14} strokeWidth={1.6} />Datos de tu empresa</h2>
+              <h2 className="text-[16px] font-bold mb-4 flex items-center gap-2" style={{ color: "#f8fafc" }}><IconoCirculo Icono={Building2} tono="cian" size={32} />Datos de tu empresa</h2>
               <div className="space-y-4">
                 <div>
                   <label className="block text-sm font-semibold mb-1.5" style={{ color: "#94a3b8" }}>
@@ -158,7 +146,7 @@ export default function PublicarOfertaPage() {
 
             {/* Datos de la oferta */}
             <div className="card-game p-6">
-              <h2 className="text-sm font-bold mb-4 flex items-center gap-1.5" style={{ color: "#f0c040" }}><Briefcase size={14} strokeWidth={1.6} />Datos de la oferta</h2>
+              <h2 className="text-[16px] font-bold mb-4 flex items-center gap-2" style={{ color: "#f8fafc" }}><IconoCirculo Icono={Briefcase} tono="cian" size={32} />Datos de la oferta</h2>
               <div className="space-y-4">
                 <div>
                   <label className="block text-sm font-semibold mb-1.5" style={{ color: "#94a3b8" }}>
@@ -219,12 +207,7 @@ export default function PublicarOfertaPage() {
             )}
 
             <button type="submit" disabled={enviando}
-              className="w-full font-bold py-3.5 rounded-xl text-sm transition"
-              style={{
-                background: enviando ? "#3d3c30" : "linear-gradient(135deg, #22c55e, #5cb848)",
-                color: enviando ? "#64748b" : "#1a1a12",
-                boxShadow: enviando ? "none" : "0 4px 16px rgba(126,213,111,0.25)",
-              }}>
+              className="boton-neon w-full disabled:opacity-50">
               {enviando ? "Enviando..." : <><Rocket size={13} className="inline mr-1" />Enviar oferta gratis</>}
             </button>
 
@@ -240,6 +223,7 @@ export default function PublicarOfertaPage() {
           <Link href="/" className="text-sm" style={{ color: "#22c55e" }}>← Volver a BuscayCurra</Link>
         </div>
       </div>
+      </MarcoContratacion>
     </div>
   );
 }

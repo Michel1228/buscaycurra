@@ -251,11 +251,7 @@ export default function AuPairOfertasRecientes({ modo = "au_pair" }: Props) {
                     <button
                       onClick={() => enviarCv(i, o)}
                       disabled={enviando}
-                      className="flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg font-medium transition-all disabled:opacity-50"
-                      style={{
-                        background: enviando ? "#1e212b" : "linear-gradient(135deg, #22c55e, #16a34a)",
-                        color: enviando ? "#64748b" : "#fff",
-                      }}
+                      className="boton-neon flex items-center gap-1 text-[13px] px-4 !min-h-[40px] disabled:opacity-50"
                     >
                       {enviando ? (
                         <><Loader2 className="w-3 h-3 animate-spin" /> Enviando...</>

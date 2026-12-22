@@ -279,11 +279,7 @@ export default function ChatSendPanel({ target, userId, sessionToken, onClose, o
           <button
             onClick={handleSend}
             disabled={enviando || generando || (strategy === "personalizada" && !fechaPersonalizada)}
-            className="w-full py-3 rounded-xl text-sm font-semibold transition disabled:opacity-50"
-            style={{
-              background: (enviando || generando) ? "#2d3142" : "linear-gradient(135deg, #22c55e, #16a34a)",
-              color: (enviando || generando) ? "#64748b" : "#fff",
-            }}
+            className="boton-neon w-full disabled:opacity-50"
           >
             {enviando ? "Enviando..." : generando ? "Generando carta..." : `Enviar CV a ${target.empresa}`}
           </button>

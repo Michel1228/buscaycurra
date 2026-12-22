@@ -930,11 +930,7 @@ export default function EmpresasPage() {
                     <button
                       onClick={() => handleEnviarCV()}
                       disabled={enviando}
-                      className="w-full py-3 rounded-lg font-bold text-sm transition"
-                      style={{
-                        background: enviando ? "#2d3142" : "linear-gradient(135deg, #22c55e, #16a34a)",
-                        color: enviando ? "#64748b" : "#fff",
-                      }}
+                      className="boton-neon w-full disabled:opacity-50"
                     >
                       {enviando ? "Enviando..." : <span className="flex items-center justify-center gap-2"><Upload size={14} />Enviar CV a {empresaSeleccionada.nombre.split(" ")[0]}</span>}
                     </button>
@@ -995,12 +991,7 @@ export default function EmpresasPage() {
               <button
                 onClick={handleBuscarZona}
                 disabled={zonaBuscando || zonaCiudad.trim().length < 2}
-                className="w-full px-4 py-2.5 rounded-lg text-xs font-semibold transition"
-                style={{
-                  background: zonaBuscando ? "#2d3142" : "linear-gradient(135deg, #22c55e, #16a34a)",
-                  color: zonaBuscando ? "#64748b" : "#fff",
-                  opacity: zonaCiudad.trim().length < 2 ? 0.5 : 1,
-                }}
+                className="boton-neon w-full disabled:opacity-50 text-[13px] px-4 !min-h-[40px]"
               >
                 {zonaBuscando ? "Buscando empresas..." : "Buscar empresas de la zona"}
               </button>
@@ -1110,12 +1101,7 @@ export default function EmpresasPage() {
                 <button
                   onClick={handleBuscarETT}
                   disabled={ettBuscando || ettCity.trim().length < 2}
-                  className="px-4 py-2 rounded-lg text-xs font-semibold transition"
-                  style={{
-                    background: ettBuscando ? "#2d3142" : "linear-gradient(135deg, #22c55e, #16a34a)",
-                    color: ettBuscando ? "#64748b" : "#fff",
-                    opacity: ettCity.trim().length < 2 ? 0.5 : 1,
-                  }}
+                  className="boton-neon text-[13px] px-4 !min-h-[40px] disabled:opacity-50"
                 >
                   {ettBuscando ? "Buscando..." : "Buscar ETTs"}
                 </button>
@@ -1410,11 +1396,7 @@ export default function EmpresasPage() {
                     <button
                       onClick={() => handleEnviarCV()}
                       disabled={enviando}
-                      className="w-full py-3 rounded-lg font-bold text-sm transition"
-                      style={{
-                        background: enviando ? "#2d3142" : "linear-gradient(135deg, #22c55e, #16a34a)",
-                        color: enviando ? "#64748b" : "#fff",
-                      }}
+                      className="boton-neon w-full disabled:opacity-50"
                     >
                       {enviando ? "Enviando..." : <span className="flex items-center justify-center gap-2"><Upload size={14} />Enviar CV a {empresaSeleccionada.nombre.split(" ")[0]}</span>}
                     </button>
@@ -1523,8 +1505,7 @@ export default function EmpresasPage() {
               <button
                 onClick={handleConfirmarEnvio}
                 disabled={previewLoading}
-                className="flex-1 py-2.5 rounded-lg text-xs font-bold transition"
-                style={{ background: previewLoading ? "#2d3142" : "linear-gradient(135deg, #22c55e, #16a34a)", color: previewLoading ? "#64748b" : "#fff" }}
+                className="boton-neon flex-1 text-[13px] px-4 !min-h-[40px] disabled:opacity-50"
               >
                 <span className="flex items-center justify-center gap-2"><Check size={14} /> Confirmar envío</span>
               </button>

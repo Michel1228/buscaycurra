@@ -588,8 +588,7 @@ function BuscarPageInner() {
               )}
             </div>
             <button type="submit" disabled={cargando}
-              className="px-6 py-2.5 font-semibold rounded-lg text-sm transition disabled:opacity-50"
-              style={{ background: "linear-gradient(180deg, #d9f99d, #a3e635 55%, #84cc16)", color: "#0b1406" }}>
+              className="boton-neon px-6 py-2.5 text-sm disabled:opacity-50">
               {cargando ? "Buscando..." : "Buscar"}
             </button>
           </form>

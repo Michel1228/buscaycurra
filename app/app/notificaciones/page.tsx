@@ -9,6 +9,7 @@ import { Bell, Briefcase, Upload, Pin, BellOff, ClipboardList, ChevronDown, Chev
 import type { LucideIcon } from "lucide-react";
 import { confirmarEnvioADireccion } from "@/lib/confirmar-direccion";
 import { esOfertaDePortal } from "@/lib/job-search/portales-empleo";
+import { CabeceraPantalla } from "@/components/neon/Neon";
 
 interface Notif {
   id: string;
@@ -324,19 +325,19 @@ export default function NotificacionesPage() {
       {/* Cabecera */}
       {/* Mismo acabado suave que el resto de la aplicacion. */}
       <div className="cristal tono-lima py-6 px-4 mx-3 sm:mx-4 lg:mx-auto lg:max-w-[640px] mt-3">
-        <div className="max-w-2xl mx-auto flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight" style={{ color: "#f8fafc" }}>Notificaciones</h1>
-            <p className="text-xs mt-1" style={{ color: "#94a3b8" }}>
-              {notifs.length} {notifs.length === 1 ? "notificación" : "notificaciones"} · {sinLeer} sin leer · {enviadosHoy}/{limiteDiario} envíos hoy
-            </p>
-          </div>
+        <div className="max-w-2xl mx-auto">
+          <CabeceraPantalla
+            Icono={Bell}
+            titulo="Notificaciones"
+            subtitulo={`${notifs.length} ${notifs.length === 1 ? "notificación" : "notificaciones"} · ${sinLeer} sin leer · ${enviadosHoy}/${limiteDiario} envíos hoy`}
+          >
           {sinLeer > 0 && (
             <button onClick={marcarTodas} className="text-[11px] px-3 py-1.5 rounded-lg font-medium"
               style={{ background: "rgba(255,255,255,0.15)", color: "#fff" }}>
               Marcar todas leídas
             </button>
           )}
+          </CabeceraPantalla>
         </div>
       </div>
 

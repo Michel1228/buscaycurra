@@ -3,6 +3,8 @@
 import { useState, useEffect, Suspense } from "react";
 import { getSupabaseBrowser } from "@/lib/supabase-browser";
 import { useRouter, useSearchParams } from "next/navigation";
+import { Gift } from "lucide-react";
+import { CabeceraPantalla } from "@/components/neon/Neon";
 
 interface DatosReferidos {
   codigo: string;
@@ -94,8 +96,12 @@ function ReferidosPageInner() {
     <div className="min-h-screen pt-16" style={{ background: "#0f1117" }}>
       <div className="py-8 px-4">
         <div className="max-w-2xl mx-auto text-center">
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mb-1" style={{ color: "#f8fafc" }}>Invita a un amigo y ganáis los dos</h1>
-          <p className="text-xs" style={{ color: "#94a3b8" }}>Para quien también esté buscando trabajo</p>
+          <CabeceraPantalla
+            Icono={Gift}
+            titulo="Invita a un amigo y ganáis los"
+            resaltado="dos"
+            subtitulo="Para quien también esté buscando trabajo"
+          />
         </div>
       </div>
 
@@ -166,8 +172,7 @@ function ReferidosPageInner() {
             <input type="text" value={canjearInput} onChange={e => setCanjearInput(e.target.value)}
               placeholder="Pega el código" className="flex-1 text-sm uppercase" maxLength={10} />
             <button onClick={canjearCodigo}
-              className="px-4 py-2 rounded-lg text-xs font-semibold transition hover:opacity-80"
-              style={{ background: "linear-gradient(135deg, #f59e0b, #d97706)", color: "#fff" }}>
+              className="boton-neon px-4 py-2 text-xs font-semibold">
               Canjear
             </button>
           </div>

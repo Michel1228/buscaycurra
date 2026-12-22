@@ -28,11 +28,7 @@ export default function NotFound() {
       <div className="flex flex-col sm:flex-row gap-4">
         <Link
           href="/"
-          className="px-6 py-3 text-sm font-semibold rounded-lg transition hover:opacity-90"
-          style={{
-            background: "linear-gradient(135deg, #22c55e, #16a34a)",
-            color: "#fff",
-          }}
+          className="boton-neon"
         >
           ← Volver al inicio
         </Link>

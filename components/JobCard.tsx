@@ -352,7 +352,7 @@ export default function JobCard({
         )}
         {enNuestraFicha ? null : aWeb && url ? (
           <a href={url} target="_blank" rel="noopener noreferrer"
-            className="flex-1 inline-flex items-center justify-center min-h-[44px] text-center text-xs font-bold rounded-full transition hover:opacity-90"
+            className="flex-1 inline-flex items-center justify-center min-h-[44px] px-2 text-center text-xs leading-tight whitespace-normal break-words font-bold rounded-full transition hover:opacity-90"
             style={{ background: "linear-gradient(180deg, #d9f99d, #a3e635 55%, #84cc16)", color: "#0b1406", boxShadow: "0 6px 20px -8px rgba(163,230,53,0.7)" }}>
             {oficial ? <>Inscribirme en {oficial.corto}</> : "Inscribirme en la oferta"}
           </a>

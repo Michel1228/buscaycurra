@@ -55,15 +55,13 @@ export default function PWAInstallPrompt() {
   if (instalada || !showPrompt) return null;
 
   return (
-    <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 px-4 py-3 rounded-xl flex items-center gap-3 shadow-lg animate-bounce"
-      style={{ background: "linear-gradient(135deg, #22c55e, #16a34a)", color: "#fff" }}>
+    <div className="cristal tono-verde fixed bottom-20 left-1/2 -translate-x-1/2 z-40 px-4 py-3 rounded-xl flex items-center gap-3 shadow-lg animate-bounce">
       <Smartphone size={18} strokeWidth={1.6} className="shrink-0" />
       <div>
         <p className="text-xs font-bold">Instalar BuscayCurra</p>
         <p className="text-[10px] opacity-80">Acceso rápido + notificaciones</p>
       </div>
-      <button onClick={instalar} className="text-[11px] font-bold px-3 py-1 rounded-lg"
-        style={{ background: "rgba(255,255,255,0.2)" }}>
+      <button onClick={instalar} className="boton-neon text-[11px] px-3 !min-h-[40px]">
         Instalar
       </button>
       <button onClick={() => setShowPrompt(false)} className="opacity-60"><X size={14} strokeWidth={2} /></button>

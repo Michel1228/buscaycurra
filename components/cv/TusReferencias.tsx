@@ -151,8 +151,7 @@ export default function TusReferencias({ token }: { token: string }) {
       {refs.length >= premio.maximo ? (
         <p className="text-[11px]" style={{ color: "#64748b" }}>Tienes {premio.maximo} cartas, el máximo. Quita una para subir otra.</p>
       ) : !abierto ? (
-        <button onClick={() => { setAbierto(true); setAviso(""); }} className="px-4 py-2 text-xs font-semibold rounded-lg"
-          style={{ background: "linear-gradient(135deg, #22c55e, #16a34a)", color: "#fff" }}>
+        <button onClick={() => { setAbierto(true); setAviso(""); }} className="boton-neon text-[13px] px-4 !min-h-[40px]">
           + Añadir una carta
         </button>
       ) : (
@@ -173,8 +172,7 @@ export default function TusReferencias({ token }: { token: string }) {
             Dejar que las empresas con Plan Empresa lean la carta. Si no, solo ven que está confirmada, quién la firmó y su cargo.
           </label>
           <div className="flex gap-2 pt-1">
-            <button onClick={() => void pedir()} disabled={enviando} className="px-4 py-2 text-xs font-semibold rounded-lg disabled:opacity-50"
-              style={{ background: "linear-gradient(135deg, #22c55e, #16a34a)", color: "#fff" }}>
+            <button onClick={() => void pedir()} disabled={enviando} className="boton-neon text-[13px] px-4 !min-h-[40px] disabled:opacity-50">
               {enviando ? "Pidiendo…" : "Pedir que la confirme"}
             </button>
             <button onClick={() => { setAbierto(false); setError(""); }} className="px-3 py-2 text-xs rounded-lg" style={{ color: "#94a3b8", border: "1px solid #2d3142" }}>

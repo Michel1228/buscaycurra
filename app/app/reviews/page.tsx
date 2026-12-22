@@ -7,6 +7,7 @@ import { getSupabaseBrowser } from "@/lib/supabase-browser";
 import { useRouter, useSearchParams } from "next/navigation";
 import InfoTooltip from "@/components/InfoTooltip";
 import { Star, Check, X, ThumbsUp, ThumbsDown } from "lucide-react";
+import { CabeceraPantalla } from "@/components/neon/Neon";
 
 const EMPRESAS_POPULARES = [
   "Mercadona", "Inditex", "El Corte Inglés", "Repsol", "Telefónica",
@@ -125,8 +126,11 @@ function ReviewsPageInner() {
     <div className="min-h-screen pt-16" style={{ background: "#0f1117" }}>
       <div className="py-8 px-4">
         <div className="max-w-3xl mx-auto">
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight" style={{ color: "#f8fafc" }}>Reviews de empresas</h1>
-          <p className="text-xs mt-1" style={{ color: "#8b98ad" }}>Opiniones reales de quienes han trabajado o aplicado</p>
+          <CabeceraPantalla
+            Icono={Star}
+            titulo="Reviews de empresas"
+            subtitulo="Opiniones reales de quienes han trabajado o aplicado"
+          />
         </div>
       </div>
 

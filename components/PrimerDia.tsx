@@ -107,8 +107,7 @@ export default function PrimerDia() {
                     </p>
                     <Link
                       href={paso.ruta}
-                      className="inline-block mt-2.5 px-4 py-2 rounded-lg text-xs font-semibold"
-                      style={{ background: "linear-gradient(135deg, #22c55e, #16a34a)", color: "#fff" }}
+                      className="boton-neon inline-block mt-2.5 text-[13px] px-4 !min-h-[40px]"
                     >
                       {paso.textoBoton}
                     </Link>

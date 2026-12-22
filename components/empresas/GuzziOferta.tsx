@@ -126,8 +126,7 @@ export default function GuzziOferta({ alAplicar }: { alAplicar: (campos: Campos)
       {error && <p role="alert" className="text-sm" style={{ color: "#f87171" }}>{error}</p>}
 
       <button type="button" onClick={contar} disabled={pensando || !texto.trim()}
-        className="w-full font-bold py-3 rounded-xl text-sm"
-        style={{ background: pensando || !texto.trim() ? "#1e212b" : "linear-gradient(135deg, #22c55e, #5cb848)", color: pensando || !texto.trim() ? "#64748b" : "#1a1a12" }}>
+        className="boton-neon w-full disabled:opacity-50">
         {pensando ? "Guzzi está pensando…" : "Contárselo a Guzzi"}
       </button>
 

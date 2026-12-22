@@ -139,13 +139,13 @@ export default function EmpresasLandingPage() {
           <Link href="/" className="flex items-center gap-2.5">
             <LogoGusano size={28} />
             <span className="font-extrabold text-[16px] tracking-tight hidden min-[380px]:inline"><span style={{ color: "#f8fafc" }}>Buscay</span><span className="texto-neon">Curra</span></span>
-            <span className="text-xs px-2 py-0.5 rounded-full font-medium" style={{ background: "rgba(245,158,11,0.1)", color: "#f59e0b", border: "1px solid rgba(245,158,11,0.2)" }}>Para empresas</span>
+            <span className="hidden sm:inline text-xs px-2 py-0.5 rounded-full font-medium" style={{ background: "rgba(245,158,11,0.1)", color: "#f59e0b", border: "1px solid rgba(245,158,11,0.2)" }}>Para empresas</span>
           </Link>
           <div className="flex items-center gap-3">
             <Link href="/empresas/candidatos" className="text-sm font-medium transition hover:opacity-80 hidden sm:block" style={{ color: "#94a3b8" }}>
               Ver candidatos
             </Link>
-            <Link href="/empresas/alta" className="text-sm font-bold px-4 min-h-[44px] inline-flex items-center rounded-full transition hover:opacity-90"
+            <Link href="/empresas/alta" className="whitespace-nowrap text-xs sm:text-sm font-bold px-3 sm:px-4 min-h-[40px] sm:min-h-[44px] inline-flex items-center rounded-full transition hover:opacity-90"
               style={{ background: "linear-gradient(180deg, #d9f99d, #a3e635 55%, #84cc16)", color: "#0b1406" }}>
               Dar de alta mi empresa
             </Link>
