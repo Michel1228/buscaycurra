@@ -24,7 +24,7 @@ import { cvDeUsuario, perfilParaGuzzi, textoDelCv } from "@/lib/guzzi/perfil-usu
 import { ofertasParaTi } from "@/lib/job-search/ofertas-para-ti";
 import { patronesDelCv, puestosDelCv } from "@/lib/job-search/puestos-del-cv";
 import { extraerCorreo, empresaDelCorreo, empresaDelTexto, puestoDelTexto, textoPropuesta, propuestaCorreoPendiente, respuestaAPropuesta, type PropuestaCorreo } from "@/lib/guzzi/envio-correo";
-import { anotarOficio, expandirPuesto, expresionesDePalabraEntera, tituloCoincide } from "@/lib/job-search/sinonimos-puesto";
+import { anotarOficio, expandirPuesto, expresionesDePalabraEntera, formasDelPuesto, tituloCoincide } from "@/lib/job-search/sinonimos-puesto";
 import { aliasCiudad } from "@/lib/guzzi/ciudades-pais";
 import { LISTA_PAISES, PAISES } from "@/lib/paises";
 import { nacionalidadDe } from "@/lib/origen/nacionalidades";
@@ -499,8 +499,12 @@ async function searchJobsReal(query: string, city: string, limit = 5, countryCod
       //
       // Los sinónimos se aplican más abajo, cuando hacen falta (ver el aviso
       // sobre el respaldo por sinónimos justo después de esta consulta).
+      //
+      // Sí va el otro género, que son dos palabras y usa el índice: con una sola
+      // "Dependienta" en la ciudad, Guzzi enseñaba esa y callaba las de
+      // "Dependiente/a" (23 dic 2026).
       const paramsTitulo = [...params];
-      paramsTitulo[0] = "\\m" + query.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\M";
+      paramsTitulo[0] = expresionesDePalabraEntera(formasDelPuesto(query), 1)[0];
 
       let r = await pool.query(consulta("title ~* $1"), paramsTitulo);
       // La descripción, solo en España y entrando por el país: con el OR del
@@ -561,7 +565,7 @@ async function searchJobsReal(query: string, city: string, limit = 5, countryCod
            AND title ~* $1
            AND (LOWER(country) = LOWER($2) OR LOWER(country) LIKE $3)
          ORDER BY "createdAt" DESC LIMIT $4`,
-        ["\\m" + query.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\M", isoCode, countryFilter, N]
+        [expresionesDePalabraEntera(formasDelPuesto(query), 1)[0], isoCode, countryFilter, N]
       );
       if (r3.rows.length > 0) {
         return { jobs: (r3.rows as DbJobRow[]).slice(0, limit).map(j => mapRowToJob(j, city)), scope: "pais" };

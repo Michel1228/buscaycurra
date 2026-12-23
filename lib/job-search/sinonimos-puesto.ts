@@ -258,7 +258,7 @@ function anadirAmbas(destino: Set<string>, valor: string): void {
 function otroGenero(termino: string): string | null {
   const cambiado = termino.split(" ").map((p) => {
     if (p === "jefa" || p === "jefe") return p === "jefa" ? "jefe" : "jefa";
-    if (p === "moza") return "mozo";
+    if (p === "moza" || p === "mozo") return p === "moza" ? "mozo" : "moza";
     // "camarera" sí busca "camarero", pero no al revés: "camarera de pisos" es otro oficio.
     if (p.length < 6 || p === "camarero") return p;
     if (/(?:er|iv|ari|ic|ad|og)a$/.test(p)) return p.slice(0, -1) + "o";
@@ -270,6 +270,13 @@ function otroGenero(termino: string): string | null {
     return p;
   }).join(" ");
   return cambiado === termino ? null : cambiado;
+}
+
+/** Lo que se ha escrito y, si es un oficio, lo mismo en el otro género. Sin otros idiomas. */
+export function formasDelPuesto(texto: string): string[] {
+  const t = texto.toLowerCase().trim();
+  const otro = otroGenero(t);
+  return otro ? [t, otro] : [t];
 }
 
 export function expandirPuesto(termino: string): string[] {

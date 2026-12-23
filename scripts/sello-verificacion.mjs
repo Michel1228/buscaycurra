@@ -8992,6 +8992,8 @@ test("quien busca su oficio en femenino ve las mismas ofertas", async () => {
     const pares = [["dependienta", "dependiente"], ["limpiadora", "limpiador"], ["carretillera", "carretillero"], ["cocinera", "cocinero"], ["cajera", "cajero"], ["conductora", "conductor"], ["encargada", "encargado"], ["psicóloga", "psicólogo"], ["gerocultora", "gerocultor"], ["auxiliar administrativa", "auxiliar administrativo"], ["moza de almacén", "mozo de almacén"], ["jefa de cocina", "jefe de cocina"], ["operaria", "operario"], ["mecánica", "mecánico"]];
     const checks = {
       "del femenino al masculino": pares.every(([f, h]) => e(f).includes(h) && e(f)[0] === f.normalize("NFD").replace(/[\u0300-\u036f]/g, "")),
+      "los dos géneros y nada más": m.formasDelPuesto("Encargada").join() === "encargada,encargado" && m.formasDelPuesto("tienda").join() === "tienda" && m.formasDelPuesto("mozo de almacén").join() === "mozo de almacén,moza de almacén",
+      "también con varias palabras, en Guzzi y en las alertas": leerFuente("app/api/jobs/search/route.ts").includes("formasDelPuesto(w).map(") && leerFuente("app/api/gusi/chat/route.ts").split("expresionesDePalabraEntera(formasDelPuesto(query), 1)[0]").length === 3 && leerFuente("app/api/push/send-alerts/route.ts").includes("kw: formasDelPuesto(a.keyword).map("),
       "y del masculino al femenino": ["dependiente", "limpiador", "carretillero", "encargado", "gerocultor"].every((h) => e(h).includes(pares.find((p) => p[1] === h)[0])),
       "con los mismos sinónimos de otros países": e("dependienta").includes("shop assistant") && e("limpiadora").includes("cleaner") && e("limpieza").includes("limpiador"),
       "camarero no trae a las camareras de pisos": !e("camarero").includes("camarera"),

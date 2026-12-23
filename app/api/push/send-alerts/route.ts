@@ -18,6 +18,7 @@ import { asegurarColumnaOficio } from "@/lib/onboarding/oficio";
 import { fichasDePlaza } from "@/lib/cursos/plazas/emparejar";
 import { buscarPlazas } from "@/lib/cursos/plazas/db";
 import { patronesDelCv, regexDePatrones, exclusionesDelCv, puestosDelCv } from "@/lib/job-search/puestos-del-cv";
+import { formasDelPuesto } from "@/lib/job-search/sinonimos-puesto";
 import { consultaConMargen } from "@/lib/consulta-guardada";
 import { ACCENT_FROM, ACCENT_TO, quitarTildesComoLaBase, formasDeCiudad } from "@/lib/job-search/ciudad-busqueda";
 
@@ -250,7 +251,8 @@ export async function GET(request: NextRequest) {
       const puesto = a.keyword.trim() ? null : puestoDeLaAlerta(a.user_id);
       return {
         alerta: a,
-        kw: `%${a.keyword.toLowerCase()}%`,
+        // En los dos géneros: la alerta de "dependienta" no veía las de "Dependiente/a".
+        kw: formasDelPuesto(a.keyword).map((f) => `%${f}%`),
         puesto,
         sinNada: !a.keyword.trim() && !puesto,
         zona: a.location?.trim() ? zonaDeLaAlerta(a.location) : [],
@@ -275,7 +277,7 @@ export async function GET(request: NextRequest) {
         } else if (entry.sinNada) {
           keywordClause = "FALSE";
         } else {
-          keywordClause = `(LOWER(title) LIKE $${bpIdx} OR LOWER(company) LIKE $${bpIdx} OR LOWER(description) LIKE $${bpIdx})`;
+          keywordClause = `(LOWER(title) LIKE ANY($${bpIdx}) OR LOWER(company) LIKE ANY($${bpIdx}) OR LOWER(description) LIKE ANY($${bpIdx}))`;
           batchParams.push(entry.kw);
           bpIdx++;
         }
@@ -340,10 +342,10 @@ export async function GET(request: NextRequest) {
         const elegible = !sinNada && (!alerta.last_sent_at || alerta.last_sent_at.getTime() < hace24h);
         if (elegible) {
           try {
-            const kw = `%${alerta.keyword.toLowerCase()}%`;
+            const { kw } = alertasEntries[alertaIdx];
             const invParams: (string | string[])[] = [puesto ? puesto.re : kw, alerta.user_id];
             // Sin palabra, por los puestos de su CV; con palabra, como siempre.
-            let invPuesto = "(LOWER(title) LIKE $1 OR LOWER(description) LIKE $1)";
+            let invPuesto = "(LOWER(title) LIKE ANY($1) OR LOWER(description) LIKE ANY($1))";
             if (puesto) {
               invPuesto = "title ~* $1";
               if (puesto.excluir) { invParams.push(puesto.excluir); invPuesto += ` AND title !~* $${invParams.length}`; }

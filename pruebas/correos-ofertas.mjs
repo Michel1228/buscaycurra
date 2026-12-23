@@ -60,6 +60,9 @@ export async function probarCorreosOfertas({ apunta, carpeta }) {
     // Los títulos dicen «Farolero/a»: quien busca «farolera» tiene que verlas todas igual.
     const f = await (await fetch(`${WEB}/api/jobs/search?keyword=farolera&location=${encodeURIComponent(PUEBLO)}&country=ES`)).json();
     apunta(G, "buscar en femenino encuentra lo mismo que en masculino", (f.ofertas || []).length === salen.length && f.source === "database", `farolera: ${(f.ofertas || []).length} · Farolero: ${salen.length} · ${f.source}`);
+    // Con varias palabras va por otra consulta: «Farolero/a de noche» es una sola.
+    const v = await (await fetch(`${WEB}/api/jobs/search?keyword=${encodeURIComponent("farolera de noche")}&location=${encodeURIComponent(PUEBLO)}&country=ES`)).json();
+    apunta(G, "y también cuando el puesto lleva varias palabras", (v.ofertas || []).map((o) => o.id).join() === "prueba-correo-web2", `farolera de noche: ${(v.ofertas || []).map((o) => o.id.slice(14)).join(", ") || "ninguna"} · ${v.source}`);
     const ficha = await (await fetch(`${WEB}/api/jobs/detail?id=prueba-correo-dudoso`)).json();
     const ficha2 = await (await fetch(`${WEB}/api/jobs/detail?id=prueba-correo-web`)).json();
     apunta(G, "la ficha dice lo mismo que la búsqueda", !ficha.oferta?.emailEmpresa && ficha2.oferta?.emailEmpresa === "info@farolespublicados.es",

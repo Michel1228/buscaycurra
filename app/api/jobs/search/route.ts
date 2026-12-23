@@ -4,7 +4,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPool } from "@/lib/db";
 import { buscarOfertasReales } from "@/lib/job-search/real-search";
-import { tituloCoincide, expresionesDePalabraEntera } from "@/lib/job-search/sinonimos-puesto";
+import { tituloCoincide, expresionesDePalabraEntera, formasDelPuesto } from "@/lib/job-search/sinonimos-puesto";
 import { comprobarEnSegundoPlano } from "@/lib/job-search/oferta-viva";
 import { salarioMinimoSql } from "@/lib/job-search/salario-sql";
 import { paisPorNombre } from "@/lib/paises";
@@ -165,10 +165,14 @@ export async function GET(request: NextRequest) {
         const ligeras: string[] = [];
         const completas: string[] = [];
         for (const w of words) {
-          params.push(`%${w}%`);
-          const i = idx++;
-          ligeras.push(`(title ILIKE $${i} OR company ILIKE $${i})`);
-          completas.push(`(title ILIKE $${i} OR description ILIKE $${i} OR company ILIKE $${i})`);
+          // En los dos géneros (23 dic 2026): "encargada de tienda" daba 5 ofertas en
+          // toda España y, contando "encargado", son 60.
+          const formas = formasDelPuesto(w).map((f) => {
+            params.push(`%${f}%`);
+            return idx++;
+          });
+          ligeras.push(`(${formas.map((i) => `title ILIKE $${i} OR company ILIKE $${i}`).join(" OR ")})`);
+          completas.push(`(${formas.map((i) => `title ILIKE $${i} OR description ILIKE $${i} OR company ILIKE $${i}`).join(" OR ")})`);
         }
         condicionKeywordLigera = `(${ligeras.join(" AND ")})`;
         condicionKeywordCompleta = `(${completas.join(" AND ")})`;
