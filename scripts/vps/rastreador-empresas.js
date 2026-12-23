@@ -799,6 +799,8 @@ function sqlSeleccionEmpresas() {
  * Las de España con un correo al que no se puede escribir y ningún otro que valga, de
  * más a menos ofertas. Sale de correo_estado, que ya lleva la cuenta: recorriendo las
  * ofertas tardaba 120 s y así menos de uno. El nombre viene en minúsculas.
+ * Un correo que solo vale en el anuncio que lo lleva escrito (solo_su_oferta) no cuenta
+ * como que ya tienen uno: a las demás ofertas de la empresa no les sirve.
  */
 function sqlSeleccionConocidas() {
   return `
@@ -807,8 +809,8 @@ function sqlSeleccionConocidas() {
              min(split_part(ce.email, '@', 2)) FILTER (WHERE ce.motivo <> 'no_creible') AS dominio,
              min(ce.email) AS anterior
         FROM correo_estado ce
-       WHERE ce.pais = 'es' AND NOT ce.enviable AND trim(ce.empresa) <> ''
-         AND NOT EXISTS (SELECT 1 FROM correo_estado b WHERE b.empresa = ce.empresa AND b.pais = 'es' AND b.enviable)
+       WHERE ce.pais = 'es' AND (NOT ce.enviable OR ce.motivo = 'solo_su_oferta') AND trim(ce.empresa) <> ''
+         AND NOT EXISTS (SELECT 1 FROM correo_estado b WHERE b.empresa = ce.empresa AND b.pais = 'es' AND b.enviable AND b.motivo <> 'solo_su_oferta')
          AND NOT EXISTS (SELECT 1 FROM empresa_rastreo r WHERE r.empresa = ce.empresa AND r.pais = 'es'
                             AND r.intentado_en > now() - interval '30 days')
        GROUP BY ce.empresa ORDER BY 3 DESC, 1

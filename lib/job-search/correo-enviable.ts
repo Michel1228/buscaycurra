@@ -7,6 +7,10 @@
  * «no sabemos si existe». Ahora la oferta y el envío leen lo mismo: la tabla
  * correo_estado, que calcula scripts/vps/correos-enviables.js con cada empresa,
  * país y correo. Si no se puede, la oferta lleva directa a inscribirse en su web.
+ *
+ * El correo de una persona o de una oficina que la empresa escribió en un anuncio
+ * (motivo solo_su_oferta) vale en ese anuncio y no en los demás de la empresa, que lo
+ * llevan copiado: ahí la confianza no es "alta" (23 dic 2026).
  */
 import { getPool } from "@/lib/db";
 import { correoCreibleParaOferta } from "./correo-oferta";
@@ -14,7 +18,7 @@ import { correoCreibleParaOferta } from "./correo-oferta";
 /** Trozo de SELECT: ¿se le puede escribir? Vale para "JobListing" con ese alias (o sin él, ""). */
 export const enviableSql = (a = "") => `(COALESCE(${a}"contactEmail", '') <> '' AND (
   EXISTS (SELECT 1 FROM correo_estado ce WHERE ce.empresa = COALESCE(lower(${a}company), '') AND ce.pais = lower(${a}country)
-             AND ce.email = lower(${a}"contactEmail") AND ce.enviable)
+             AND ce.email = lower(${a}"contactEmail") AND ce.enviable AND (ce.motivo <> 'solo_su_oferta' OR ${a}"contactEmailConfianza" = 'alta'))
   OR (${a}"contactEmailConfianza" = 'alta' AND NOT EXISTS (SELECT 1 FROM correo_estado ce WHERE ce.empresa = COALESCE(lower(${a}company), '')
              AND ce.pais = lower(${a}country) AND ce.email = lower(${a}"contactEmail")))))`;
 
@@ -31,7 +35,7 @@ export function correoParaElCv(o: { correo?: string | null; empresa?: string | n
 export async function correoConfirmado(email: string): Promise<boolean> {
   try {
     const r = await getPool().query(
-      `SELECT 1 FROM correo_estado WHERE email = $1 AND motivo IN ('oferta', 'web', 'entregado', 'buzon') LIMIT 1`,
+      `SELECT 1 FROM correo_estado WHERE email = $1 AND motivo IN ('oferta', 'solo_su_oferta', 'web', 'entregado', 'buzon') LIMIT 1`,
       [email.trim().toLowerCase()]
     );
     return r.rows.length > 0;

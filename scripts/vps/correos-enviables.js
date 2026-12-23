@@ -9,7 +9,10 @@
 // inscribirse en su web.
 //
 // Un correo vale si es creíble para esa empresa y país (lib/job-search/correo-oferta.ts) y:
-//   oferta     la empresa lo escribió en una oferta suya
+//   oferta     la empresa lo escribió en una oferta suya y es un buzón de personal o de contacto
+//   solo_su_oferta  lo escribió, pero es de una persona o de una oficina: vale en los anuncios
+//              que lo llevan escrito (contactEmailConfianza 'alta') y en ninguno más. El 23 dic
+//              una técnica de Quirón Prevención salía en 639 ofertas de todo Quirónsalud
 //   web        lo publica en su propia web (rastreador-empresas.js)
 //   entregado  ya le llegó un CV
 //   buzon      su servidor de correo confirma que el buzón existe (/api/admin/comprobar-buzones)
@@ -65,16 +68,17 @@ function motivoDe({ empresa, pais, email, confianza }, { entregados, rebotados, 
   const [local, dominio] = email.split('@');
   if (buzones.get(email) === 'no-existe' || sinCorreo.has(dominio)) return 'no_existe';
   if (!DIRECCION.test(email) || NUNCA.test(local)) return 'no_es_para_cv';
-  if (confianza === 'alta') return 'oferta';
   // El buzón que se llama como la empresa (soltec@soltec.es) es su correo general.
   const conSuNombre = local.length >= 4 && dominio.split('.')[0] === local && empresa.normalize('NFD').replace(/[^a-z0-9]/g, '') === local;
-  if (!buzonParaCv(email, pais) && !conSuNombre) return 'no_es_para_cv';
+  const deTodaLaEmpresa = buzonParaCv(email, pais) || conSuNombre;
+  if (confianza === 'alta') return deTodaLaEmpresa ? 'oferta' : 'solo_su_oferta';
+  if (!deTodaLaEmpresa) return 'no_es_para_cv';
   if (deSuWeb.has(`${empresa}\t${pais}\t${email}`)) return 'web';
   if (entregados.has(email)) return 'entregado';
   if (buzones.get(email) === 'existe') return 'buzon';
   return GENERICAS.test(local) ? 'dudoso' : 'nominal';
 }
-const ENVIABLE = new Set(['oferta', 'entregado', 'web', 'buzon', 'nominal']);
+const ENVIABLE = new Set(['oferta', 'solo_su_oferta', 'entregado', 'web', 'buzon', 'nominal']);
 
 /** Con el dominio pegado a la palabra siguiente del anuncio, los que podrían ser el bueno. */
 function dominiosSinPegar(dominio, pais) {
@@ -157,7 +161,7 @@ async function main(args) {
   const deSuWeb = new Set(psql(`COPY (SELECT lower(empresa), lower(pais), lower(email) FROM empresa_rastreo WHERE COALESCE(email,'') <> '') TO STDOUT;`));
   const filas = psql(`COPY (
     SELECT COALESCE(lower(company),''), lower(country), lower("contactEmail"),
-           bool_or("contactEmailConfianza" = 'alta'), count(*)
+           count(*) FILTER (WHERE "contactEmailConfianza" = 'alta'), count(*)
       FROM "JobListing"
      WHERE "isActive" = true AND ("expiresAt" > now() OR "expiresAt" IS NULL)
        AND COALESCE("contactEmail",'') <> '' AND country IS NOT NULL
@@ -168,8 +172,8 @@ async function main(args) {
     WHERE comprobado_en > now() - CASE WHEN recibe THEN interval '30 days' ELSE interval '7 days' END;`).map((l) => { const [d, r] = l.split('|'); return [d, r === 't']; }) : []);
   const datos = { entregados, rebotados, buzones, deSuWeb, sinCorreo: { has: (d) => sabidos.get(d) === false } };
   const leidas = filas.map((l) => {
-    const [empresa, pais, email, alta, n] = l.split('\t');
-    return { empresa, pais, email, n: Number(n), confianza: alta === 't' ? 'alta' : 'media' };
+    const [empresa, pais, email, escritas, n] = l.split('\t');
+    return { empresa, pais, email, n: Number(n), escritas: Number(escritas), confianza: Number(escritas) ? 'alta' : 'media' };
   });
   const motivo = (f) => motivoDe({ ...f, empresa: sinEscapar(f.empresa), email: sinEscapar(f.email) }, datos);
   // Solo los de correos a los que se escribiría o que esperan confirmación.
@@ -210,7 +214,9 @@ UPDATE "JobListing" j SET "contactEmail" = lote.bueno FROM lote WHERE j.id = lot
   const suma = (k, es, n) => { const c = (cuenta[k] ??= { ofertas: 0, es: 0 }); c.ofertas += n; if (es) c.es += n; };
   for (const f of leidas) {
     const m = motivo(f);
-    suma(m, f.pais === 'es', f.n);
+    const copias = m === 'solo_su_oferta' ? f.n - f.escritas : 0;
+    suma(m, f.pais === 'es', f.n - copias);
+    if (copias) suma('copiado_de_otra_oferta', f.pais === 'es', copias);
     salida.push([f.empresa, f.pais, f.email, ENVIABLE.has(m) ? 't' : 'f', m, f.n].join('\t'));
   }
   if (!prueba && salida.length) {
@@ -223,7 +229,11 @@ INSERT INTO correo_estado (empresa, pais, email, enviable, motivo, ofertas)
 SELECT DISTINCT ON (empresa, pais, email) empresa, pais, email, enviable, motivo, sum(ofertas) OVER (PARTITION BY empresa, pais, email) FROM nuevo ORDER BY empresa, pais, email, enviable DESC
 ON CONFLICT (empresa, pais, email) DO UPDATE SET enviable = EXCLUDED.enviable, motivo = EXCLUDED.motivo,
   ${horas ? '' : 'ofertas = EXCLUDED.ofertas,'} actualizado_en = now()
- WHERE correo_estado.motivo <> EXCLUDED.motivo${horas ? '' : ' OR correo_estado.ofertas <> EXCLUDED.ofertas'};
+ WHERE ${horas
+    // Las recién entradas solo llevan la copia: que la empresa lo escribió en un anuncio de
+    // hace días no se ve desde aquí, y se perdía el «vale» hasta la madrugada (23 dic 2026).
+    ? "correo_estado.motivo <> EXCLUDED.motivo AND NOT (correo_estado.motivo IN ('oferta', 'solo_su_oferta') AND EXCLUDED.motivo IN ('dudoso', 'no_es_para_cv'))"
+    : 'correo_estado.motivo <> EXCLUDED.motivo OR correo_estado.ofertas <> EXCLUDED.ofertas'};
 -- La pasada completa dura minutos: los buzones confirmados mientras tanto (Glovo, 23 dic) no se pierden.
 UPDATE correo_estado c SET enviable = b.resultado = 'existe', motivo = CASE b.resultado WHEN 'existe' THEN 'buzon' ELSE 'no_existe' END, actualizado_en = now()
   FROM correo_buzon b WHERE b.email = c.email AND c.motivo = 'dudoso' AND b.resultado IN ('existe', 'no-existe');

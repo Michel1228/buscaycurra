@@ -1,7 +1,7 @@
 // A QUÉ OFERTAS SE PUEDE MANDAR EL CV (22 dic 2026, Michel: «no me está dando el correo y
 // me está presentando la oferta… arreglarlo de raíz»).
 //
-// Seis ofertas inventadas en la base de PRUEBAS, del mismo puesto y pueblo. Se busca y se
+// Ocho ofertas inventadas en la base de PRUEBAS, del mismo puesto y pueblo. Se busca y se
 // mira que salgan primero las que tienen un correo que vale (aunque sean más antiguas) y
 // que las demás lleven a inscribirse. Luego se simula que la empresa no recibe el correo:
 // el botón tiene que cambiar, no dejar a la persona en un aviso. No se manda nada: la
@@ -24,6 +24,9 @@ const O = [
   ["prueba-correo-web2", "Faroles Publicados SL", "info@farolespublicados.es", "media", [true, "web"], 21],
   ["prueba-correo-oferta", "Faroles Escritos SL", "rrhh@farolesescritos.es", "alta", null, 20],
   ["prueba-correo-malo", "Faroles Rebotados SL", "rrhh@farolesrebotados.es", "alta", [false, "rebotado"], 0],
+  // El correo de una persona, escrito en un anuncio y copiado a otro de la misma empresa.
+  ["prueba-correo-persona", "Faroles Personales SL", "lucia.inventada@farolespersonales.es", "alta", [true, "solo_su_oferta"], 20],
+  ["prueba-correo-copia", "Faroles Personales SL", "lucia.inventada@farolespersonales.es", "media", null, 0],
 ];
 
 export async function probarCorreosOfertas({ apunta, carpeta }) {
@@ -46,7 +49,7 @@ export async function probarCorreosOfertas({ apunta, carpeta }) {
       await db.query(
         `INSERT INTO "JobListing" (id, title, company, description, sector, city, province, "sourceUrl", "sourceName", "isActive", "createdAt", "scrapedAt", country, "contactEmail", "contactEmailConfianza")
          VALUES ($1, $2, $3, 'Oferta inventada para el banco de pruebas.', 'OTRO'::"JobSector", $4, 'Navarra', $5, 'PRUEBA_CORREOS', true, now() - $6 * interval '1 day', now() - $6 * interval '1 day', 'es', $7, $8)`,
-        [id, `${PUESTO}/a ${id.endsWith("2") ? "de noche " : ""}${empresa.split(" ")[1]}`, empresa, PUEBLO, `https://example.com/${id}`, dias, correo, confianza]);
+        [id, `${PUESTO}/a ${id.endsWith("2") ? "de noche " : id.endsWith("copia") ? "de día " : ""}${empresa.split(" ")[1]}`, empresa, PUEBLO, `https://example.com/${id}`, dias, correo, confianza]);
       if (estado) await db.query("INSERT INTO correo_estado (empresa, pais, email, enviable, motivo) VALUES ($1, 'es', $2, $3, $4) ON CONFLICT DO NOTHING", [empresa.toLowerCase(), correo, ...estado]);
     }
 
@@ -54,9 +57,10 @@ export async function probarCorreosOfertas({ apunta, carpeta }) {
     const salen = (r.ofertas || []).map((o) => o.id);
     const con = (r.ofertas || []).filter((o) => o.emailEmpresa).map((o) => o.id);
     apunta(G, "primero las que se pueden solicitar aquí, aunque sean más antiguas",
-      salen.length === 6 && ["prueba-correo-web", "prueba-correo-web2", "prueba-correo-oferta"].every((i) => salen.slice(0, 3).includes(i)), salen.map((i) => i.slice(14)).join(", "));
-    apunta(G, "por turnos: dos empresas distintas antes que dos ofertas de la misma", salen.slice(0, 2).includes("prueba-correo-oferta"), salen.slice(0, 3).map((i) => i.slice(14)).join(", "));
-    apunta(G, "el correo dudoso y el que rebotó no se ofrecen", con.length === 3 && r.totalDirectas === 3, `con correo: ${con.map((i) => i.slice(14)).join(", ")} · directas: ${r.totalDirectas}`);
+      salen.length === 8 && ["prueba-correo-web", "prueba-correo-web2", "prueba-correo-oferta", "prueba-correo-persona"].every((i) => salen.slice(0, 4).includes(i)), salen.map((i) => i.slice(14)).join(", "));
+    apunta(G, "por turnos: dos empresas distintas antes que dos ofertas de la misma", /web2?$/.test(salen[3]), salen.slice(0, 4).map((i) => i.slice(14)).join(", "));
+    apunta(G, "el correo dudoso y el que rebotó no se ofrecen", con.length === 4 && r.totalDirectas === 4, `con correo: ${con.map((i) => i.slice(14)).join(", ")} · directas: ${r.totalDirectas}`);
+    apunta(G, "el correo de una persona vale en el anuncio que lo lleva escrito, no en los demás de su empresa", con.includes("prueba-correo-persona") && salen.includes("prueba-correo-copia") && !con.includes("prueba-correo-copia"), `con correo: ${con.map((i) => i.slice(14)).join(", ")}`);
     // Los títulos dicen «Farolero/a»: quien busca «farolera» tiene que verlas todas igual.
     const f = await (await fetch(`${WEB}/api/jobs/search?keyword=farolera&location=${encodeURIComponent(PUEBLO)}&country=ES`)).json();
     apunta(G, "buscar en femenino encuentra lo mismo que en masculino", (f.ofertas || []).length === salen.length && f.source === "database", `farolera: ${(f.ofertas || []).length} · Farolero: ${salen.length} · ${f.source}`);
@@ -65,7 +69,8 @@ export async function probarCorreosOfertas({ apunta, carpeta }) {
     apunta(G, "y también cuando el puesto lleva varias palabras", (v.ofertas || []).map((o) => o.id).join() === "prueba-correo-web2", `farolera de noche: ${(v.ofertas || []).map((o) => o.id.slice(14)).join(", ") || "ninguna"} · ${v.source}`);
     const ficha = await (await fetch(`${WEB}/api/jobs/detail?id=prueba-correo-dudoso`)).json();
     const ficha2 = await (await fetch(`${WEB}/api/jobs/detail?id=prueba-correo-web`)).json();
-    apunta(G, "la ficha dice lo mismo que la búsqueda", !ficha.oferta?.emailEmpresa && ficha2.oferta?.emailEmpresa === "info@farolespublicados.es",
+    const copia = await (await fetch(`${WEB}/api/jobs/detail?id=prueba-correo-copia`)).json();
+    apunta(G, "la ficha dice lo mismo que la búsqueda", !ficha.oferta?.emailEmpresa && copia.oferta?.id && !copia.oferta.emailEmpresa && ficha2.oferta?.emailEmpresa === "info@farolespublicados.es",
       `dudoso: ${ficha.oferta?.emailEmpresa || "sin correo"} · publicado: ${ficha2.oferta?.emailEmpresa || "sin correo"}`);
 
     nav = await chromium.launch({ channel: "msedge" });

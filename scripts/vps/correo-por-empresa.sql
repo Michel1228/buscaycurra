@@ -50,6 +50,11 @@ SELECT DISTINCT ON (lower(company), lower(country))
    AND NOT EXISTS (SELECT 1 FROM promiscuos p
                    WHERE p.dom = split_part(j."contactEmail",'@',2)
                      AND p.dom NOT IN ('gmail.com','hotmail.com','outlook.com','yahoo.com'))
+   -- EL CORREO DE UNA PERSONA O DE UNA OFICINA NO SE REPARTE (23 dic 2026): lo escribio
+   -- la empresa en un anuncio y se copiaba a todos los suyos (correos-enviables.js).
+   AND NOT EXISTS (SELECT 1 FROM correo_estado ce
+                   WHERE ce.empresa = lower(j.company) AND ce.pais = lower(j.country)
+                     AND ce.email = lower(j."contactEmail") AND ce.motivo = 'solo_su_oferta')
  ORDER BY lower(company), lower(country),
           CASE "contactEmailConfianza" WHEN 'alta' THEN 0 WHEN 'media' THEN 1 ELSE 2 END,
           "scrapedAt" DESC;

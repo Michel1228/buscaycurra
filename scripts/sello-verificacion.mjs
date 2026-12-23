@@ -8934,6 +8934,13 @@ test("la oferta y el envío deciden igual a qué correo se puede mandar un CV", 
       "si ya le llegó un CV o su servidor lo confirma, sí": de("Domestiko.com", "jobs@domestiko.com", "media", { entregados: new Set(["jobs@domestiko.com"]) }) === "entregado"
         && de("Prosegur", "info@prosegur.com", "media", { buzones: new Map([["info@prosegur.com", "existe"]]) }) === "buzon",
       "si lo escribió la empresa en la oferta, sí": de("Bar Pepe", "rrhh@barpepe.es", "alta") === "oferta" && ENVIABLE.has("oferta"),
+      // 23 dic 2026: una técnica de Quirón Prevención salía en 639 ofertas de todo Quirónsalud.
+      "el correo de una persona o de una oficina, solo en su anuncio": ["lucia.inventada@lhh.com", "bilbao@lhh.com"].every((c) => de("LHH", c, "alta") === "solo_su_oferta" && de("LHH", c) === "no_es_para_cv") && ENVIABLE.has("solo_su_oferta") && de("Soltec", "soltec@soltec.es", "alta") === "oferta",
+      "y la búsqueda, la ficha y el reparto lo respetan": search.includes(`ce.enviable AND (ce.motivo <> 'solo_su_oferta' OR "contactEmailConfianza" = 'alta')`)
+        && /AND ce\.enviable AND \(ce\.motivo <> 'solo_su_oferta' OR \$\{a\}"contactEmailConfianza" = 'alta'\)/.test(leerFuente("lib/job-search/correo-enviable.ts"))
+        && leerFuente("scripts/vps/correo-por-empresa.sql").includes("ce.motivo = 'solo_su_oferta')") && leerFuente("scripts/vps/rastreador-empresas.js").includes("AND b.enviable AND b.motivo <> 'solo_su_oferta')"),
+      "una oferta nueva no le quita el «vale» a lo escrito en otra": leerFuente("scripts/vps/correos-enviables.js").includes("AND NOT (correo_estado.motivo IN ('oferta', 'solo_su_oferta') AND EXCLUDED.motivo IN ('dudoso', 'no_es_para_cv'))"),
+      "buscar otra vez por la ciudad no tapa lo que ya había salido": search.includes("if (!dbResult.rows.length || locResult.rows.length > dbResult.rows.length) {"),
       "de otra empresa o país, no": de("El Corte Inglés", "info@el-corte-ingles.de") === "no_creible" && de("Michael Page", "enquiries@michaelpage.com.au") === "no_creible",
       "ni si rebotó o no existe, aunque viniera en la oferta": de("Bar Pepe", "rrhh@barpepe.es", "alta", { rebotados: new Set(["rrhh@barpepe.es"]) }) === "rebotado"
         && de("Bar Pepe", "rrhh@barpepe.es", "alta", { buzones: new Map([["rrhh@barpepe.es", "no-existe"]]) }) === "no_existe",

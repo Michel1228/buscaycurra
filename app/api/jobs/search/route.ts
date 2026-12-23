@@ -381,7 +381,7 @@ export async function GET(request: NextRequest) {
          WHERE ${(paisFuera ? conds.filter(c => c !== condicionPais) : conds).join(" AND ")}
       ), vale AS MATERIALIZED (
         SELECT id, "scrapedAt",
-               COALESCE(ce.enviable, "contactEmail" <> '' AND "contactEmailConfianza" = 'alta', false) AS enviable, "contactEmail" AS correo
+               COALESCE(ce.enviable AND (ce.motivo <> 'solo_su_oferta' OR "contactEmailConfianza" = 'alta'), "contactEmail" <> '' AND "contactEmailConfianza" = 'alta', false) AS enviable, "contactEmail" AS correo
           FROM cand LEFT JOIN correo_estado ce
             ON ce.empresa = COALESCE(lower(company), '') AND ce.pais = lower(country) AND ce.email = lower("contactEmail")
         ${paisFuera ? ` WHERE ${condicionPais}` : ""}
@@ -655,15 +655,20 @@ export async function GET(request: NextRequest) {
         // anunciaba "20.543 ofertas de camarero en Paris" cuando no habia
         // ninguna, y la paginacion prometia paginas que no existian.
         const totalReal = parseInt(String(locResult.rows[0]?.total_encontrado || locOfertas.length), 10);
-        return NextResponse.json({
-          ofertas: locOfertas,
-          total: totalReal,
-          page,
-          hasMore: locOffset + locOfertas.length < totalReal,
-          keyword,
-          location,
-          source: "database-city-fallback",
-        });
+        // Solo si trae más (23 dic 2026). Este respaldo busca la frase entera, y con
+        // "encargada de tienda" no casa "Encargado/a de tienda": en Sevilla daba 0 y
+        // tapaba la que ya había salido arriba.
+        if (!dbResult.rows.length || locResult.rows.length > dbResult.rows.length) {
+          return NextResponse.json({
+            ofertas: locOfertas,
+            total: totalReal,
+            page,
+            hasMore: locOffset + locOfertas.length < totalReal,
+            keyword,
+            location,
+            source: "database-city-fallback",
+          });
+        }
       }
     }
 
