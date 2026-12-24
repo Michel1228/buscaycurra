@@ -26,7 +26,7 @@ export default function PrivacidadPage() {
             ← Volver a BuscayCurra
           </Link>
           <h1 style={{ color: "#f1f5f9", fontSize: 28, fontWeight: 800, margin: "0 0 8px" }}>Política de Privacidad</h1>
-          <p style={{ color: "#8b98ad", fontSize: 13, margin: 0 }}>Última actualización: noviembre de 2026</p>
+          <p style={{ color: "#8b98ad", fontSize: 13, margin: 0 }}>Última actualización: diciembre de 2026</p>
         </div>
 
         <S titulo="1. Responsable del tratamiento">
@@ -55,7 +55,7 @@ export default function PrivacidadPage() {
             <li style={{ marginBottom: 6 }}><strong style={{ color: "#f1f5f9" }}>Si tu CV está visible para empresas:</strong> qué empresas han abierto tu contacto y tu CV, y cuándo. Lo usamos para contar cuántos candidatos abre cada empresa al mes.</li>
             <li style={{ marginBottom: 6 }}><strong style={{ color: "#f1f5f9" }}>Si das de alta una empresa para ver candidatos:</strong> su razón social, NIF, tipo (empresa, ETT o agencia de colocación) y número de autorización, sectores, el correo y el teléfono de la empresa, y cuándo la verificamos. Del código que os mandamos solo guardamos una huella.</li>
             <li style={{ marginBottom: 6 }}><strong style={{ color: "#f1f5f9" }}>Si tu empresa te da acceso a su cuenta:</strong> tu correo y de qué empresa eres, hasta que te quite el acceso o borres tu cuenta.</li>
-            <li style={{ marginBottom: 6 }}><strong style={{ color: "#f1f5f9" }}>Conversaciones con Guzzi:</strong> se guardan para que puedas seguirlas. Si mandas una foto con la cámara, en la conversación queda una miniatura.</li>
+            <li style={{ marginBottom: 6 }}><strong style={{ color: "#f1f5f9" }}>Conversaciones con Guzzi:</strong> se guardan para que puedas seguirlas. Si mandas una foto con la cámara, en la conversación queda una miniatura. Si le llamas, lo que habláis queda escrito ahí; el audio no lo guardamos.</li>
             <li style={{ marginBottom: 6 }}><strong style={{ color: "#f1f5f9" }}>Ubicación:</strong> solo si das permiso al usar la cámara, para buscar los negocios de cerca. No la guardamos.</li>
             <li style={{ marginBottom: 6 }}><strong style={{ color: "#f1f5f9" }}>Au pair:</strong> si haces ese perfil, edad, nacionalidad, idiomas, experiencia con niños, referencias y fotos.</li>
             <li style={{ marginBottom: 6 }}><strong style={{ color: "#f1f5f9" }}>Pagos:</strong> los gestiona Stripe en la web y Apple en la app de iPhone. No guardamos datos bancarios.</li>
@@ -73,6 +73,7 @@ export default function PrivacidadPage() {
             <li style={{ marginBottom: 6 }}>Comprobar las empresas que piden ver candidatos (NIF y, si son ETT o agencias, su autorización) antes de darles acceso — <em>interés legítimo (art. 6.1.f RGPD): proteger los datos de los candidatos</em>.</li>
             <li style={{ marginBottom: 6 }}>Comprobar tus cartas de recomendación con quien las firmó y, si lo confirma, enseñar a esas empresas quién la firmó, su cargo y la fecha (la carta, solo si lo permites). El correo de quien firma no se enseña nunca. Lo quitas cuando quieras — <em>consentimiento (art. 6.1.a RGPD); para quien firma, interés legítimo (art. 6.1.f RGPD)</em>.</li>
             <li style={{ marginBottom: 6 }}>Ayudarte a preparar la entrevista de una empresa que te invita: la IA te dice qué puntos de los que busca la empresa has cubierto, solo a ti. Si mandas tus respuestas, a la empresa le llega el texto y cuántas veces has ensayado, nunca una nota automática: las valora una persona de la empresa. Puedes quitar la invitación y lo que mandaste cuando quieras — <em>consentimiento (art. 6.1.a RGPD)</em>.</li>
+            <li style={{ marginBottom: 6 }}>Hablar con Guzzi en una llamada, si lo aceptas antes de la primera — <em>consentimiento (art. 6.1.a RGPD)</em>.</li>
             <li style={{ marginBottom: 6 }}>Avisarte por correo de ofertas, recordatorios y la caducidad de tus carnés. Cada correo trae cómo darte de baja — <em>interés legítimo (art. 6.1.f RGPD)</em>.</li>
             <li style={{ marginBottom: 6 }}>Gestionar tu suscripción y la facturación — <em>ejecución del contrato (art. 6.1.b RGPD)</em>.</li>
           </ul>
@@ -91,7 +92,7 @@ export default function PrivacidadPage() {
             <li style={{ marginBottom: 6 }}><strong style={{ color: "#f1f5f9" }}>Supabase</strong> — las cuentas, la ficha y los ficheros (el CV en PDF y las fotos).</li>
             <li style={{ marginBottom: 6 }}><strong style={{ color: "#f1f5f9" }}>OpenAI</strong> (Estados Unidos) — las respuestas de Guzzi, la lectura de las fotos de la cámara y el respaldo de las cartas cuando Groq no responde.</li>
             <li style={{ marginBottom: 6 }}><strong style={{ color: "#f1f5f9" }}>Groq</strong> (Estados Unidos) — Guzzi cuando OpenAI no responde, las cartas para las empresas, mejorar tu CV, leer el PDF de tu CV, los ensayos de entrevista y las traducciones.</li>
-            <li style={{ marginBottom: 6 }}><strong style={{ color: "#f1f5f9" }}>Google</strong> (Estados Unidos) — Google Maps para encontrar empresas y negocios (lo que buscas y, con la cámara, tu ubicación) y Gemini para mejorar CV largos.</li>
+            <li style={{ marginBottom: 6 }}><strong style={{ color: "#f1f5f9" }}>Google</strong> (Estados Unidos) — Google Maps para encontrar empresas y negocios (lo que buscas y, con la cámara, tu ubicación) y Gemini para mejorar CV largos y, si llamas a Guzzi, para hablar contigo: le llegan tu voz, tu nombre, lo que pone tu CV y lo que haces en la app; tu teléfono y tu correo no se los pasamos.</li>
             <li style={{ marginBottom: 6 }}><strong style={{ color: "#f1f5f9" }}>Resend</strong> (Estados Unidos) — los correos, también los CV que mandas a las empresas.</li>
             <li style={{ marginBottom: 6 }}><strong style={{ color: "#f1f5f9" }}>Stripe</strong> y, en la app de iPhone, <strong style={{ color: "#f1f5f9" }}>Apple</strong> y <strong style={{ color: "#f1f5f9" }}>RevenueCat</strong> — los pagos.</li>
             <li style={{ marginBottom: 6 }}><strong style={{ color: "#f1f5f9" }}>Meta (WhatsApp)</strong> — solo si activas los avisos por WhatsApp.</li>

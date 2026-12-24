@@ -25,6 +25,15 @@ const corta = (v: unknown, n: number): string => {
   return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t;
 };
 
+/**
+ * Los textos libres pueden llevar el correo o el teléfono escritos dentro («llámame al 6…»): se
+ * quitan, porque a la persona le decimos que no se los pasamos a la IA (aviso de la llamada y
+ * /privacidad). Solo en los textos: en las fechas, «01.2014-03.2015» parecería un teléfono.
+ */
+const sinContacto = (v: unknown): string => String(v ?? "")
+  .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "")
+  .replace(/\+?\d(?:[ .-]?\d){8,}/g, "");
+
 /** Una lista del CV, venga como venga: «a, b; c», ["a", "b"] o [{ idioma, nivel }]. */
 function lista(v: unknown): string[] {
   if (Array.isArray(v)) {
@@ -57,7 +66,7 @@ export function textoDelCv(cv: unknown): string {
   if (ciudad) lineas.push(`Vive en: ${ciudad}`);
   const titulo = corta(c.subtitulo ?? c.puesto, 120);
   if (titulo) lineas.push(`Se presenta como: ${titulo}`);
-  const sobre = corta(c.perfilProfesional ?? c.resumen, 350);
+  const sobre = corta(sinContacto(c.perfilProfesional ?? c.resumen), 350);
   if (sobre) lineas.push(`Cómo se describe: ${sobre}`);
 
   const exp = c.experiencia ?? c.experience;
@@ -67,11 +76,11 @@ export function textoDelCv(cv: unknown): string {
     lineas.push("Experiencia (de lo más reciente a lo más antiguo):");
     for (const e of ordenada) {
       const partes = [corta(e.fechas, 30), corta(e.puesto, 90), corta(e.empresa, 60), corta(e.ubicacion, 40)].filter(Boolean);
-      const que = corta(e.descripcion, 160);
+      const que = corta(sinContacto(e.descripcion), 160);
       lineas.push(`- ${partes.join(" · ")}${que ? ` — ${que}` : ""}`);
     }
   } else if (typeof exp === "string" && exp.trim()) {
-    lineas.push(`Experiencia: ${corta(exp, 600)}`);
+    lineas.push(`Experiencia: ${corta(sinContacto(exp), 600)}`);
   }
 
   const form = c.formacion ?? c.education;

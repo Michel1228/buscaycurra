@@ -2233,6 +2233,18 @@ test("llamar a Guzzi: silenciar corta el micro y colgar devuelve los minutos", (
   return voz.includes("t.enabled = !si") && voz.includes("audioStreamEnd")
     && pantalla.includes('"Silenciar"') && pantalla.includes(">Colgar<") && pantalla.includes('accion: "colgar"');
 });
+// 24 dic 2026: en el iPhone del cuñado de Michel no salía la llamada (solo estaba para admins).
+// Al abrirla a todos: permiso antes de la primera (Apple 5.1.2(i) y RGPD), la política de
+// privacidad lo cuenta y el iPhone recupera el audio que para él solo.
+test("llamar a Guzzi: permiso antes de la primera, en la política de privacidad, y el audio del iPhone vuelve solo", () => {
+  const voz = leerFuente("lib/guzzi/voz-en-directo.ts");
+  const pantalla = leerFuente("components/guzzi/LlamadaGuzzi.tsx");
+  const google = leerFuente("app/privacidad/page.tsx").match(/<strong[^>]*>Google<\/strong>[^\n]*/)?.[0] || "";
+  return pantalla.includes("if (!permisoDado()) { setPidePermiso(true); return; }") && pantalla.includes("Google (Gemini)")
+    && /si llamas a Guzzi/.test(google) && /tu voz/.test(google)
+    && (voz.match(/audioEnMarcha\(r\)/g) || []).length >= 4 && voz.includes('addEventListener("ended"')
+    && pantalla.includes("if (logueado) cargar();");
+});
 // 19 dic 2026: la llamada de Michel «se colgaba sola». Era el tope de 12 al día, gastado por
 // las pruebas con su cuenta, y la pantalla solo decía «Vas demasiado rápido».
 test("llamar a Guzzi: el tope del día no es para admins, no cuenta intentos sin pase y dice por qué", () => {
@@ -2263,12 +2275,13 @@ test("Guzzi conoce a su usuario: el CV entero en el chat y en la llamada, sin te
     const m = await import(`../${salida}?${Date.now()}`);
     const t = m.textoDelCv?.({ nombre: "Ana", apellidos: "Secreta", email: "ana@example.com", telefono: "611223344",
       fotoUrl: "https://example.com/foto.png", ciudad: "Tudela",
-      experiencia: [{ puesto: "Camarera", empresa: "Bar Uno", fechas: "2015" }, { puesto: "Carretillera", empresa: "Almacén Dos", fechas: "2020-2023" }],
+      perfilProfesional: "Puntual desde 2012-2013. Escríbeme a ana@example.com o llámame al +34 611 22 33 44.",
+      experiencia: [{ puesto: "Camarera", empresa: "Bar Uno", fechas: "01.2014-03.2015", descripcion: "Barra y sala. Tel. 611-223-344" }, { puesto: "Carretillera", empresa: "Almacén Dos", fechas: "2020-2023" }],
       formacion: [{ titulo: "Carné de carretillero", centro: "Centro Tres" }], idiomas: [{ idioma: "Inglés", nivel: "B1" }] }) || "";
-    for (const x of ["Ana", "Tudela", "Camarera", "Bar Uno", "Carretillera", "Almacén Dos", "Carné de carretillero", "Inglés B1"]) {
+    for (const x of ["Ana", "Tudela", "Camarera", "Bar Uno", "Carretillera", "Almacén Dos", "Carné de carretillero", "Inglés B1", "Puntual desde 2012-2013", "01.2014-03.2015", "Barra y sala"]) {
       if (!t.includes(x)) fallos.push(`no lleva «${x}»`);
     }
-    for (const x of ["Secreta", "ana@example.com", "611223344", "foto.png"]) if (t.includes(x)) fallos.push(`se cuela «${x}»`);
+    for (const x of ["Secreta", "ana@example.com", "611223344", "611 22 33 44", "611-223-344", "foto.png"]) if (t.includes(x)) fallos.push(`se cuela «${x}»`);
     if (t.indexOf("Carretillera") > t.indexOf("Camarera")) fallos.push("lo antiguo va antes que lo reciente");
     if (m.textoDelCv?.(null) !== "") fallos.push("sin CV inventa algo");
   } catch (e) {

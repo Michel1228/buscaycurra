@@ -23,6 +23,7 @@ const req = createRequire(path.join(process.cwd(), "package.json"));
 const { chromium } = req("playwright");
 
 const UA_ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
+const UA_IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
 // Con ciudad: sin ella Guzzi pregunta primero dónde (lo correcto) y no busca.
 const FRASE = "Hola Guzzi. Busco trabajo de camarero en Madrid. ¿Qué ofertas hay?";
 
@@ -50,18 +51,30 @@ async function navegador(wav, enBucle) {
 
 /**
  * Abre /app/gusi como lo vería una persona.
- * como: "android" (app 1.0.9) | "android-viejo" (app 1.0.8 o antes) | "web" (navegador del ordenador)
+ * como: "android" (app 1.0.9) | "android-viejo" (app 1.0.8 o antes) | "iphone" (app) | "web" (navegador del ordenador)
+ * permiso: si ya aceptó el aviso de la primera llamada (a dónde va su voz).
+ * El motor de Safari de aquí no trae audio ni micrófono: el iPhone se prueba con Edge
+ * haciéndose pasar por la app, y con window.__audio y window.__micro se le corta como hace iOS.
  */
-async function abrir(nav, s, { como = "android", microDenegado = false, falso = null, marcas = null } = {}) {
+async function abrir(nav, s, { como = "android", microDenegado = false, falso = null, marcas = null, permiso = true } = {}) {
   const movil = como !== "web";
   const ctx = await nav.newContext({
     viewport: movil ? { width: 390, height: 844 } : { width: 1280, height: 900 },
-    ...(movil ? { userAgent: UA_ANDROID + (como === "android" ? " BuscayCurra-Android/1.0.9" : "") } : {}),
+    ...(movil ? { userAgent: como === "iphone" ? UA_IPHONE : UA_ANDROID + (como === "android" ? " BuscayCurra-Android/1.0.9" : "") } : {}),
     permissions: ["microphone"],
   });
   await ctx.addCookies(cookies(s));
   await ctx.addInitScript(() => localStorage.removeItem("guzzi-escenario"));
-  if (movil) await ctx.addInitScript(() => {
+  if (permiso) await ctx.addInitScript(() => localStorage.setItem("guzzi-llamada-permiso", "prueba"));
+  if (como === "iphone") await ctx.addInitScript(() => {
+    window.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios", Plugins: {} };
+    window.webkit = { messageHandlers: { bridge: { postMessage() {} } } }; // por esto sabe Capacitor que es un iPhone
+    const Audio = window.AudioContext;
+    window.AudioContext = class extends Audio { constructor(...a) { super(...a); window.__audio = this; } };
+    const pedir = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async (c) => (window.__micro = await pedir(c));
+  });
+  else if (movil) await ctx.addInitScript(() => {
     window.Capacitor = { isNativePlatform: () => true, getPlatform: () => "android", Plugins: {} };
     window.androidBridge = { postMessage() {} };
   });
@@ -81,6 +94,8 @@ const chat = (p) => p.locator("body").innerText();
 async function esperarTexto(p, texto, ms) {
   return p.waitForFunction((t) => document.body.innerText.includes(t), texto, { timeout: ms }).then(() => true).catch(() => false);
 }
+/** Guzzi saluda EN LA LLAMADA (en el chat, «Soy Guzzi» ya sale antes de llamar). */
+const saludaEnLlamada = (p) => pantalla(p).getByText(/Soy Guzzi/).waitFor({ timeout: 15000 }).then(() => true).catch(() => false);
 async function minutos(s) {
   const r = await fetch(WEB + "/api/gusi/llamada", { headers: { Authorization: `Bearer ${s.access_token}` } });
   return (await r.json()).minutos;
@@ -131,12 +146,56 @@ export async function probarLlamada({ apunta, carpeta, real = false }) {
       await ctx.close();
     }
 
+    // 1b. Una persona normal, con el plan gratis y en su iPhone (24 dic 2026: al cuñado de Michel no
+    //     le salía el botón). Primera llamada: antes se le dice a dónde va su voz y se le pide permiso.
+    {
+      const gratis = await sesion("cand-gratis@example.com");
+      const marcas = marcasNuevas();
+      const { ctx, p } = await abrir(nav, gratis, { como: "iphone", falso: "normal", marcas, permiso: false });
+      const boton = p.getByRole("button", { name: "Llamar a Guzzi" }).first();
+      apunta(G, "iPhone, plan gratis: sale el botón «Llamar» y se ve entero", await boton.isVisible() && (await boton.boundingBox())?.x + (await boton.boundingBox())?.width <= 390, "visible");
+      await captura(p, "iphone-1-boton");
+      const aviso = p.getByRole("dialog", { name: "Antes de llamar a Guzzi" });
+      await boton.click();
+      const sale = await aviso.waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
+      const dice = sale ? await aviso.innerText() : "";
+      apunta(G, "iPhone: antes de la primera llamada dice que la voz va a Google y pide permiso", sale && /Google \(Gemini\)/.test(dice) && /Te quedan 3 minutos/.test(dice) && marcas.conexiones === 0, sale ? (dice.match(/Te quedan[^.]*/) || ["sin minutos"])[0] : "no sale el aviso");
+      await captura(p, "iphone-2-permiso");
+      if (sale) await p.getByRole("button", { name: "Ahora no" }).click();
+      await p.waitForTimeout(800);
+      apunta(G, "iPhone: con «Ahora no» no se llama ni se manda nada", marcas.conexiones === 0 && await aviso.count() === 0 && await pantalla(p).count() === 0, `${marcas.conexiones} conexiones`);
+      await boton.click();
+      await p.getByRole("button", { name: "Aceptar y llamar" }).click({ timeout: 5000 }).catch(() => {});
+      const saluda = await saludaEnLlamada(p);
+      apunta(G, "iPhone: al aceptar, Guzzi coge la llamada y saluda", saluda && marcas.conexiones === 1, saluda ? "«Soy Guzzi»" : "no saluda");
+      // iOS para el audio (entra una llamada, Siri, otra app): tiene que volver solo.
+      await p.evaluate(() => window.__audio?.suspend());
+      await p.waitForTimeout(1200);
+      const audio = await p.evaluate(() => window.__audio?.state);
+      const antes = marcas.audiosRecibidos;
+      await p.waitForTimeout(1000);
+      apunta(G, "iPhone: si el móvil para el audio, la llamada sigue sola", audio === "running" && marcas.audiosRecibidos > antes, `audio «${audio}», ${marcas.audiosRecibidos - antes} trozos de voz en 1 s`);
+      // Y si se queda el micrófono, se cuelga y se dice por qué.
+      await p.evaluate(() => window.__micro?.getAudioTracks()[0].dispatchEvent(new Event("ended")));
+      const cortado = await esperarTexto(p, "El móvil ha cortado el micrófono", 4000);
+      apunta(G, "iPhone: si otra app se queda el micrófono, cuelga y dice por qué", cortado && await pantalla(p).count() === 0, cortado ? "lo dice en el chat" : "no dice nada");
+      if (await pantalla(p).count()) await p.getByRole("button", { name: "Colgar" }).first().click();
+      // La segunda vez no vuelve a preguntar.
+      await p.waitForTimeout(800);
+      await boton.click();
+      const directo = await pantalla(p).waitFor({ timeout: 8000 }).then(() => true).catch(() => false);
+      apunta(G, "iPhone: la segunda vez llama sin volver a preguntar", directo && await aviso.count() === 0, directo ? "llama" : "no llama");
+      await p.getByRole("button", { name: "Colgar" }).first().click().catch(() => {});
+      await ctx.close();
+    }
+
     // 2. Lo que puede salir mal: siempre se tiene que ver en el chat el porqué y qué hacer.
     const casos = [
       { nombre: "Google sin cupo (lo del 18 dic)", falso: "sin-cupo", espera: "Ahora mismo Guzzi no puede coger llamadas" },
       { nombre: "se corta a media llamada", falso: "corte", espera: "Se ha cortado la llamada" },
       { nombre: "el servidor no da pase (tope del día, sin minutos…)", falso: "normal", noDaPase: true, espera: "MOTIVO DE PRUEBA" },
       { nombre: "micrófono sin permiso en el móvil", falso: "normal", microDenegado: true, espera: "Ajustes › Aplicaciones › BuscayCurra › Permisos › Micrófono" },
+      { nombre: "micrófono sin permiso en el iPhone", como: "iphone", falso: "normal", microDenegado: true, espera: "Ajustes › BuscayCurra › Micrófono" },
       { nombre: "app de Android vieja (1.0.8)", como: "android-viejo", falso: "normal", espera: "versión 1.0.9" },
     ];
     for (const c of casos) {
@@ -160,7 +219,7 @@ export async function probarLlamada({ apunta, carpeta, real = false }) {
       const marcas = marcasNuevas();
       const { ctx, p } = await abrir(nav, s, { como: "web", falso: "normal", marcas });
       await p.getByRole("button", { name: "Llamar a Guzzi" }).first().click();
-      const saludo = await esperarTexto(p, "Soy Guzzi", 15000);
+      const saludo = await saludaEnLlamada(p);
       // Una llamada de 0 s no deja «Llamada terminada» (a propósito): se habla un poco antes de colgar.
       await p.waitForTimeout(2500);
       await p.getByRole("button", { name: "Colgar" }).first().click().catch(() => {});

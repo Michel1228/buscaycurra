@@ -19,9 +19,14 @@
  *   silenciar y colgar, y un toque vuelve a la llamada.
  * - El botón del micrófono se ilumina cuando te está oyendo.
  * - Cortes, silencio, último minuto y pantalla encendida: en voz-en-directo.
+ *
+ * Antes de la PRIMERA llamada se dice a dónde va la voz y se pide permiso (24 dic 2026):
+ * lo exigen Apple (5.1.2(i): compartir datos con una IA de otra empresa) y el RGPD.
+ * Si cambia lo que se manda a Google, cambia también /privacidad y PERMISO.
  */
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { ChevronDown, Mic, MicOff, PhoneOff } from "lucide-react";
 import GuzziAvatar from "@/components/GuzziAvatar";
 import { usarVozEnDirecto, type TurnoVoz } from "@/lib/guzzi/voz-en-directo";
@@ -50,9 +55,17 @@ interface InfoLlamada { activo: boolean; minutos: number; plan: string }
 
 const NO_AHORA = "Ahora no se puede llamar a Guzzi. Prueba en un rato o escríbele.";
 
+/** Se acepta una vez en cada aparato. */
+const PERMISO = "guzzi-llamada-permiso";
+function permisoDado(): boolean {
+  try { return !!localStorage.getItem(PERMISO); } catch { return false; }
+}
+
 export const reloj = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-export function usarLlamadaGuzzi({ alConectar, alTurno, alOfertas, alAcabar, alNoPoder }: {
+export function usarLlamadaGuzzi({ logueado, alConectar, alTurno, alOfertas, alAcabar, alNoPoder }: {
+  /** Con sesión: hasta entonces no se sabe si puede llamar. */
+  logueado: boolean;
   /** Guzzi ya está al teléfono. */
   alConectar: () => void;
   /** Cada turno, en cuanto se cierra, para escribirlo en el chat. */
@@ -66,6 +79,7 @@ export function usarLlamadaGuzzi({ alConectar, alTurno, alOfertas, alAcabar, alN
 }) {
   const [info, setInfo] = useState<InfoLlamada>({ activo: false, minutos: 0, plan: "free" });
   const [minimizada, setMinimizada] = useState(false);
+  const [pidePermiso, setPidePermiso] = useState(false);
   const [ofertasVistas, setOfertasVistas] = useState<OfertaLlamada[]>([]);
   const reserva = useRef<string | null>(null);
   const colgado = useRef(false);
@@ -74,7 +88,8 @@ export function usarLlamadaGuzzi({ alConectar, alTurno, alOfertas, alAcabar, alN
   const cargar = () => fetch("/api/gusi/llamada").then((r) => r.json())
     .then((d: Partial<InfoLlamada>) => setInfo({ activo: !!d.activo, minutos: d.minutos ?? 0, plan: d.plan ?? "free" }))
     .catch(() => {});
-  useEffect(() => { cargar(); }, []);
+  // Al tener sesión, no solo al abrir: si se miraba antes de entrar, el botón no salía.
+  useEffect(() => { if (logueado) cargar(); }, [logueado]);
 
   const avisarColgado = (id: string) => {
     fetch("/api/gusi/llamada", {
@@ -145,18 +160,54 @@ export function usarLlamadaGuzzi({ alConectar, alTurno, alOfertas, alAcabar, alN
       alNoPoder("Para llamarme desde la app de Android hace falta actualizarla a la versión 1.0.9, que está llegando a Google Play: la de ahora no deja el micrófono a la llamada aunque tú lo hayas permitido. Mientras, puedes llamarme desde el navegador del móvil, en buscaycurra.es.");
       return;
     }
+    if (!permisoDado()) { setPidePermiso(true); return; }
+    arrancar();
+  }
+
+  function arrancar() {
     colgado.current = false;
     setMinimizada(false);
     voz.empezar();
   }
 
-  return { ...voz, info, llamar, minimizada, setMinimizada, ofertasVistas };
+  /** La llamada arranca en este mismo toque: el iPhone solo deja sonar el audio así. */
+  function contestarPermiso(si: boolean) {
+    setPidePermiso(false);
+    if (!si) return;
+    try { localStorage.setItem(PERMISO, new Date().toISOString()); } catch { /* se volverá a preguntar */ }
+    arrancar();
+  }
+
+  return { ...voz, info, llamar, minimizada, setMinimizada, ofertasVistas, pidePermiso, contestarPermiso };
 }
 
 type Llamada = ReturnType<typeof usarLlamadaGuzzi>;
 
 export function PantallaLlamada({ llamada }: { llamada: Llamada }) {
-  const { estado, subtitulo, aviso, silenciado, segundos, teOigo, colgar, silenciar, minimizada, setMinimizada, ofertasVistas } = llamada;
+  const { estado, subtitulo, aviso, silenciado, segundos, teOigo, colgar, silenciar, minimizada, setMinimizada, ofertasVistas, pidePermiso, contestarPermiso, info } = llamada;
+  if (pidePermiso) {
+    return (
+      <div role="dialog" aria-modal="true" aria-label="Antes de llamar a Guzzi"
+        className="fixed inset-0 z-[10000] flex items-end sm:items-center justify-center px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+        style={{ background: "rgba(0,0,0,0.7)" }}>
+        <div className="w-full max-w-md rounded-2xl p-5 space-y-3" style={{ background: "#1e212b", border: "1px solid #2d3142" }}>
+          <p className="text-lg font-bold" style={{ color: "#f1f5f9" }}>Antes de llamar a Guzzi</p>
+          <p className="text-sm leading-relaxed" style={{ color: "#cbd5e1" }}>
+            Para hablar en directo, tu voz va a <strong>Google (Gemini)</strong>, la IA que le pone voz a Guzzi. También le llega
+            tu nombre, lo que pone tu CV y lo que haces en la app, para poder ayudarte. Tu teléfono y tu correo no se los pasamos.
+          </p>
+          <p className="text-sm leading-relaxed" style={{ color: "#cbd5e1" }}>
+            No guardamos el audio: lo que habláis queda escrito en tu chat. Te quedan {info.minutos} minutos este mes.
+          </p>
+          <Link href="/privacidad" className="inline-block text-sm underline" style={{ color: "#4ade80" }}>Política de privacidad</Link>
+          <div className="flex gap-2 pt-1">
+            <button type="button" onClick={() => contestarPermiso(false)} className="boton-cristal text-sm px-4 whitespace-nowrap" style={{ color: "#cbd5e1" }}>Ahora no</button>
+            <button type="button" onClick={() => contestarPermiso(true)} className="boton-neon text-sm flex-1 whitespace-nowrap">Aceptar y llamar</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
   if (estado === "parado") return null;
   const linea = estado === "conectando" ? "Llamando a Guzzi…"
     : silenciado ? "Micrófono silenciado: Guzzi no te oye"

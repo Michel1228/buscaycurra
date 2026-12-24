@@ -24,6 +24,8 @@
  *   silenciado espera más, SILENCIO_MUDO, y no pregunta).
  * - Queda un minuto: lo avisa en pantalla y Guzzi lo dice y va cerrando.
  * - La pantalla no se apaga durante la llamada (Wake Lock), que en el móvil la cortaría.
+ * - En iPhone el audio se para solo si entra una llamada, salta Siri o se cambia de app:
+ *   al volver se pone en marcha otra vez (audioEnMarcha, 24 dic 2026).
  * - Lo hablado va saliendo turno a turno (`alTurno`) para escribirlo en el chat en directo.
  */
 
@@ -145,6 +147,16 @@ async function pantallaEncendida(r: Recursos) {
   try { r.pantalla = await navigator.wakeLock.request("screen"); } catch { /* sin permiso o sin batería */ }
 }
 
+/**
+ * El audio, en marcha. El iPhone lo deja en «suspended» o «interrupted» al salir el permiso
+ * del micrófono, al entrar una llamada o al cambiar de app, y no vuelve solo: Guzzi se
+ * quedaba mudo y sin oír, con la llamada abierta gastando minutos.
+ */
+function audioEnMarcha(r: Recursos) {
+  if (!r.ctx || r.parando || r.ctx.state === "running" || r.ctx.state === "closed") return;
+  r.ctx.resume().catch(() => { /* sigue ocupado: se reintenta al volver o al cambiar de estado */ });
+}
+
 export function usarVozEnDirecto({ pedirPase, herramienta, textos, alConectar, alTurno, alAcabar }: Opciones) {
   const [estado, setEstado] = useState<EstadoVoz>("parado");
   const [subtitulo, setSubtitulo] = useState("");
@@ -159,9 +171,15 @@ export function usarVozEnDirecto({ pedirPase, herramienta, textos, alConectar, a
 
   useEffect(() => () => parar(), []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Al volver a la pestaña, el navegador ha soltado el bloqueo de pantalla: se vuelve a pedir.
+  // Al volver a la pestaña, el navegador ha soltado el bloqueo de pantalla (se vuelve a
+  // pedir) y el iPhone ha parado el audio (se pone en marcha).
   useEffect(() => {
-    const volver = () => { const r = recursos.current; if (r.inicio && !r.parando) pantallaEncendida(r); };
+    const volver = () => {
+      const r = recursos.current;
+      if (!r.inicio || r.parando || document.visibilityState !== "visible") return;
+      pantallaEncendida(r);
+      audioEnMarcha(r);
+    };
     document.addEventListener("visibilitychange", volver);
     return () => document.removeEventListener("visibilitychange", volver);
   }, []);
@@ -261,9 +279,16 @@ export function usarVozEnDirecto({ pedirPase, herramienta, textos, alConectar, a
       // El audio tiene que arrancar dentro del toque (iPhone): primero el contexto.
       const ctx = new AudioContext();
       r.ctx = ctx;
+      audioEnMarcha(r);
+      ctx.onstatechange = () => { if (document.visibilityState === "visible") audioEnMarcha(r); };
       const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
       r.mic = mic;
       if (r.parando) { mic.getTracks().forEach((t) => t.stop()); return; }
+      audioEnMarcha(r); // el permiso del micrófono lo ha podido parar
+      // El móvil se queda el micrófono (otra llamada, otra app): mejor decirlo que seguir sin oír.
+      mic.getAudioTracks()[0]?.addEventListener("ended", () => {
+        if (recursos.current === r) parar("El móvil ha cortado el micrófono, quizá por otra llamada o por otra app. Vuelve a llamarme cuando quieras.");
+      });
       const d = await opciones.current.pedirPase();
       if (r.parando) return;
 

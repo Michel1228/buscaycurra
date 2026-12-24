@@ -399,6 +399,7 @@ Dime qué necesitas, o pulsa uno de los atajos de abajo.` }]);
   // Llamar a Guzzi (18 dic 2026): lo hablado y las ofertas se van escribiendo en el chat
   // mientras se habla, como en la voz de Meta AI.
   const llamada = usarLlamadaGuzzi({
+    logueado: !!logueado,
     alConectar: () => addMsg("gusi", "**Llamada con Guzzi**: lo que hablemos se va escribiendo aquí."),
     alTurno: (t) => addMsg(t.quien === "tu" ? "user" : "gusi", t.texto),
     alOfertas: (ofertas) => setMensajes(prev => [...prev, { role: "gusi", text: "Ofertas de la llamada:", jobs: ofertas }]),
