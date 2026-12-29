@@ -3538,6 +3538,7 @@ const RUTAS_SIN_CORREO_VERIFICADO = {
     "admin/centinela GET", "admin/contador GET", "admin/fix-profiles GET", "admin/health GET", "admin/metricas GET", "admin/resumen-diario POST",
     "admin/setup-notifications GET", "admin/setup-storage GET", "admin/stats GET", "agente/run POST",
     "admin/comprobar-buzones POST", // con x-sync-secret, para el cron del servidor (22 dic 2026)
+    "admin/correo-vivo POST", // cada hora, con x-sync-secret: avisa sin correo si Resend no nos deja mandar (29 dic 2026)
     "admin/memoria GET", // la memoria del proceso, con x-admin-secret, para el vigilante del servidor (30 nov 2026)
     "admin/empresas GET", "admin/empresas POST", // el visto bueno a las empresas: ADMIN_EMAILS con el correo verificado o x-admin-secret
     "auth/bienvenidas-pendientes POST", "auth/recordar-confirmacion POST", "onboarding/recordatorios POST", "email/retention POST", "push/send-alerts GET",
@@ -7666,6 +7667,31 @@ test("las alertas de cursos salen por cron, con presupuesto diario y baja de un 
     && /if \(!salio\) \{ fallidos\+\+; continue; \}/.test(ruta)
     && fn.includes("enviarCorreo(") && fn.includes("puedeEsperar: true") && fn.includes("bajaUrl")
     && !fn.includes("await sendEmail(");
+});
+
+// 29 DIC 2026. Desde el 16 nov las alertas de cursos daban HTTP 500: contar
+// TODAS las ofertas de un puesto común en España tarda más de un minuto.
+test("las alertas de cursos cuentan con tope y un curso que falla no para a los demás", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { unlinkSync } = await import("node:fs");
+  const salida = ".sello-cuantas-ofertas.cjs";
+  execFileSync("npx", ["esbuild", "lib/cursos/cuantas-ofertas.ts", "--format=cjs", `--outfile=${salida}`, "--log-level=error"], { stdio: "pipe", shell: true });
+  const { cuantasOfertas, TOPE_OFERTAS } = (await import(`../${salida}`)).default;
+  unlinkSync(salida);
+  const ruta = leerFuente("app/api/cursos/alertas/route.ts");
+  return cuantasOfertas(1) === "1 oferta" && cuantasOfertas(TOPE_OFERTAS) === `${TOPE_OFERTAS} ofertas`
+    && cuantasOfertas(TOPE_OFERTAS + 1) === `Más de ${TOPE_OFERTAS} ofertas`
+    && ruta.includes("LIMIT ${TOPE_OFERTAS + 1}") && ruta.includes("consultaConMargen(")
+    && /catch \(e\) \{[\s\S]{0,200}cursosConError\.add\(aviso\.curso_slug\);\s*continue;/.test(ruta);
+});
+
+// 29 DIC 2026. 18 horas sin que saliera un correo, y el aviso iba por correo.
+test("si el correo deja de salir, se avisa por la campana y el móvil", () => {
+  const ruta = leerFuente("app/api/admin/correo-vivo/route.ts");
+  return /^25 \* \* \* \* .*correo-vivo\.sh/m.test(leerFuente("scripts/vps/crontab.txt"))
+    && leerFuente("scripts/vps/correo-vivo.sh").includes("/api/admin/correo-vivo")
+    && ruta.includes('from("notificaciones").insert') && ruta.includes("sendPush(")
+    && !/smtp-sender|enviarCorreo|sendEmail/.test(ruta);
 });
 
 test("el correo de ofertas recomienda el curso del oficio, bien y sin colar HTML", async () => {

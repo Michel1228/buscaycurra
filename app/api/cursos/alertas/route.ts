@@ -32,9 +32,10 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { getPool } from "@/lib/db";
+import { consultaConMargen } from "@/lib/consulta-guardada";
 import { secretIguales } from "@/lib/secret-compare";
 import { sendCursoAlertaEmail } from "@/lib/email/smtp-sender";
+import { TOPE_OFERTAS, cuantasOfertas } from "@/lib/cursos/cuantas-ofertas";
 import { tipoPorSlug } from "@/lib/cursos/tipos";
 import { quedaSitioParaLoQuePuedeEsperar } from "@/lib/email/presupuesto-diario";
 import { enlaceBajaAviso } from "@/lib/cursos/baja-aviso";
@@ -88,8 +89,6 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const pool = getPool();
-
   // Las ofertas por curso se cuentan UNA vez aunque haya cien personas
   // esperando el mismo carretillero. Con el servidor como está, repetir una
   // consulta de 2,2 millones de filas por persona sería tumbarlo.
@@ -101,6 +100,7 @@ export async function POST(req: NextRequest) {
   let aplazados = 0;
   let fallidos = 0;
   const plazasPorCurso = new Map<string, number>();
+  const cursosConError = new Set<string>();
   const detalle: Array<{ curso: string; ofertas: number }> = [];
 
   for (const aviso of avisos ?? []) {
@@ -108,6 +108,7 @@ export async function POST(req: NextRequest) {
 
     const tipo = tipoPorSlug(aviso.curso_slug, "ES");
     if (!tipo || tipo.puestos.length === 0) continue;
+    if (cursosConError.has(aviso.curso_slug)) continue;
 
     if (!porCurso.has(aviso.curso_slug)) {
       // PALABRA ENTERA Y SOLO EL PAÍS DEL CURSO. Las dos cosas hacen falta, y
@@ -130,18 +131,29 @@ export async function POST(req: NextRequest) {
           .join("|") +
         ")\\y";
 
-      // count(*) OVER () cuenta el total ANTES del LIMIT, así que sale el
-      // número real con una sola consulta. Contar rows.length sobre un LIMIT
-      // 200 decía "200 ofertas" cuando había 696, y ese número va en el correo.
-      const { rows } = await pool.query(
-        `SELECT title, company, city, count(*) OVER ()::int AS total
-           FROM "JobListing"
-          WHERE "isActive" = true
-            AND lower(country) = lower($2)
-            AND title ~* $1
-          LIMIT 1`,
-        [patron, tipo.pais]
-      );
+      // SE CUENTA HASTA 201 (29 dic 2026). Contarlas todas pasaba la expresión
+      // regular por todas las ofertas de España: más de 15 s, corte y HTTP 500
+      // casi cada día desde el 16 nov, sin que saliera un aviso. Medido: con
+      // tope tarda de 0,5 a 11 s, y el correo dice "más de 200", que es verdad.
+      // Si un curso falla, los demás salen.
+      let rows: Array<{ title: string; company: string; city: string | null; total: number }>;
+      try {
+        rows = await consultaConMargen(
+          `SELECT title, company, city, count(*) OVER ()::int AS total
+             FROM (SELECT title, company, city
+                     FROM "JobListing"
+                    WHERE "isActive" = true
+                      AND lower(country) = lower($2)
+                      AND title ~* $1
+                    LIMIT ${TOPE_OFERTAS + 1}) AS vivas
+            LIMIT 1`,
+          [patron, tipo.pais]
+        );
+      } catch (e) {
+        console.error(`[cursos/alertas] ${aviso.curso_slug}: ${e instanceof Error ? e.message : e}`);
+        cursosConError.add(aviso.curso_slug);
+        continue;
+      }
       porCurso.set(aviso.curso_slug, {
         total: rows[0]?.total ?? 0,
         ejemplo: rows[0]
@@ -201,7 +213,7 @@ export async function POST(req: NextRequest) {
     await sb.from("notificaciones").insert({
       user_id: aviso.user_id,
       tipo: "curso",
-      titulo: `${hallazgo.total} ofertas piden ${nombre}`,
+      titulo: `${cuantasOfertas(hallazgo.total)} ${hallazgo.total === 1 ? "pide" : "piden"} ${nombre}`,
       mensaje: `Por ejemplo: ${hallazgo.ejemplo.title}${hallazgo.ejemplo.city ? ` en ${hallazgo.ejemplo.city}` : ""}.`,
       // El destino son LAS OFERTAS QUE ANUNCIA, no un listado cualquiera. Si el
       // aviso dice "200 ofertas piden carretillero", al pulsarlo tienen que
@@ -229,6 +241,7 @@ export async function POST(req: NextRequest) {
     sinEmail,
     aplazados,
     fallidos,
+    cursosConError: [...cursosConError],
     detalle: detalle.slice(0, 20),
   });
 }

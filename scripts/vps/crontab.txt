@@ -76,3 +76,6 @@
 # y aviso antes del primer cobro. 09:00 UTC = 10:00 en Madrid, de lunes a viernes.
 0 9 * * 1-5 /usr/bin/flock -n /tmp/semana-gratis.lock bash /root/semana-gratis.sh >> /root/semana-gratis.log 2>&1
 5 9 * * 1-5 /usr/bin/flock -n /tmp/fin-prueba.lock bash /root/fin-prueba.sh >> /root/fin-prueba.log 2>&1
+# ¿Sigue Resend aceptando nuestros correos? Cada hora; si no, avisa en la campana y
+# el móvil de los administradores, sin correo (scripts/vps/correo-vivo.sh, 29 dic 2026).
+25 * * * * /usr/bin/flock -n /tmp/correo-vivo.lock bash /root/correo-vivo.sh >> /root/correo-vivo.log 2>&1

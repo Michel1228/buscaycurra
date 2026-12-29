@@ -1,4 +1,5 @@
 import { frasePromesaOfertas } from "@/lib/promesas";
+import { cuantasOfertas } from "@/lib/cursos/cuantas-ofertas";
 import { getPool } from "@/lib/db";
 import { dominioSinCorreo } from "@/lib/cv-sender/direccion-segura";
 import { apuntarCorreo, quedaSitioParaLoQuePuedeEsperar } from "@/lib/email/presupuesto-diario";
@@ -1155,14 +1156,14 @@ export async function sendCursoAlertaEmail(params: {
 
   const header = headerGradient(
     "🎓",
-    `${total} oferta${total > 1 ? "s" : ""} que pide${total > 1 ? "n" : ""} tu curso`,
+    `${cuantasOfertas(total)} que pide${total > 1 ? "n" : ""} tu curso`,
     cursoNombre
   );
 
   const body = `
     <p style="margin:0 0 20px;color:#94a3b8;font-size:15px;line-height:1.7;">
       Te interesaste por <strong style="color:#f1f5f9;">${cursoNombre}</strong>.
-      Ahora mismo hay <strong style="color:#22c55e;">${total} oferta${total > 1 ? "s" : ""}</strong>
+      Ahora mismo hay <strong style="color:#22c55e;">${cuantasOfertas(total).toLowerCase()}</strong>
       de puestos que lo piden.
     </p>
 
@@ -1201,7 +1202,7 @@ export async function sendCursoAlertaEmail(params: {
   // pasada en vez de quitarle sitio a una confirmación de registro.
   return enviarCorreo(
     userEmail,
-    `🎓 ${total} oferta${total > 1 ? "s" : ""} piden ${cursoNombre} — BuscayCurra`,
+    `🎓 ${cuantasOfertas(total)} ${total > 1 ? "piden" : "pide"} ${cursoNombre} — BuscayCurra`,
     baseTemplate(header, body),
     { bajaUrl: params.bajaUrl ?? null, puedeEsperar: true }
   );
