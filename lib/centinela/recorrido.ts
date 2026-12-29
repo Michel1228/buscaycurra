@@ -295,7 +295,7 @@ export async function recorridoDeUsuario(anota: Anota): Promise<void> {
     const URL_SB = process.env.NEXT_PUBLIC_SUPABASE_URL!, SR = process.env.SUPABASE_SERVICE_ROLE_KEY!, ANON = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
     const PUBLICAS = new Set(["ofertas"]);
     const spec = await (await fetch(`${URL_SB}/rest/v1/`, { headers: { apikey: SR, Authorization: `Bearer ${SR}` } })).json() as
-      { definitions?: Record<string, unknown> };
+      { definitions?: Record<string, { properties?: Record<string, { description?: string }> }> };
     const abiertas: string[] = [];
     for (const t of Object.keys(spec.definitions || {}).filter((x) => !PUBLICAS.has(x))) {
       const r = await fetch(`${URL_SB}/rest/v1/${t}?select=*&limit=1`, { headers: { apikey: ANON, Authorization: `Bearer ${ANON}` } });
@@ -305,6 +305,23 @@ export async function recorridoDeUsuario(anota: Anota): Promise<void> {
     anota("con la clave pública no se lee ninguna tabla con datos de personas", abiertas.length === 0,
       abiertas.length ? `se pueden leer sin sesión: ${abiertas.join(", ")}` : `${Object.keys(spec.definitions || {}).length} tablas, todas cerradas salvo las públicas`,
       nacioR9);
+
+    // Y tampoco se escribe. Se intenta meter una fila con la clave primaria a null, que
+    // nunca se puede guardar: 42501 = la para el permiso; otra cosa = habría entrado.
+    const escribibles: string[] = [];
+    for (const [t, def] of Object.entries(spec.definitions || {})) {
+      const claves = Object.entries(def.properties || {}).filter(([, p]) => (p.description || "").includes("<pk/>")).map(([c]) => c);
+      if (!claves.length) continue;
+      const r = await fetch(`${URL_SB}/rest/v1/${t}`, {
+        method: "POST", headers: { apikey: ANON, Authorization: `Bearer ${ANON}`, "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify(Object.fromEntries(claves.map((c) => [c, null]))),
+      });
+      const j = await r.json().catch(() => null) as { code?: string } | null;
+      if (j?.code !== "42501") escribibles.push(t);
+    }
+    anota("con la clave pública no se escribe en ninguna tabla", escribibles.length === 0,
+      escribibles.length ? `aceptan filas sin sesión: ${escribibles.join(", ")}` : "todas rechazan la escritura",
+      "29 dic 2026: ofertas y notificaciones aceptaban filas de cualquiera y aquí solo se miraba la lectura");
   } catch (e) {
     anota("con la clave pública no se lee ninguna tabla con datos de personas", false, (e as Error).message, nacioR9);
   }
