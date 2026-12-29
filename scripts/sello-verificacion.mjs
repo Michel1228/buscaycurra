@@ -8021,7 +8021,7 @@ test("plazas: no dice que solo publiquen las que hoy tienen plazas; la carta cie
 test("trabajar-en/país/oficio filtra antes de ordenar y se guarda en Redis", () => {
   const p = leerFuente("app/trabajar-en/[pais]/[keyword]/page.tsx");
   return /WITH casan AS MATERIALIZED \([\s\S]*?"title" ILIKE \$2\s*\$\{soloRecientes \? [^}]*'3 days'[^}]*\}\s*\)\s*SELECT \* FROM casan ORDER BY "createdAt" DESC LIMIT 20/.test(p)
-    // 29 dic: las palabras corrientes, con las de tres días basta; y si falla todo, una hora sin repetir los 20 s y sin pisar lo bueno
+    // 29 dic: las palabras corrientes, con las de tres días basta; y si falla todo, se rehace por detrás sin pisar lo bueno
     && p.includes("if (recientes.length >= 20) return recientes;") && p.includes("if (recientes.length) return recientes; throw e;") && p.includes("siFalla: []")
     && leerFuente("lib/consulta-guardada.ts").includes("if (siFalla === undefined || guardado) return null;")
     && p.includes("consultaGuardada(`trabajar-en:v1:${codigo}:") && !p.includes("getPool()");

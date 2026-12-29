@@ -120,8 +120,8 @@ export default async function TrabajarEnKeywordPage({ params }: Props) {
   // cortaban, no se guardaba nada y la visita siguiente repetía los 20 s. Las
   // palabras corrientes tienen 20 ofertas de esta misma semana: se miran esas
   // (0,2-3,4 s medido) y solo si no llegan se recorre todo. Si todo falla, la
-  // página sale sin ofertas durante una hora, sin repetir el gasto en cada
-  // visita ni pisar la lista buena que hubiera guardada.
+  // página sale sin ofertas y la visita siguiente la rehace por detrás, sin
+  // hacer esperar a nadie más ni pisar la lista buena que hubiera guardada.
   type Oferta = { id: string; title: string; company: string; city: string; salary: string; sourceUrl: string; sourceName: string; createdAt: Date | string };
   let ofertas: Oferta[] = [];
   try {
@@ -143,7 +143,7 @@ export default async function TrabajarEnKeywordPage({ params }: Props) {
     ofertas = (await consultaGuardada(`trabajar-en:v1:${codigo}:${keywordFmt.toLowerCase()}`, async () => {
       const recientes = await buscar(true, 8000).catch(() => [] as Oferta[]);
       if (recientes.length >= 20) return recientes;
-      return buscar(false, 15000).catch((e) => { if (recientes.length) return recientes; throw e; });
+      return buscar(false, 10000).catch((e) => { if (recientes.length) return recientes; throw e; });
     }, { frescoMs: 6 * 3600 * 1000, ttlS: 48 * 3600, siFalla: [] })) ?? [];
   } catch (e) {
     console.error(`[trabajar-en] ${codigo}/${keywordFmt}:`, (e as Error).message);

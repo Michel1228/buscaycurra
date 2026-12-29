@@ -23,14 +23,16 @@ import { get as cacheGet, set as cacheSet, incrementar, del as cacheDel } from "
 /**
  * Una consulta con más margen que los 15 s del pool (por defecto, 60 s).
  * `memoriaMB`: para las que cruzan índices con cientos de miles de filas. Con
- * los 4 MB de serie el cruce no cabe y Postgres relee páginas enteras.
+ * los 4 MB de serie el cruce no cabe y Postgres relee páginas enteras. Y los
+ * índices están en memoria pero la tabla (5,5 GB) no: se le dice que ir a la
+ * tabla sale caro, para que cruce antes los índices que hagan falta.
  */
 export async function consultaConMargen<R extends Record<string, unknown>>(sql: string, params: unknown[] = [], ms = 60000, memoriaMB?: number): Promise<R[]> {
   const cliente = await getPool().connect();
   try {
     await cliente.query("BEGIN");
     await cliente.query(`SET LOCAL statement_timeout = ${Math.max(1000, Math.floor(ms))}`);
-    if (memoriaMB) await cliente.query(`SET LOCAL work_mem = '${Math.floor(memoriaMB)}MB'`);
+    if (memoriaMB) await cliente.query(`SET LOCAL work_mem = '${Math.floor(memoriaMB)}MB'; SET LOCAL random_page_cost = 200`);
     const r = await cliente.query<R>(sql, params);
     await cliente.query("COMMIT");
     return r.rows;
@@ -49,8 +51,9 @@ export async function consultaConMargen<R extends Record<string, unknown>>(sql: 
  * devuelve null al momento y se calcula por detrás, y solo con candado (sin
  * Redis no se lanza, o cada visita lanzaría la suya). `candadoS` debe pasar
  * del tiempo que puede tardar `calcular`.
- * `siFalla`: lo que se guarda UNA HORA cuando calcular falla y no había nada
- * guardado, para que cada visita no repita el mismo gasto. Nunca pisa un dato bueno.
+ * `siFalla`: lo que se guarda una hora cuando calcular falla y no había nada
+ * guardado. Se guarda como viejo: la visita siguiente lo recibe al momento y lo
+ * recalcula por detrás, ya con el disco caliente. Nunca pisa un dato bueno.
  * Devuelve null si no hay nada guardado y no se ha podido (o no se espera a) calcular.
  */
 export async function consultaGuardada<T>(
@@ -78,7 +81,7 @@ export async function consultaGuardada<T>(
     } catch (e) {
       console.error(`[consulta-guardada] ${clave}:`, (e as Error).message);
       if (siFalla === undefined || guardado) return null;
-      await cacheSet(clave, JSON.stringify({ t: Date.now(), valor: siFalla }), 3600);
+      await cacheSet(clave, JSON.stringify({ t: 0, valor: siFalla }), 3600);
       return siFalla;
     } finally {
       // Solo se quita si se puso: sin Redis sería otra espera para nada.
