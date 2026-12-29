@@ -591,7 +591,7 @@ const testimonios: { nombre: string; ciudad: string; puesto: string; texto: stri
                 Los portales de empleo son del pasado
               </h2>
               <p className="text-center text-xs mb-5" style={{ color: "#a7b3c6" }}>
-                Tablones de anuncios del 2005 vs. agente IA del 2025.
+                Tablones de anuncios del 2005 vs. un agente con IA de hoy.
               </p>
               <div className="grid grid-cols-2 gap-1.5 mb-4">
                 <div
@@ -980,7 +980,7 @@ const testimonios: { nombre: string; ciudad: string; puesto: string; texto: stri
                 ninguna parte de la web, Google no la asocia con "buscaycurra"
                 y la página deja de salir para esa búsqueda. */}
             <span className="text-[10px]" style={{ color: "#2d3142" }}>
-              © 2026 BuscayCurra (Busca y Curra). Todos los derechos reservados.
+              © {new Date().getFullYear()} BuscayCurra (Busca y Curra). Todos los derechos reservados.
             </span>
             <span className="text-[10px]" style={{ color: "#2d3142" }}>
               Hecho con <span style={{color: "#22c55e"}}>♥</span> en España

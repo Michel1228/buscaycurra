@@ -8,7 +8,7 @@
  */
 import datos from "@/lib/salarios/ine-ocupaciones.json";
 import { provinciaEnTexto } from "@/lib/cursos/plazas/provincias";
-import { SMI_ANUAL } from "@/lib/salarios/smi";
+import { smi } from "@/lib/salarios/smi";
 
 type Clave = keyof typeof datos.ocupaciones;
 type Comunidad = keyof typeof datos.comunidades;
@@ -112,7 +112,7 @@ export interface SueldoOficial {
 /** «camareros y cocineros 1.750, ayudantes de cocina 1.610…»: brutos al mes en 12 pagas, para el prompt. */
 export const mediasDeEspana = () =>
   Object.values(datos.ocupaciones)
-    .map((o) => `${o.dicho} ${(Math.round(Math.max(o.anual, SMI_ANUAL) / 120) * 10).toLocaleString("es-ES", { useGrouping: true })}`)
+    .map((o) => `${o.dicho} ${(Math.round(Math.max(o.anual, smi().anual) / 120) * 10).toLocaleString("es-ES", { useGrouping: true })}`)
     .join(", ");
 
 const aCien = (n: number) => Math.round(n / 100) * 100;
@@ -124,10 +124,11 @@ export function sueldoOficial(oficio: string, lugar = ""): SueldoOficial | null 
   const comunidad = comunidadEnTexto(lugar);
   const factor = comunidad ? (datos.comunidades[comunidad] as Record<string, number>)[o.gran] ?? 1 : 1;
   const anual = o.anual * factor;
+  const minimo = smi().anual;
   return {
     grupo: o.dicho, comunidad, anio: datos.anio,
-    anual: aCien(Math.max(anual, SMI_ANUAL)), anualEspana: aCien(Math.max(o.anual, SMI_ANUAL)),
-    enElMinimo: anual <= SMI_ANUAL,
+    anual: aCien(Math.max(anual, minimo)), anualEspana: aCien(Math.max(o.anual, minimo)),
+    enElMinimo: anual <= minimo,
     matiz: /carretill/.test(llano(oficio)) ? CON_CARNE : MEZCLAS[clave] ?? "",
   };
 }

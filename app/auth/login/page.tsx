@@ -173,7 +173,7 @@ function LoginPageInner() {
         </div>
 
         <div className="relative z-10 hidden lg:flex items-center justify-between mt-8">
-          <p className="text-xs" style={{ color: "#8b98ad" }}>{`© 2026 BuscayCurra · Sin permanencia · ${NUM_PAISES} países`}</p>
+          <p className="text-xs" style={{ color: "#8b98ad" }}>{`© ${new Date().getFullYear()} BuscayCurra · Sin permanencia · ${NUM_PAISES} países`}</p>
           <Link href="/empresas" className="text-xs hover:underline" style={{ color: "#6b7280" }}>
             ¿Eres empresa o recruiter? →
           </Link>

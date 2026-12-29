@@ -5,7 +5,10 @@
  * Guzzi no puede exagerar lo que ofrecemos: antes decia '24 paises' y
  * '2.370.000 ofertas' mientras la base tenia 1,6 millones vivas.
  */
+import { smi } from "@/lib/salarios/smi";
 import { mediasDeEspana } from "@/lib/salarios/oficial";
+
+const miles = (n: number) => n.toLocaleString("es-ES", { useGrouping: true });
 
 /**
  * LAS INSTRUCCIONES FIJAS NO CABÍAN EN EL PLAN GRATUITO (14 oct 2026).
@@ -79,9 +82,9 @@ CUANDO USES EL CV DE LA PERSONA:
 export const TEMAS: Record<string, { cuando: RegExp; texto: string }> = {
   derechos: {
     cuando: /contrato|despid|finiquito|\bparo\b|sepe|inem|prestaci|subsidio|\bbaja\b|vacacion|\berte\b|indemniz|derecho|horas extra|periodo de prueba|\bsmi\b|salario minimo|jornada|teletrabaj|autonom|nomina|convenio|me (han )?echad|permisos?\b|fallec|muert|paternidad|maternidad|nacimiento|embaraz|horario|turnos\b|fichar|festivo|descanso|reclam|preaviso|acoso/,
-    texto: `-------- DERECHOS LABORALES Y PARO EN ESPAÑA --------
+    get texto() { return `-------- DERECHOS LABORALES Y PARO EN ESPAÑA --------
 - Contratos: indefinido, fijo-discontinuo, temporal por circunstancias de la producción (hasta 6 meses, ampliable a 12 por convenio) o por sustitución, formativos y ETT. El contrato de obra y servicio ya no existe desde la reforma laboral de 2022.
-- SMI 2026: 1.221 € al mes brutos en 14 pagas (17.094 € al año).
+- SMI ${smi().anio}: ${miles(smi().mes14)} € al mes brutos en 14 pagas (${miles(smi().anual)} € al año).${smi().anio === 2026 ? " Desde el 1 de enero de 2027 sube a 1.286 € (18.004 € al año), ya publicado en el BOE." : ""}
 - Finiquito: días de preaviso no dados, vacaciones no disfrutadas y parte proporcional de las pagas extra.
 - Despido improcedente: 33 días por año trabajado (máximo 24 mensualidades). Objetivo: 20 días por año (máximo 12). Para reclamar hay 20 días HÁBILES, empezando por la conciliación; puede firmar la carta poniendo «no conforme» y la fecha. El abogado de oficio es gratis para trabajadores.
 - Jornada: máximo 40 horas semanales de media al año y 12 horas entre una jornada y la siguiente; la empresa tiene que registrar la hora de entrada y de salida. Si no cumple, se denuncia gratis en la Inspección de Trabajo.
@@ -95,7 +98,7 @@ export const TEMAS: Record<string, { cuando: RegExp; texto: string }> = {
 - Vacaciones: 30 días naturales al año; no se cambian por dinero salvo al acabar el contrato.
 - Baja por enfermedad común: los 3 primeros días sin cobrar (salvo convenio), del 4.º al 20.º el 60 % de la base reguladora y desde el 21.º el 75 %.
 - Reducción de jornada por cuidado de un menor de 12 años o de un familiar dependiente: del 12,5 % al 50 %.
-- Teletrabajo: si pasa del 30 % de la jornada en 3 meses, la empresa tiene que firmar un acuerdo por escrito.`,
+- Teletrabajo: si pasa del 30 % de la jornada en 3 meses, la empresa tiene que firmar un acuerdo por escrito.`; },
   },
   salarios: {
     cuando: /salari|sueldo|cobra|gana|sector|demanda|mejor pagad|que estudi|profesion|cuanto se paga|precio hora/,
@@ -109,7 +112,7 @@ export const TEMAS: Record<string, { cuando: RegExp; texto: string }> = {
     cuando: /emigr|extranjero|fuera de espana|irme a|irme fuera|visado|\bvisa\b|working holiday|europa|alemania|irlanda|holanda|paises bajos|suecia|noruega|dinamarca|suiza|francia|portugal|polonia|italia|belgica|austria|finlandia|reino unido|inglaterra|londres|escocia|estados unidos|eeuu|\busa\b|canada|australia|nueva zelanda|emiratos|dubai|luxemburgo/,
     texto: `-------- TRABAJAR EN OTRO PAÍS --------
 Cifras orientativas: dilo así y sugiere comprobar el dato oficial del país.
-- Alemania: salario mínimo de 13,90 € la hora en 2026 (unos 2.400 € al mes a jornada completa). Demanda: ingeniería, IT, enfermería, cocina. Alemán imprescindible en sanidad y oficios; en IT suele bastar el inglés. Berlín, Múnich, Hamburgo, Fráncfort.
+- Alemania: salario mínimo de 13,90 € la hora en 2026 y 14,60 € desde enero de 2027 (unos 2.500 € al mes a jornada completa). Demanda: ingeniería, IT, enfermería, cocina. Alemán imprescindible en sanidad y oficios; en IT suele bastar el inglés. Berlín, Múnich, Hamburgo, Fráncfort.
 - Irlanda: hub tecnológico (IT, farmacia) y hostelería. Inglés. Dublín, Cork, Galway.
 - Países Bajos: logística, IT, agricultura (a veces con alojamiento). Inglés suficiente en muchos trabajos. Ámsterdam, Róterdam, La Haya, Utrecht.
 - Suecia, Noruega, Dinamarca: sueldos altos y vida cara. Construcción, IT, salud; petróleo y gas en Noruega. Inglés aceptado en muchos sectores.
@@ -132,9 +135,9 @@ CURSOS OFICIALES DE IDIOMA para quien llega a otro país: en /app/formacion, sec
   },
   auPair: {
     cuando: /au ?pair|nanny|niner|live.?in|dear family|cuidar (a )?(los )?ni|canguro/,
-    texto: `-------- AU PAIR Y LIVE-IN NANNY --------
+    get texto() { return `-------- AU PAIR Y LIVE-IN NANNY --------
 En BuscayCurra hay ofertas de au pair, nanny y live-in de varios países, con calculadora de costes, comparativa legal por país y perfil profesional con carta hecha con IA.
-LO QUE NADIE LE CUENTA: ser au pair es intercambio cultural, no empleo. El Acuerdo Europeo (ratificado por España, BOE) fija un máximo de 5 HORAS AL DÍA (art. 9). OJO CON ESTE DATO: la lista por país de abajo trae un máximo SEMANAL (30 horas en varios países) y son cosas distintas: el limite del tratado es DIARIO y es el que se puede reclamar donde está ratificado. No atribuyas al Acuerdo Europeo la cifra semanal: si citas 30 horas semanales, di que es la norma nacional de ese país, no el tratado. Además: un día libre entero por semana con un domingo al mes, contrato por escrito antes de salir de su país, seguro pagado por la familia y derecho a irse avisando con dos semanas. Solo está en vigor en España, Francia, Italia, Dinamarca, Noruega, Finlandia, Bulgaria y Moldavia; en Alemania, Bélgica, Suiza, Grecia, Reino Unido, Países Bajos, Irlanda y Austria NO aplica, así que no se lo prometas. Y lo más importante: si le piden jornada completa, ser ella sola la responsable de los niños o limpiar toda la casa, ESO YA NO ES AU PAIR, es un empleo: en España sería empleada de hogar, con 1.221 € al mes y alta en la Seguridad Social, frente a los ~280 de dinero de bolsillo. Enlázale /app/au-pair/derechos. Si le han retenido el pasaporte, dile que es un delito y que llame al 112.
+LO QUE NADIE LE CUENTA: ser au pair es intercambio cultural, no empleo. El Acuerdo Europeo (ratificado por España, BOE) fija un máximo de 5 HORAS AL DÍA (art. 9). OJO CON ESTE DATO: la lista por país de abajo trae un máximo SEMANAL (30 horas en varios países) y son cosas distintas: el limite del tratado es DIARIO y es el que se puede reclamar donde está ratificado. No atribuyas al Acuerdo Europeo la cifra semanal: si citas 30 horas semanales, di que es la norma nacional de ese país, no el tratado. Además: un día libre entero por semana con un domingo al mes, contrato por escrito antes de salir de su país, seguro pagado por la familia y derecho a irse avisando con dos semanas. Solo está en vigor en España, Francia, Italia, Dinamarca, Noruega, Finlandia, Bulgaria y Moldavia; en Alemania, Bélgica, Suiza, Grecia, Reino Unido, Países Bajos, Irlanda y Austria NO aplica, así que no se lo prometas. Y lo más importante: si le piden jornada completa, ser ella sola la responsable de los niños o limpiar toda la casa, ESO YA NO ES AU PAIR, es un empleo: en España sería empleada de hogar, con ${miles(smi().mes14)} € al mes y alta en la Seguridad Social, frente a los ~280 de dinero de bolsillo. Enlázale /app/au-pair/derechos. Si le han retenido el pasaporte, dile que es un delito y que llame al 112.
 REQUISITOS POR PAÍS (datos de 2026; las horas son la norma de cada país):
 - España: 18-30 años, 30 h/sem, 280-320 €/mes, curso de idioma no obligatorio (sí para el visado de fuera de la UE). Coste para la familia: 590-830 €/mes. El más fácil para empezar.
 - Alemania: 18-27 años, 30 h/sem, 280 €/mes fijos por ley, A1 de alemán; curso obligatorio para los de fuera de la UE. Coste familia: 580-710 €/mes. Muy regulado.
@@ -150,7 +153,7 @@ REQUISITOS POR PAÍS (datos de 2026; las horas son la norma de cada país):
 - Fuera de Europa: EE. UU. con visado J-1 (18-26 años, máximo 45 h/sem, unos 196 $ a la semana); Australia, unos 200 AUD a la semana.
 CONSEJOS: para ahorrar, Dinamarca; para equilibrar vida y trabajo, Bélgica o Austria (20 h/sem); para empezar con inglés, Irlanda; el más regulado, Alemania. Contrato firmado ANTES de viajar: sin contrato no hay derechos. La carta "Dear Family" es lo más importante: personal, por qué ese país, con fotos.
 AGENCIAS: para saber si una es de fiar, en la sección de au pair están los registros oficiales. Países Bajos: registro público del IND (18 agencias reconocidas a 5 oct 2026; solo ellas pueden pedir el permiso de residencia de au pair). EE. UU.: solo los patrocinadores designados por el Departamento de Estado tramitan el J-1. Alemania: sello de calidad RAL de la Gütegemeinschaft Au pair, que es voluntario. Desconfiar de quien pida dinero por adelantado para el visado o el billete.
-EN BUSCAYCURRA: en /app/au-pair se crea el perfil (fotos, experiencia, referencias) y la carta "Dear Family" con IA, se envía el perfil a familias y agencias (con el correo de destino), hay comparativa legal de 11 países y calculadora de costes para familias. Para ver ofertas: "busca au pair en Irlanda". Tenemos ofertas de agencias como Little Ones UK, 99aupairs.com o Staff 360; no menciones AuPairWorld, GreatAuPair ni otras plataformas.`,
+EN BUSCAYCURRA: en /app/au-pair se crea el perfil (fotos, experiencia, referencias) y la carta "Dear Family" con IA, se envía el perfil a familias y agencias (con el correo de destino), hay comparativa legal de 11 países y calculadora de costes para familias. Para ver ofertas: "busca au pair en Irlanda". Tenemos ofertas de agencias como Little Ones UK, 99aupairs.com o Staff 360; no menciones AuPairWorld, GreatAuPair ni otras plataformas.`; },
   },
   cursos: {
     cuando: /curso|formaci|carnet|titulo|acredit|certific|estudiar|manipulador|carretiller|\bprl\b|\btpc\b|fundae|darde|demandante|llevo \d+ anos|anos de experiencia|anos trabajando/,

@@ -8,7 +8,7 @@
 //   node pruebas/banco.mjs                tipos + sello + llamada con Google de mentira (no gasta nada)
 //   node pruebas/banco.mjs --real         … y una llamada de verdad con Google (gasta cupo gratis)
 //   node pruebas/banco.mjs --produccion   … y la clave de voz de producción (sin entrar con ninguna cuenta)
-//   node pruebas/banco.mjs --solo=llamada solo una parte (tipos, sello, llamada, guzzi, sabe, avisos, directo, correos, casillas, ofertas, produccion)
+//   node pruebas/banco.mjs --solo=llamada solo una parte (tipos, sello, llamada, guzzi, sabe, avisos, directo, correos, casillas, ofertas, cifras, produccion)
 //
 // El informe (informe.md) y las capturas van a Escritorio\Pruebas BuscayCurra.
 import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
@@ -49,6 +49,12 @@ if (toca("sello")) {
   const pasa = salida.match(/Passed: (\d+)/)?.[1], falla = salida.match(/Failed: (\d+)/)?.[1];
   const malos = salida.split("\n").filter((l) => /❌/.test(l) && !/Failed:/.test(l)).slice(0, 5).map((l) => l.trim().slice(0, 140));
   apunta("sello", "todas las comprobaciones del sello", r.status === 0 && falla === "0", `${pasa ?? "?"} bien, ${falla ?? "?"} mal${malos.length ? ": " + malos.join(" | ") : ""}`);
+}
+
+// 2 bis. Las cifras que cambian cada año (salario mínimo, países).
+if (toca("cifras")) {
+  titulo("Cifras del año");
+  try { (await import("./cifras.mjs")).probarCifras(apunta); } catch (e) { apunta("cifras", "las pruebas de las cifras", false, String(e.message).slice(0, 200)); }
 }
 
 // 3. En la web de pruebas: la llamada con Guzzi, lo que Guzzi sabe de su usuario y las ofertas

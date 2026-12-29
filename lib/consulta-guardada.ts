@@ -20,12 +20,17 @@
 import { getPool } from "@/lib/db";
 import { get as cacheGet, set as cacheSet, incrementar, del as cacheDel } from "@/lib/cache/redis-client";
 
-/** Una consulta con más margen que los 15 s del pool (por defecto, 60 s). */
-export async function consultaConMargen<R extends Record<string, unknown>>(sql: string, params: unknown[] = [], ms = 60000): Promise<R[]> {
+/**
+ * Una consulta con más margen que los 15 s del pool (por defecto, 60 s).
+ * `memoriaMB`: para las que cruzan índices con cientos de miles de filas. Con
+ * los 4 MB de serie el cruce no cabe y Postgres relee páginas enteras.
+ */
+export async function consultaConMargen<R extends Record<string, unknown>>(sql: string, params: unknown[] = [], ms = 60000, memoriaMB?: number): Promise<R[]> {
   const cliente = await getPool().connect();
   try {
     await cliente.query("BEGIN");
     await cliente.query(`SET LOCAL statement_timeout = ${Math.max(1000, Math.floor(ms))}`);
+    if (memoriaMB) await cliente.query(`SET LOCAL work_mem = '${Math.floor(memoriaMB)}MB'`);
     const r = await cliente.query<R>(sql, params);
     await cliente.query("COMMIT");
     return r.rows;
@@ -44,13 +49,15 @@ export async function consultaConMargen<R extends Record<string, unknown>>(sql: 
  * devuelve null al momento y se calcula por detrás, y solo con candado (sin
  * Redis no se lanza, o cada visita lanzaría la suya). `candadoS` debe pasar
  * del tiempo que puede tardar `calcular`.
+ * `siFalla`: lo que se guarda UNA HORA cuando calcular falla y no había nada
+ * guardado, para que cada visita no repita el mismo gasto. Nunca pisa un dato bueno.
  * Devuelve null si no hay nada guardado y no se ha podido (o no se espera a) calcular.
  */
 export async function consultaGuardada<T>(
   clave: string,
   calcular: () => Promise<T>,
-  { frescoMs = 3 * 3600 * 1000, ttlS = 48 * 3600, esperar = true, candadoS = 300 }:
-    { frescoMs?: number; ttlS?: number; esperar?: boolean; candadoS?: number } = {}
+  { frescoMs = 3 * 3600 * 1000, ttlS = 48 * 3600, esperar = true, candadoS = 300, siFalla }:
+    { frescoMs?: number; ttlS?: number; esperar?: boolean; candadoS?: number; siFalla?: T } = {}
 ): Promise<T | null> {
   // Al compilar (next build) no hay base ni Redis, y cada llamada a Redis tarda
   // ~16 s en rendirse: tres seguidas pasaban de los 60 s que Next da a cada
@@ -58,6 +65,7 @@ export async function consultaGuardada<T>(
   // rehace con datos de verdad en cuanto la pide alguien.
   if (process.env.NEXT_PHASE === "phase-production-build") return null;
   const candado = `${clave}:calculando`;
+  let guardado: string | null = null;
   const refrescar = async (): Promise<T | null> => {
     // Uno a la vez: si ya lo está calculando otro, no se repite. Sin Redis
     // (devuelve 0) no hay candado posible y se calcula igual.
@@ -69,13 +77,15 @@ export async function consultaGuardada<T>(
       return valor;
     } catch (e) {
       console.error(`[consulta-guardada] ${clave}:`, (e as Error).message);
-      return null;
+      if (siFalla === undefined || guardado) return null;
+      await cacheSet(clave, JSON.stringify({ t: Date.now(), valor: siFalla }), 3600);
+      return siFalla;
     } finally {
       // Solo se quita si se puso: sin Redis sería otra espera para nada.
       if (turno === 1) await cacheDel(candado).catch(() => false);
     }
   };
-  const guardado = await cacheGet(clave).catch(() => null);
+  guardado = await cacheGet(clave).catch(() => null);
   if (guardado) {
     try {
       const { t, valor } = JSON.parse(guardado) as { t: number; valor: T };

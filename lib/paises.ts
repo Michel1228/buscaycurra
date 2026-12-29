@@ -3,6 +3,8 @@
  * Monedas, idiomas, formatos, y URLs SEO por país
  */
 
+import { smi } from "@/lib/salarios/smi";
+
 export interface PaisConfig {
   codigo: string;        // ISO 3166-1 alpha-2 (ES, DE, FR...)
   nombre: string;        // Nombre en español
@@ -32,7 +34,7 @@ export const PAISES: Record<string, PaisConfig> = {
     posicionSimbolo: "despues",
     idioma: "es",
     bandera: "🇪🇸",
-    salarioMinimo: 1184,
+    get salarioMinimo() { return smi().mes14; }, // en 14 pagas; el del año en curso
     salarioMedio: 2100,
     tasaCambioEUR: 1,
     formatoMiles: ".",
@@ -50,7 +52,7 @@ export const PAISES: Record<string, PaisConfig> = {
     posicionSimbolo: "despues",
     idioma: "de",
     bandera: "🇩🇪",
-    salarioMinimo: 2222,
+    salarioMinimo: 2343,
     salarioMedio: 4200,
     tasaCambioEUR: 1,
     formatoMiles: ".",
@@ -68,7 +70,7 @@ export const PAISES: Record<string, PaisConfig> = {
     posicionSimbolo: "despues",
     idioma: "fr",
     bandera: "🇫🇷",
-    salarioMinimo: 1802,
+    salarioMinimo: 1867,
     salarioMedio: 3500,
     tasaCambioEUR: 1,
     formatoMiles: " ",
@@ -86,7 +88,7 @@ export const PAISES: Record<string, PaisConfig> = {
     posicionSimbolo: "despues",
     idioma: "it",
     bandera: "🇮🇹",
-    salarioMinimo: 1200,
+    salarioMinimo: 1300,
     salarioMedio: 2500,
     tasaCambioEUR: 1,
     formatoMiles: ".",
@@ -104,7 +106,7 @@ export const PAISES: Record<string, PaisConfig> = {
     posicionSimbolo: "despues",
     idioma: "pt",
     bandera: "🇵🇹",
-    salarioMinimo: 1020,
+    salarioMinimo: 1073,
     salarioMedio: 1600,
     tasaCambioEUR: 1,
     formatoMiles: ".",
@@ -122,7 +124,7 @@ export const PAISES: Record<string, PaisConfig> = {
     posicionSimbolo: "despues",
     idioma: "nl",
     bandera: "🇳🇱",
-    salarioMinimo: 2191,
+    salarioMinimo: 2338,
     salarioMedio: 3800,
     tasaCambioEUR: 1,
     formatoMiles: ".",
@@ -140,7 +142,7 @@ export const PAISES: Record<string, PaisConfig> = {
     posicionSimbolo: "despues",
     idioma: "pl",
     bandera: "🇵🇱",
-    salarioMinimo: 4666,
+    salarioMinimo: 4806,
     salarioMedio: 8000,
     tasaCambioEUR: 4.32,
     formatoMiles: " ",
@@ -158,7 +160,7 @@ export const PAISES: Record<string, PaisConfig> = {
     posicionSimbolo: "despues",
     idioma: "sv",
     bandera: "🇸🇪",
-    salarioMinimo: 22000,
+    salarioMinimo: 25000,
     salarioMedio: 38000,
     tasaCambioEUR: 11.32,
     formatoMiles: " ",
@@ -176,7 +178,7 @@ export const PAISES: Record<string, PaisConfig> = {
     posicionSimbolo: "despues",
     idioma: "da",
     bandera: "🇩🇰",
-    salarioMinimo: 24000,
+    salarioMinimo: 28000,
     salarioMedio: 42000,
     tasaCambioEUR: 7.46,
     formatoMiles: ".",
@@ -194,7 +196,7 @@ export const PAISES: Record<string, PaisConfig> = {
     posicionSimbolo: "despues",
     idioma: "no",
     bandera: "🇳🇴",
-    salarioMinimo: 28000,
+    salarioMinimo: 30000,
     salarioMedio: 48000,
     tasaCambioEUR: 11.80,
     formatoMiles: " ",
@@ -212,7 +214,7 @@ export const PAISES: Record<string, PaisConfig> = {
     posicionSimbolo: "despues",
     idioma: "fi",
     bandera: "🇫🇮",
-    salarioMinimo: 1800,
+    salarioMinimo: 2100,
     salarioMedio: 3500,
     tasaCambioEUR: 1,
     formatoMiles: " ",
@@ -230,7 +232,7 @@ export const PAISES: Record<string, PaisConfig> = {
     posicionSimbolo: "antes",
     idioma: "en",
     bandera: "🇮🇪",
-    salarioMinimo: 2340,
+    salarioMinimo: 2391,
     salarioMedio: 4000,
     tasaCambioEUR: 1,
     formatoMiles: ",",
@@ -292,7 +294,7 @@ export const PAISES: Record<string, PaisConfig> = {
     posicionSimbolo: "despues",
     idioma: "nl",
     bandera: "🇧🇪",
-    salarioMinimo: 2097,
+    salarioMinimo: 2234,
     salarioMedio: 3700,
     tasaCambioEUR: 1,
     formatoMiles: ".",
@@ -310,7 +312,7 @@ export const PAISES: Record<string, PaisConfig> = {
     posicionSimbolo: "despues",
     idioma: "de",
     bandera: "🇦🇹",
-    salarioMinimo: 2000,
+    salarioMinimo: 2100,
     salarioMedio: 3600,
     tasaCambioEUR: 1,
     formatoMiles: ".",
@@ -328,7 +330,7 @@ export const PAISES: Record<string, PaisConfig> = {
     posicionSimbolo: "antes",
     idioma: "de",
     bandera: "🇨🇭",
-    salarioMinimo: 4000,
+    salarioMinimo: 4200,
     salarioMedio: 6500,
     tasaCambioEUR: 0.96,
     formatoMiles: "'",
@@ -443,7 +445,7 @@ export const PAISES: Record<string, PaisConfig> = {
     posicionSimbolo: "despues",
     idioma: "el",
     bandera: "🇬🇷",
-    salarioMinimo: 950,
+    salarioMinimo: 1073,
     salarioMedio: 1600,
     tasaCambioEUR: 1,
     formatoMiles: ".",
@@ -461,8 +463,8 @@ export const PAISES: Record<string, PaisConfig> = {
     posicionSimbolo: "despues",
     idioma: "cs",
     bandera: "🇨🇿",
-    salarioMinimo: 820,
-    salarioMedio: 1900,
+    salarioMinimo: 22400,
+    salarioMedio: 48100,
     tasaCambioEUR: 25.3,
     formatoMiles: " ",
     formatoDecimal: ",",
@@ -479,8 +481,8 @@ export const PAISES: Record<string, PaisConfig> = {
     posicionSimbolo: "despues",
     idioma: "hu",
     bandera: "🇭🇺",
-    salarioMinimo: 650,
-    salarioMedio: 1300,
+    salarioMinimo: 322800,
+    salarioMedio: 514000,
     tasaCambioEUR: 395,
     formatoMiles: " ",
     formatoDecimal: ",",
@@ -497,8 +499,8 @@ export const PAISES: Record<string, PaisConfig> = {
     posicionSimbolo: "despues",
     idioma: "ro",
     bandera: "🇷🇴",
-    salarioMinimo: 600,
-    salarioMedio: 1100,
+    salarioMinimo: 4325,
+    salarioMedio: 5500,
     tasaCambioEUR: 4.98,
     formatoMiles: ".",
     formatoDecimal: ",",
@@ -1293,6 +1295,9 @@ export function formatearSalario(cantidad: number, codigoPais: string): string {
     ? `${simboloMoneda}${numero}`
     : `${numero} ${simboloMoneda}`;
 }
+
+/** Países sin salario mínimo por ley: la cifra es el sueldo de entrada habitual, el de convenio (29 dic 2026) */
+export const SIN_MINIMO_LEGAL = new Set(["SE", "DK", "NO", "FI", "IT", "AT", "CH", "SG"]);
 
 /** Convierte salario de EUR a moneda local */
 export function convertirSalario(eurAmount: number, codigoPais: string): number {

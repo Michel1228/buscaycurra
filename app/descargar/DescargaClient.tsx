@@ -315,7 +315,7 @@ export default function DescargaClient() {
           <span style={{ fontSize: "14px", fontWeight: 800 }}><span style={{ color: "#f8fafc" }}>Buscay</span><span className="texto-neon">Curra</span></span>
         </div>
         <p style={{ fontSize: "12px", color: "#8b98ad", margin: 0 }}>
-          © 2026 BuscayCurra · <Link href="/precios" style={{ color: "#8b98ad", textDecoration: "none" }}>Precios</Link> · <Link href="/auth/login" style={{ color: "#8b98ad", textDecoration: "none" }}>Acceder</Link>
+          © {new Date().getFullYear()} BuscayCurra · <Link href="/precios" style={{ color: "#8b98ad", textDecoration: "none" }}>Precios</Link> · <Link href="/auth/login" style={{ color: "#8b98ad", textDecoration: "none" }}>Acceder</Link>
         </p>
       </footer>
 

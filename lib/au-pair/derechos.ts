@@ -35,6 +35,10 @@
  *   · Real Decreto 1620/2011 y Ley 12/2022, empleados de hogar
  */
 
+import { smi } from "@/lib/salarios/smi";
+
+const euros = (n: number) => n.toLocaleString("es-ES", { useGrouping: true });
+
 export interface FuenteDerecho {
   titulo: string;
   url: string;
@@ -156,23 +160,23 @@ export const SENALES_DE_ALARMA: string[] = [
 
 /**
  * Lo que le corresponde si aquello es un trabajo y no un intercambio.
- * Cifras de España, año 2026, del BOE.
+ * Cifras de España, del BOE. El salario mínimo, el del año en curso (lib/salarios/smi.ts).
  */
 export const SI_ES_TRABAJO = {
   regimen: "Empleada de hogar (relación laboral especial)",
-  smiMensual: 1221,
-  smiAnual: 17094,
-  smiDiario: 40.7,
-  precioHoraExternas: 9.55,
+  get smiMensual() { return smi().mes14; },
+  get smiAnual() { return smi().anual; },
+  get smiDiario() { return smi().dia; },
+  get precioHoraExternas() { return smi().horaHogar; },
   /** Dinero de bolsillo típico de au pair en Europa, para comparar. */
   bolsilloAuPairTipico: 280,
-  puntos: [
+  get puntos() { return [
     "Alta obligatoria en la Seguridad Social desde la primera hora, sin importar cuántas hagas.",
-    "Salario mínimo: 1.221 € al mes en catorce pagas, o 17.094 € al año.",
+    `Salario mínimo: ${euros(smi().mes14)} € al mes en catorce pagas, o ${euros(smi().anual)} € al año.`,
     "El alojamiento y la comida cuentan como salario en especie, pero no pueden pasar del 30 % ni bajarte el mínimo que cobras en dinero.",
     "Desde 2023 cotizas por desempleo y tienes derecho al paro (Ley 12/2022).",
     "Tienes derecho a indemnización si te despiden, y protección del FOGASA.",
-  ],
+  ]; },
   normas: [
     "Real Decreto 1620/2011, relación laboral especial del servicio del hogar familiar",
     "Ley 12/2022, que igualó derechos con el régimen general",

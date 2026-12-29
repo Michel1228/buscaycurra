@@ -890,7 +890,7 @@ const BASE_INFO: Record<string, PrimerosPasosInfo> = {
         { nombre: "ZUS (Seguridad Social)", descripcion: "Zakład Ubezpieczeń Społecznych — el sistema de Seguridad Social polaco. Tu empleador te registra automáticamente.", tiempoObtener: "Automático", obligatorio: true, enlaceOficial: "https://www.zus.pl/en" },
         { nombre: "Cuenta bancaria", descripcion: "PKO BP, Santander Polska, mBank o ING Polonia. Con pasaporte + PESEL. Para empezar: N26 o Revolut.", tiempoObtener: "1-5 días", obligatorio: true },
       ],
-      consejo: "Polonia es ideal para ahorrar dinero viviendo bien. El salario mínimo en 2025 es de 4.666 PLN/mes (~1.080€). Muchos trabajos en el sector IT y logística pagan bien en moneda local que vale mucho en España.",
+      consejo: "Polonia es ideal para ahorrar dinero viviendo bien. El salario mínimo en 2026 es de 4.806 PLN/mes (~1.130€). Muchos trabajos en el sector IT y logística pagan bien en moneda local que vale mucho en España.",
     },
   },
 

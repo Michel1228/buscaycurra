@@ -16,7 +16,7 @@ import { detectarPais } from "@/lib/guzzi/paises-detect";
 import { DIAS_PRUEBA, LIMITS, RESUMEN_PLAN_EMPRESA } from "@/lib/plan-limits";
 import { netoEspana } from "@/lib/salarios/neto";
 import { oficioEnTexto, comunidadEnTexto, sueldoOficial } from "@/lib/salarios/oficial";
-import { SMI_ANIO, SMI_ANUAL, SMI_MES_14 } from "@/lib/salarios/smi";
+import { smi } from "@/lib/salarios/smi";
 
 const llano = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const eur = (n: number) => `${Math.round(n).toLocaleString("es-ES", { useGrouping: true })} €`;
@@ -90,7 +90,7 @@ function textoSueldo(mensaje: string, ctx: Contexto): string {
   const n = netoEspana(s.anual);
   return `SUELDO MEDIO de ${s.grupo}${s.comunidad ? ` en ${s.comunidad}` : " en España"}: unos ${eur(s.anual)} brutos al año a jornada completa, que son ${eur(aDiez(s.anual / 12))} brutos al mes en 12 pagas (${eur(aDiez(s.anual / 14))} en 14) y unos ${eur(aDiez(n.neto / 12))} netos al mes en 12.${s.comunidad ? ` En toda España, ${eur(s.anualEspana)} al año.` : ""}${s.enElMinimo ? " En este oficio se cobra alrededor del salario mínimo." : ""}${s.matiz ? ` ${s.matiz}` : ""}
 De dónde sale: Encuesta de Estructura Salarial del INE (${s.anio}, lo último publicado), llevada por BuscayCurra al oficio y a la comunidad. Es una media: quien empieza cobra menos, y con antigüedad, noches o festivos, más. A media jornada, la mitad.
-Suelo legal: el salario mínimo de ${SMI_ANIO}, ${eur(SMI_MES_14)} al mes en 14 pagas (${eur(SMI_ANUAL)} al año).
+Suelo legal: el salario mínimo de ${smi().anio}, ${eur(smi().mes14)} al mes en 14 pagas (${eur(smi().anual)} al año).
 Lo exacto para su empresa está en la tabla salarial de su convenio (cambia por provincia): se busca en https://expinterweb.mites.gob.es/regcon/pub/consultaPublicaEstatal
 Dile la cifra lo primero, con naturalidad y como media.`;
 }

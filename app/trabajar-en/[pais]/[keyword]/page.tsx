@@ -5,7 +5,7 @@
  */
 import { Metadata } from "next";
 import { consultaConMargen, consultaGuardada } from "@/lib/consulta-guardada";
-import { PAISES, LISTA_PAISES, SLUG_A_CODIGO, formatearSalario } from "@/lib/paises";
+import { PAISES, LISTA_PAISES, SLUG_A_CODIGO, formatearSalario, SIN_MINIMO_LEGAL } from "@/lib/paises";
 import Link from "next/link";
 import FondoOleaje from "@/components/FondoOleaje";
 
@@ -114,10 +114,18 @@ export default async function TrabajarEnKeywordPage({ params }: Props) {
   // 40 s (96 cortes en un día). Filtrando antes (MATERIALIZED) cruza los dos
   // índices: 6 s. Y se guarda en Redis, que dura más que cada despliegue: la
   // caché de la página se pierde al desplegar y se rehacían todas a la vez.
+  //
+  // PRIMERO LOS ÚLTIMOS TRES DÍAS (29 dic 2026). Unas 30 páginas al día seguían
+  // pasando de los 20 s («sales» en Estados Unidos, «engineer» en Italia…): se
+  // cortaban, no se guardaba nada y la visita siguiente repetía los 20 s. Las
+  // palabras corrientes tienen 20 ofertas de esta misma semana: se miran esas
+  // (0,2-3,4 s medido) y solo si no llegan se recorre todo. Si todo falla, la
+  // página sale sin ofertas durante una hora, sin repetir el gasto en cada
+  // visita ni pisar la lista buena que hubiera guardada.
   type Oferta = { id: string; title: string; company: string; city: string; salary: string; sourceUrl: string; sourceName: string; createdAt: Date | string };
   let ofertas: Oferta[] = [];
   try {
-    ofertas = (await consultaGuardada(`trabajar-en:v1:${codigo}:${keywordFmt.toLowerCase()}`, () =>
+    const buscar = (soloRecientes: boolean, ms: number) =>
       consultaConMargen<Oferta>(
         `WITH casan AS MATERIALIZED (
            SELECT "id", "title", "company", "city", "salary", "sourceUrl", "sourceName", "createdAt"
@@ -125,11 +133,18 @@ export default async function TrabajarEnKeywordPage({ params }: Props) {
             WHERE "isActive" = true
               AND LOWER(country) = $1
               AND "title" ILIKE $2
+              ${soloRecientes ? `AND "createdAt" > NOW() - INTERVAL '3 days'` : ""}
          )
          SELECT * FROM casan ORDER BY "createdAt" DESC LIMIT 20`,
         [codigo.toLowerCase(), `%${keywordFmt}%`],
-        20000
-      ), { frescoMs: 6 * 3600 * 1000, ttlS: 48 * 3600 })) ?? [];
+        ms,
+        64
+      );
+    ofertas = (await consultaGuardada(`trabajar-en:v1:${codigo}:${keywordFmt.toLowerCase()}`, async () => {
+      const recientes = await buscar(true, 8000).catch(() => [] as Oferta[]);
+      if (recientes.length >= 20) return recientes;
+      return buscar(false, 15000).catch((e) => { if (recientes.length) return recientes; throw e; });
+    }, { frescoMs: 6 * 3600 * 1000, ttlS: 48 * 3600, siFalla: [] })) ?? [];
   } catch (e) {
     console.error(`[trabajar-en] ${codigo}/${keywordFmt}:`, (e as Error).message);
   }
@@ -211,7 +226,7 @@ export default async function TrabajarEnKeywordPage({ params }: Props) {
       <section className="py-10 px-4 sm:px-6 max-w-5xl mx-auto">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[
-            { label: "Salario mínimo", value: formatearSalario(pais.salarioMinimo, codigo) },
+            { label: SIN_MINIMO_LEGAL.has(codigo) ? "Sueldo de entrada" : "Salario mínimo", value: formatearSalario(pais.salarioMinimo, codigo) },
             { label: "Salario medio", value: formatearSalario(pais.salarioMedio, codigo) },
             { label: "Moneda", value: `${pais.simboloMoneda} ${pais.moneda}` },
             { label: "Ciudades", value: String(pais.ciudades.length) },
