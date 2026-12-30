@@ -10,6 +10,7 @@ import VoiceRecorder from "@/components/VoiceInterview/VoiceRecorder";
 import InterviewFeedback from "@/components/VoiceInterview/InterviewFeedback";
 import InvitacionesEmpresa from "@/components/VoiceInterview/InvitacionesEmpresa";
 import { Mic, PartyPopper, Volume2, VolumeX, Square } from "lucide-react";
+import BotonTutorial from "@/components/tutoriales/BotonTutorial";
 import {
   PREGUNTAS, SECTORES_ENTREVISTA, FRASES, esSector,
   type SectorEntrevista, type IdFrase,
@@ -256,6 +257,7 @@ export default function EntrevistasPage() {
           <p className="text-xs mt-1" style={{ color: "#94a3b8" }}>
             Ensaya con calma: aquí no hay respuestas perfectas.
           </p>
+          <div className="mt-3"><BotonTutorial id="ensaya-tu-entrevista" texto="Míralo en vídeo · 33 s" /></div>
         </div>
 
         {/* Las entrevistas que le han mandado las empresas: arriba, antes del simulador */}

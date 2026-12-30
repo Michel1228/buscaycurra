@@ -18,6 +18,7 @@ import Link from "next/link";
  */
 
 import { Trash2, Save, Check, Palette, User, GraduationCap, PenLine, Globe, FileText, Paperclip, Sparkles, Eye, Lock } from "lucide-react";
+import BotonTutorial from "@/components/tutoriales/BotonTutorial";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { descargarCVComoPDF } from "@/lib/cv-generator/descargar-pdf";
 import { getSupabaseBrowser } from "@/lib/supabase-browser";
@@ -882,6 +883,7 @@ export default function CurriculumPage() {
                 <Check size={12} strokeWidth={2.5} /> Guardado
               </span>
             </p>
+            <div className="mt-2"><BotonTutorial id="cv-en-un-minuto" texto="Míralo en vídeo · 33 s" /></div>
           </div>
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             {/* ── Selector de CVs ── */}

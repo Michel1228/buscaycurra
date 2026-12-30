@@ -23,6 +23,7 @@ El informe se guarda en `Escritorio\Pruebas BuscayCurra\informe.md`, junto con l
 | llamada real | Con `--real`: la misma llamada con Google de verdad y una voz sintética en español. |
 | guzzi | Que Guzzi conoce a su usuario (con un CV inventado de Tudela y tres ofertas inventadas): «búscame trabajo en Tudela» busca por su CV, sabe a qué se ha dedicado y no dice «no tengo acceso», la llamada lleva su CV sin teléfono, correo ni apellidos, y al abrir el chat enseña las ofertas nuevas de sus alertas sin repetirlas. La IA del chat es la gratuita de Groq. |
 | avisos | Los avisos de Guzzi en el móvil: que Firebase de verdad acepta la clave del servidor (con tokens inventados, no llega a nadie), que una clave rota no borra a nadie, que el token del teléfono se guarda y cambia de dueño si cambia la cuenta, que en la app 1.0.10 (puente nativo de mentira) Guzzi pregunta en su chat y al decir que sí queda registrado, que tocar el aviso abre lo que dice, que la 1.0.9 ni lo intenta, y el envío de alertas entero hasta el chat de Guzzi. |
+| tutoriales | Que los vídeos de ayuda se encuentran (portada, menús, «Mi CV» y «Entrevistas») y suenan de verdad, en ordenador y en móvil. |
 | ofertas | Que Lanbide se sincroniza entera y que, si la base corta el guardado de una oferta (lo que pasó con Feina Activa el 19 dic), se reintenta y no se queda ninguna atrás. |
 | produccion | Con `--produccion`: que la clave de voz del servidor tenga cupo hoy. No entra con ninguna cuenta. |
 

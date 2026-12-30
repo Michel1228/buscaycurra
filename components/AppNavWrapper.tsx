@@ -204,6 +204,8 @@ function NavIcon({ name, size = 22, activo = false, enCirculo = false }: { name:
       return <svg {...base}><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>;
     case "ayuda":
       return <svg {...base}><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>;
+    case "tutoriales":
+      return <svg {...base}><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>;
     case "plan":
       return <svg {...base}><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>;
     case "descargar":
@@ -241,8 +243,9 @@ export default function AppNavWrapper() {
   const conBarraAbajo = enApp && !SIN_BARRA_ABAJO.some((r) => pathname === r || pathname.startsWith(r + "/"));
 
   // FIX: Forzar scroll al top al montar — evita que la nav quede oculta en móviles
+  // Salvo si se viene a un sitio concreto (/#videos): si no, deshacía el salto.
   useEffect(() => {
-    window.scrollTo(0, 0);
+    if (!window.location.hash) window.scrollTo(0, 0);
   }, []);
 
   // Al cambiar de pantalla, el menú se cierra (se puede navegar con la barra
@@ -525,6 +528,10 @@ export default function AppNavWrapper() {
                   )}
                   {g.titulo === "Cuenta" && (
                     <>
+                      {/* En la app de Apple no: el vídeo general enseña los precios (norma 3.1). */}
+                      {!isNativeIOS() && (
+                        <FilaMenu href="/tutoriales" label="Tutoriales" title="Vídeos cortos que enseñan a usar la aplicación" icon="tutoriales" tono={g.tono} activo={false} onClick={() => setMobileOpen(false)} />
+                      )}
                       {/* Acceso a la descarga: en iPhone lleva a la App Store y en
                           Android a instalarla desde el navegador. */}
                       <FilaMenu href="/descargar" label="Descargar app" icon="descargar" tono={g.tono} activo={false} onClick={() => setMobileOpen(false)} />

@@ -3,10 +3,12 @@ import LogoGusano from "@/components/LogoGusano";
 import BuscadorPublico from "@/components/BuscadorPublico";
 import PWAInstallButton from "@/components/PWAInstallButton";
 import PublicHeader from "@/components/PublicHeader";
+import TarjetaTutorial from "@/components/tutoriales/TarjetaTutorial";
+import { TUTORIAL_GENERAL, TUTORIALES_CANDIDATOS } from "@/lib/tutoriales";
 import { ofertasPorPais } from "@/lib/job-search/ofertas-por-pais";
 import { NUM_PAISES } from "@/lib/paises";
 import { LIMITS, LIMITES_EMPRESA, DIAS_PRUEBA } from "@/lib/plan-limits";
-import { BarChart3, DollarSign, Mail, Check, X, FileText, Sparkles, Globe2, Languages, ArrowRight, Clock, Bell } from "lucide-react";
+import { BarChart3, DollarSign, Mail, Check, X, FileText, Sparkles, Globe2, Languages, ArrowRight, Clock, Bell, Play } from "lucide-react";
 import { GuzziBrillo, OndasCabecera, IconoCirculo, type Tono } from "@/components/neon/Neon";
 
 // La landing se CACHEA y se regenera cada 30 min (ISR con stale-while-revalidate).
@@ -372,6 +374,9 @@ const testimonios: { nombre: string; ciudad: string; puesto: string; texto: stri
             <p className="mt-3 text-[12px]" style={{ color: "#8b98ad" }}>
               Sin tarjeta de crédito. En 30 segundos.
             </p>
+            <a href="#videos" className="mt-3 inline-flex items-center gap-2 min-h-[44px] text-sm font-bold hover:underline" style={{ color: "#d9f99d" }}>
+              <Play size={14} fill="currentColor" aria-hidden="true" /> Mira cómo funciona en 48 segundos
+            </a>
             <div className="mt-4">
               <PWAInstallButton />
             </div>
@@ -472,6 +477,30 @@ const testimonios: { nombre: string; ciudad: string; puesto: string; texto: stri
                 </div>
               ))}
             </div>
+          </div>
+        </section>
+
+        {/* ═══════════ TUTORIALES EN VÍDEO ═══════════ */}
+        {/* Estaban solo en /tutoriales, enlazados desde el pie, y no los veía
+            nadie (30 dic 2026, Michel: «no los veo»). */}
+        <section id="videos" className="py-16 px-6 scroll-mt-16" style={{ borderTop: "1px solid rgba(163,230,53,0.1)" }}>
+          <div className="max-w-5xl mx-auto">
+            <h2 className="text-2xl md:text-4xl font-extrabold tracking-tight mb-3" style={{ color: "#f8fafc" }}>
+              Míralo en <span className="texto-neon">vídeo</span>
+            </h2>
+            <p className="text-sm mb-8" style={{ color: "#a7b3c6" }}>
+              Menos de un minuto cada uno, con la voz de Guzzi. Al acabar ya sabes hacerlo.
+            </p>
+            <div className="flex gap-4 overflow-x-auto snap-x snap-mandatory pb-3 -mx-6 px-6 lg:mx-0 lg:px-0 lg:grid lg:grid-cols-4 lg:overflow-visible">
+              {[TUTORIAL_GENERAL, ...TUTORIALES_CANDIDATOS].map((v) => (
+                <div key={v.id} className="snap-center shrink-0 w-[230px] lg:w-auto">
+                  <TarjetaTutorial v={v} />
+                </div>
+              ))}
+            </div>
+            <Link href="/tutoriales" className="mt-6 inline-flex items-center gap-2 min-h-[44px] text-sm font-bold hover:underline" style={{ color: "#bef264" }}>
+              Todos los tutoriales, también para empresas <ArrowRight size={16} aria-hidden="true" />
+            </Link>
           </div>
         </section>
 

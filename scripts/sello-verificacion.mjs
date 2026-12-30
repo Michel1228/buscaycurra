@@ -2119,9 +2119,19 @@ test("la llamada con Guzzi suena seguida: colchón, orden, puerta de eco y chat 
 // TUTORIALES (18 dic 2026). Cada vídeo que anuncia /tutoriales tiene que estar
 // en public/tutoriales con su portada; si no, la página enseña un reproductor vacío.
 test("cada vídeo de /tutoriales existe con su portada", () => {
-  const ids = [...leerFuente("app/tutoriales/page.tsx").matchAll(/id: "([a-z0-9-]+)", dur:/g)].map((m) => m[1]);
+  const ids = [...leerFuente("lib/tutoriales.ts").matchAll(/id: "([a-z0-9-]+)", dur:/g)].map((m) => m[1]);
   const hay = new Set(readdirSync("public/tutoriales"));
   return ids.length >= 5 && ids.every((id) => hay.has(`${id}.mp4`) && hay.has(`${id}.jpg`));
+});
+// Y se tienen que encontrar: del 18 al 30 dic 2026 solo los enlazaba el pie, y Michel
+// entró a buscarlos y no los vio.
+test("los tutoriales se ven en la portada, en los menús y en la pantalla que enseñan", () => {
+  const ids = new Set([...leerFuente("lib/tutoriales.ts").matchAll(/id: "([a-z0-9-]+)", dur:/g)].map((m) => m[1]));
+  const boton = (f) => ids.has((leerFuente(f).match(/<BotonTutorial id="([a-z0-9-]+)"/) ?? [])[1]);
+  return /<TarjetaTutorial v=\{v\}/.test(leerFuente("app/(home)/page.tsx")) && leerFuente("app/(home)/page.tsx").includes('href="#videos"')
+    && (leerFuente("components/PublicHeader.tsx").match(/href="\/tutoriales"/g) ?? []).length === 2
+    && leerFuente("components/AppNavWrapper.tsx").includes('href="/tutoriales"')
+    && boton("app/app/curriculum/Content.tsx") && boton("app/app/entrevistas/page.tsx");
 });
 
 // SEMANA GRATIS (18 dic 2026). Esencial y Pro, solo la primera vez: el cobro mira

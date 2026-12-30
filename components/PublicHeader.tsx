@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Building2, BookOpen, LayoutGrid, LogIn, Megaphone, Sparkles, Smartphone, Tag } from "lucide-react";
+import { Building2, BookOpen, PlayCircle, LayoutGrid, LogIn, Megaphone, Sparkles, Smartphone, Tag } from "lucide-react";
 import LogoGusano from "@/components/LogoGusano";
 import FondoOleaje from "@/components/FondoOleaje";
 import { getSupabaseBrowser } from "@/lib/supabase-browser";
@@ -78,6 +78,13 @@ export default function PublicHeader() {
             style={{ color: "#a7b3c6" }}
           >
             Funciones
+          </Link>
+          <Link
+            href="/tutoriales"
+            className="hidden lg:inline text-sm font-medium transition hover:opacity-80"
+            style={{ color: "#a7b3c6" }}
+          >
+            Tutoriales
           </Link>
           <Link
             href="/guias"
@@ -194,6 +201,14 @@ export default function PublicHeader() {
                 style={{ color: "#94a3b8" }}
               >
                 <LayoutGrid size={14} strokeWidth={1.8} className="inline mr-1.5" />Todo lo que hace
+              </Link>
+              <Link
+                href="/tutoriales"
+                onClick={() => setMenuOpen(false)}
+                className="px-4 py-3 rounded-lg text-sm transition"
+                style={{ color: "#94a3b8" }}
+              >
+                <PlayCircle size={14} strokeWidth={1.8} className="inline mr-1.5" />Tutoriales en vídeo
               </Link>
               <Link
                 href="/guias"
