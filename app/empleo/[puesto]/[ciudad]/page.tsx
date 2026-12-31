@@ -149,7 +149,7 @@ export default async function EmpleoPage({
               Crea tu cuenta gratis: Guzzi te ayuda con el CV y la carta para cada oferta de {ciudadFmt}.
             </p>
           </div>
-          <Link href={`/auth/registro?desde=${encodeURIComponent(`empleo/${puesto}/${ciudad}`)}`}
+          <Link href={`/auth/registro?desde=${encodeURIComponent(`empleo/${puesto}/${ciudad}`)}`} rel="nofollow"
             className="btn-game whitespace-nowrap">
             Crear cuenta gratis →
           </Link>
@@ -179,7 +179,7 @@ export default async function EmpleoPage({
               </div>
             ))}
             <div className="text-center py-4">
-              <Link href={`/auth/registro?desde=${encodeURIComponent(`empleo/${puesto}/${ciudad}`)}`}
+              <Link href={`/auth/registro?desde=${encodeURIComponent(`empleo/${puesto}/${ciudad}`)}`} rel="nofollow"
                 className="btn-game-outline">
                 Crear cuenta y ver todas →
               </Link>
@@ -192,7 +192,7 @@ export default async function EmpleoPage({
             <p className="text-sm mt-1" style={{ color: "#8b98ad" }}>
               Crea tu cuenta gratis y te avisamos cuando salga una de {puestoFmt} en {ciudadFmt}.
             </p>
-            <Link href={`/auth/registro?desde=${encodeURIComponent(`empleo/${puesto}/${ciudad}`)}`}
+            <Link href={`/auth/registro?desde=${encodeURIComponent(`empleo/${puesto}/${ciudad}`)}`} rel="nofollow"
               className="btn-game inline-block mt-4">
               Crear cuenta gratis
             </Link>

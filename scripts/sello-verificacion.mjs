@@ -1384,7 +1384,7 @@ test("de la ficha de oferta al registro y de vuelta a la oferta, sin perderla", 
     "banner de la App Store en Safari": leerFuente("app/layout.tsx").includes('itunes: { appId: "6775232067" }'),
     // 13 nov 2026: ya no hay "Ver la oferta original en Adzuna" (quien llega de
     // Google se iba a otro portal) ni se nombra el agregador.
-    "no manda a la oferta original ni nombra al agregador": (ficha.match(/href=\{row\.sourceUrl\}/g) || []).length === 1 && ficha.includes("{oficial && row.sourceUrl ? (") && !ficha.includes("nombreFuente(") && !/Ver la oferta original\{/.test(ficha),
+    "no manda a la oferta original ni nombra al agregador": (ficha.match(/href=\{row\.sourceUrl\}/g) || []).length === 1 && ficha.includes("{oficial && row.sourceUrl && !caducada ? (") && !ficha.includes("nombreFuente(") && !/Ver la oferta original\{/.test(ficha),
     // Uno de cada cuatro no confirmaba el correo: botón a su bandeja.
     "botón para abrir el correo y confirmar": registro.includes("bandejaDe(email)") && registro.includes("mail.google.com"),
     // Abría la primera cuenta del móvil y no buscaba en spam.
@@ -7786,6 +7786,11 @@ test("JobPosting solo con empresa real y país de la oferta; ofertas oficiales p
       && reino?.jobLocation.address.addressCountry === "GB" && sinEmpresa.every(x => x === null)
       && m.jobPostingDe({ ...base, company: "Bar Pepe", country: null }) === null;
     if (!okSchema) console.log("     ↳ el JobPosting sale sin empresa o con el país equivocado");
+    // 31 dic 2026: 31.389 ofertas vivas decían "España" como ciudad.
+    const localidad = (city, country) => m.jobPostingDe({ ...base, company: "Bar Pepe", city, country })?.jobLocation.address.addressLocality;
+    const okCiudad = localidad("España", "es") === undefined && localidad("Alemania", "de") === undefined
+      && localidad("", "es") === undefined && localidad("Bilbao", "es") === "Bilbao" && localidad("Tudela, Navarra", "es") === "Tudela, Navarra";
+    if (!okCiudad) console.log("     ↳ el JobPosting da el país como si fuera la ciudad, o pierde la ciudad buena");
     const okOficial = m.servicioOficial("LANBIDE")?.corto === "Lanbide" && m.servicioOficial("ADZUNA_ES") === null
       && m.esCorreoDeServicioOficial("empleo@web.lanbide.eus") && m.esCorreoDeServicioOficial("empleo@sefoficinavirtual.carm.es")
       && !m.esCorreoDeServicioOficial("rrhh@empresa-lanbide.es");
@@ -7801,7 +7806,7 @@ test("JobPosting solo con empresa real y país de la oferta; ofertas oficiales p
       && publica.includes("Inscribirme en {oficial.corto}")
       && leerFuente("lib/cv-sender/direccion-segura.ts").includes("if (esCorreoDeServicioOficial(email))");
     if (!botones) console.log("     ↳ las ofertas oficiales siguen ofreciendo enviar el CV por correo");
-    return okSchema && okOficial && paginas && botones;
+    return okSchema && okCiudad && okOficial && paginas && botones;
   } catch (e) {
     console.log(`     ↳ no se pudo compilar: ${e.message?.slice(0, 100)}`);
     return false;
@@ -7880,10 +7885,11 @@ test("las funciones y cifras que anuncia la web coinciden con el código y tiene
   return quedan.length === 0 && cuadra;
 });
 
-// 26 nov 2026, Search Console: "Se ha indexado aunque un archivo robots.txt la
-// tenía bloqueada". Google tiene que poder entrar en /auth/ y /app/ para ver el
-// noindex (y la redirección al registro); /api/ y /admin, cerradas para todos.
-test("Google puede ver el noindex de /auth/ y /app/, y /api/ sigue cerrada", () => {
+// 31 dic 2026: del 30 nov al 31 dic /auth/ y /app/ estuvieron abiertas a Google
+// para que viera el noindex, y descartó 69.040 pantallas de registro (una por
+// oferta) con 174.000 ofertas en cola. Cerradas para todos, y los enlaces de
+// las páginas públicas al registro, con nofollow para que no las descubra.
+test("Google no gasta visitas en las pantallas de registro: /app/, /auth/ y /api/ cerradas y enlaces nofollow", () => {
   const robots = leerFuente("public/robots.txt").replace(/\r/g, "");
   const grupo = (ua) => {
     const i = robots.indexOf(`User-agent: ${ua}\n`);
@@ -7892,8 +7898,12 @@ test("Google puede ver el noindex de /auth/ y /app/, y /api/ sigue cerrada", () 
     return i < 0 ? "" : resto.slice(0, fin < 0 ? resto.length : fin).split("\n").filter((l) => !l.startsWith("#")).join("\n");
   };
   const google = grupo("Googlebot"), todos = grupo("*");
-  return !/^Disallow: \/(app|auth)\//m.test(google) && /^Disallow: \/api\/$/m.test(google) && /^Disallow: \/admin$/m.test(google)
-    && /^Disallow: \/app\/$/m.test(todos) && /^Disallow: \/auth\/$/m.test(todos) && /^Disallow: \/api\/$/m.test(todos)
+  const cerradas = [google, todos].every((g) => ["app\\/", "auth\\/", "api\\/", "admin"].every((r) => new RegExp(`^Disallow: \\/${r}$`, "m").test(g)));
+  if (!cerradas) console.log("     ↳ robots.txt deja abierta alguna ruta privada");
+  const sueltos = ["app/empleo/oferta/[id]/page.tsx", "app/empleo/[puesto]/[ciudad]/page.tsx"].flatMap((f) =>
+    leerFuente(f).split(/<Link\s/).slice(1).map((t) => t.slice(0, 260)).filter((t) => /^\s*href=\{`\/(auth|app)\//.test(t) && !t.includes('rel="nofollow"')).map(() => f));
+  if (sueltos.length) console.log(`     ↳ enlaces al registro sin nofollow: ${sueltos.join(", ")}`);
+  return cerradas && sueltos.length === 0
     && /robots:\s*\{[^}]*index:\s*false/.test(leerFuente("app/auth/layout.tsx"));
 });
 
@@ -7990,6 +8000,23 @@ test("au pair: se ve el perfil tal cual lo recibe la familia, sin gastar cupo, y
   const malos = Object.entries(ok).filter(([, v]) => !v).map(([k]) => k);
   if (malos.length) console.log(`     ↳ ${malos.join(" · ")}`);
   return malos.length === 0;
+});
+
+// 31 dic 2026: la ficha pública solo miraba la fecha, y 4.344 ofertas que la
+// fuente ya había quitado (isActive = false) salían abiertas, con botón de
+// enviar el CV y marcadas para Google como vivas.
+test("la ficha pública trata como cerrada la oferta que la fuente ha retirado, y no la marca para Google", () => {
+  const f = leerFuente("app/empleo/oferta/[id]/page.tsx").replace(/\r/g, "");
+  const cuerpo = f.match(/function estaCerrada\([^)]*\): boolean \{\s*return ([\s\S]*?);\n\}/)?.[1];
+  if (!cuerpo) { console.log("     ↳ no está estaCerrada()"); return false; }
+  const cerrada = new Function("o", `return ${cuerpo}`);
+  const manana = new Date(Date.now() + 864e5), ayer = new Date(Date.now() - 864e5);
+  const casos = cerrada({ isActive: false, expiresAt: manana }) === true && cerrada({ isActive: true, expiresAt: ayer }) === true
+    && cerrada({ isActive: true, expiresAt: manana }) === false && cerrada({ isActive: true, expiresAt: null }) === false
+    && cerrada({ isActive: null, expiresAt: null }) === false;
+  return casos && (f.match(/const caducada = estaCerrada\(row\);/g) || []).length === 2
+    && (f.match(/"isActive"[^`]*FROM "JobListing"/g) || []).length === 2
+    && f.includes("caducada ? null : jobPostingDe(row)");
 });
 
 // Search Console, 12 oct 2026: "Excluida por una etiqueta noindex" en páginas

@@ -19,6 +19,15 @@ function sueldoDe(s: string | null): string | null {
   return t && !/^(ver en oferta|consultar|a convenir|no especificado|n\/?d|-)$/i.test(t) ? t : null;
 }
 
+/**
+ * Cerrada: caducó, o la fuente la quitó antes de su fecha (isActive). Solo se
+ * miraba la fecha, y el 31 dic 2026 había 4.344 ofertas ya retiradas (Lanbide,
+ * ECYL, Feina Activa…) que se enseñaban abiertas a la gente y a Google.
+ */
+function estaCerrada(o: { expiresAt: Date | string | null; isActive: boolean | null }): boolean {
+  return o.isActive === false || (o.expiresAt != null && new Date(o.expiresAt) < new Date());
+}
+
 const APP_STORE = "https://apps.apple.com/app/buscaycurra-empleo-con-ia/id6775232067";
 const GOOGLE_PLAY = "https://play.google.com/store/apps/details?id=es.buscaycurra.app";
 
@@ -36,7 +45,7 @@ export async function generateMetadata({
   const { id } = await params;
   const pool = getPool();
   const result = await pool.query(
-    `SELECT "title", "company", "city", "sourceName", "expiresAt" FROM "JobListing" WHERE "id" = $1`,
+    `SELECT "title", "company", "city", "sourceName", "expiresAt", "isActive" FROM "JobListing" WHERE "id" = $1`,
     [id]
   );
   const row = result.rows[0];
@@ -54,7 +63,7 @@ export async function generateMetadata({
   // follow sí, index no: los enlaces de la página siguen valiendo para que
   // Google llegue al buscador y a las páginas de país, que son las que de
   // verdad interesa posicionar.
-  const caducada = row.expiresAt != null && new Date(row.expiresAt) < new Date();
+  const caducada = estaCerrada(row);
 
   // Las de Lanbide o SEF Murcia no dicen la empresa: "X en  - Bilbao" era lo
   // que salía en Google. Se nombra solo lo que se sabe.
@@ -89,7 +98,7 @@ export default async function OfertaPublicaPage({
   const result = await pool.query(
     `SELECT "id", "title", "company", "city", "sourceUrl", "sourceName",
             "description", "salary", "sector", "createdAt", "expiresAt",
-            "country", "province"
+            "country", "province", "isActive"
      FROM "JobListing" WHERE "id" = $1`,
     [id]
   );
@@ -102,10 +111,11 @@ export default async function OfertaPublicaPage({
   // el resto. notFound() sirve el 404 real y la página de error del sitio.
   if (!row) notFound();
 
-  const caducada = row.expiresAt != null && new Date(row.expiresAt) < new Date();
+  const caducada = estaCerrada(row);
 
   // Sin empresa real no se marca como JobPosting: ver lib/seo/job-posting.ts.
-  const jobPostingSchema = jobPostingDe(row);
+  // Y una oferta cerrada, tampoco: Google no admite puestos que ya no existen.
+  const jobPostingSchema = caducada ? null : jobPostingDe(row);
   const empresa = empresaParaGoogle(row.company);
   // Lanbide y SEF Murcia: se solicitan en su web, no mandando el CV por correo.
   const oficial = servicioOficial(row.sourceName);
@@ -159,6 +169,7 @@ export default async function OfertaPublicaPage({
             </p>
             <Link
               href={`/app/buscar?keyword=${encodeURIComponent(row.title || "")}&location=${encodeURIComponent(row.city || "")}`}
+              rel="nofollow"
               className="text-xs px-4 py-2 rounded-lg font-medium inline-block"
               style={{ background: "linear-gradient(180deg, #d9f99d, #a3e635 55%, #84cc16)", color: "#0b1406" }}>
               Ver ofertas abiertas de {row.title}
@@ -185,7 +196,7 @@ export default async function OfertaPublicaPage({
 
           {conBoton && (
             <div className="mb-2">
-              <Link href={`/auth/registro?oferta=${encodeURIComponent(row.id)}`} data-medir="clic"
+              <Link href={`/auth/registro?oferta=${encodeURIComponent(row.id)}`} rel="nofollow" data-medir="clic"
                 className="btn-game text-base px-6 py-3 rounded-xl font-bold block text-center sm:inline-block">
                 {textoBoton}
               </Link>
@@ -214,14 +225,14 @@ export default async function OfertaPublicaPage({
               registraban 2 o 3. Ahora el botón dice a quién se manda el CV y
               el registro te devuelve a esta oferta con el envío preparado. */}
           <div className="mt-6 pt-5" style={{ borderTop: "1px solid rgba(148,163,184,0.14)" }}>
-            {oficial && row.sourceUrl ? (
+            {oficial && row.sourceUrl && !caducada ? (
               <a href={row.sourceUrl} target="_blank" rel="noopener noreferrer"
                 className="btn-game text-sm px-5 py-3 rounded-lg font-semibold inline-block">
                 Inscribirme en {oficial.corto}
               </a>
             ) : !caducada ? (
               <>
-                <Link href={`/auth/registro?oferta=${encodeURIComponent(row.id)}`} data-medir="clic"
+                <Link href={`/auth/registro?oferta=${encodeURIComponent(row.id)}`} rel="nofollow" data-medir="clic"
                   className="btn-game text-base px-6 py-3 rounded-xl font-bold block text-center sm:inline-block">
                   {textoBoton}
                 </Link>
@@ -284,7 +295,7 @@ export default async function OfertaPublicaPage({
       {conBoton && (
         <div className="sm:hidden fixed bottom-0 inset-x-0 z-40 px-4 pt-6 pb-4"
           style={{ background: "linear-gradient(180deg, rgba(15,17,23,0), rgba(15,17,23,0.96) 40%)" }}>
-          <Link href={`/auth/registro?oferta=${encodeURIComponent(row.id)}`} data-medir="clic"
+          <Link href={`/auth/registro?oferta=${encodeURIComponent(row.id)}`} rel="nofollow" data-medir="clic"
             className="btn-game text-sm px-5 py-3 rounded-xl font-bold block text-center">
             {textoBoton}
           </Link>

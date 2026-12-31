@@ -14,6 +14,8 @@
  * schema.org (ISO 3166-1: Reino Unido es "GB", no "UK").
  */
 
+import { paisPorNombre } from "@/lib/paises";
+
 /** Textos de relleno que no son una empresa. */
 const NO_ES_EMPRESA = new Set([
   "", "empresa", "ver en oferta", "confidencial", "empresa confidencial", "confidential",
@@ -34,6 +36,16 @@ export function paisISO(country: string | null | undefined): string | null {
   const c = (country ?? "").trim().toUpperCase();
   if (c === "UK") return "GB";
   return /^[A-Z]{2}$/.test(c) ? c : null;
+}
+
+/**
+ * La localidad, o null si lo que hay es el nombre de un país. El 31 dic 2026,
+ * 31.389 ofertas vivas de España decían "España" como ciudad: Google pide el
+ * sitio real, y si no se sabe es mejor dejar solo el país.
+ */
+function localidadParaGoogle(city: string | null): string | null {
+  const c = (city ?? "").trim();
+  return !c || paisPorNombre(c.split(",")[0].trim()) ? null : c;
 }
 
 export interface OfertaParaGoogle {
@@ -58,6 +70,7 @@ export function jobPostingDe(o: OfertaParaGoogle): Record<string, unknown> | nul
   const titulo = (o.title ?? "").trim();
   if (!empresa || !pais || !titulo) return null;
 
+  const localidad = localidadParaGoogle(o.city);
   const fecha = o.createdAt ? new Date(o.createdAt) : null;
   const caduca = o.expiresAt ? new Date(o.expiresAt) : null;
 
@@ -75,7 +88,7 @@ export function jobPostingDe(o: OfertaParaGoogle): Record<string, unknown> | nul
       "@type": "Place",
       address: {
         "@type": "PostalAddress",
-        ...(o.city && { addressLocality: o.city }),
+        ...(localidad && { addressLocality: localidad }),
         ...(o.province && { addressRegion: o.province }),
         addressCountry: pais,
       },
